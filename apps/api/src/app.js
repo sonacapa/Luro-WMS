@@ -1,5 +1,8 @@
 // Monta a aplicação Express: rotas, JSON e tratamento de erros em RFC 7807.
 import express from 'express';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { DomainError, sendProblem } from './http/problem.js';
 import { authRouter } from './routes/auth.js';
 import { layoutRouter } from './routes/layout.js';
@@ -7,6 +10,8 @@ import { mapaRouter } from './routes/mapa.js';
 import { tvRouter } from './routes/tv.js';
 
 const JSON_BODY_LIMIT = '2mb';
+// Painel já compilado (npm run build -w apps/map-dashboard). Quando existe, a API serve o painel na mesma origem.
+const DASHBOARD_DIR = fileURLToPath(new URL('../../map-dashboard/dist', import.meta.url));
 
 function handleError(error, req, res, next) {
   if (res.headersSent) return next(error);
@@ -43,6 +48,14 @@ export function createApp() {
   app.use('/api/v1', tvRouter());
   app.use('/api/v1', layoutRouter());
   app.use('/api/v1', mapaRouter());
+
+  if (existsSync(DASHBOARD_DIR)) {
+    app.use(express.static(DASHBOARD_DIR));
+    app.get('/{*rota}', (req, res, next) => {
+      if (req.path.startsWith('/api/')) return next();
+      return res.sendFile(path.join(DASHBOARD_DIR, 'index.html'));
+    });
+  }
 
   app.use((req, res) => sendProblem(res, {
     status: 404,
