@@ -1,0 +1,8 @@
+{
+  "buildCommand": "npm ci && npm run build -w apps/map-dashboard",
+  "outputDirectory": "apps/map-dashboard/dist",
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index" },
+    { "source": "/((?!assets/|layout-editor/).*)", "destination": "/index.html" }
+  ]
+}

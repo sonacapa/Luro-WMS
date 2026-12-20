@@ -7,6 +7,6 @@ const URL_DE_NUVEM = process.env.LURO_DATABASE_URL;
 
 export const pool = new pg.Pool({
   connectionString: URL_DE_NUVEM ?? DATABASE_URL,
-  max: 10,
+  max: Number(process.env.LURO_DB_POOL_MAX ?? 10),
   ssl: URL_DE_NUVEM ? { rejectUnauthorized: false } : undefined,
 });
