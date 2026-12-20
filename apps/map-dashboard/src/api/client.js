@@ -1,0 +1,57 @@
+// Cliente da API. Erros vêm em RFC 7807: a mensagem para o operador é o `title`.
+
+const API_BASE = '/api/v1';
+
+export class ApiError extends Error {
+  constructor({ status, code, message }) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export async function request(path, { method = 'GET', body, token } = {}) {
+  const headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError({
+      status: 0,
+      code: 'SEM_CONEXAO',
+      message: 'Não foi possível falar com o servidor. Verifique a rede e tente de novo.',
+    });
+  }
+
+  if (response.status === 204) return null;
+
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError({
+      status: response.status,
+      code: payload?.code ?? 'ERRO_DESCONHECIDO',
+      message: payload?.title ?? 'Erro inesperado. Tente de novo.',
+    });
+  }
+  return payload;
+}
+
+export function login({ login: loginName, password }) {
+  return request('/auth/login', { method: 'POST', body: { login: loginName, password } });
+}
+
+export function logout(token) {
+  return request('/auth/logout', { method: 'POST', token, body: {} });
+}
+
+export function fetchMe(token) {
+  return request('/users/me', { token });
+}

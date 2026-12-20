@@ -1,0 +1,27 @@
+# Segredos e ambiente
+.env
+.env.*
+!.env.example
+
+# Fila local do coletor e exportações
+*.queue.json
+exports/
+*.export.csv
+
+# Dependências e builds
+node_modules/
+dist/
+build/
+__pycache__/
+*.pyc
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Banco local (PostgreSQL embutido) e logs
+infra/db/data/
+*.log
+
+# Perfil temporário do Chrome usado nos testes de tela
+.tmp-chrome/

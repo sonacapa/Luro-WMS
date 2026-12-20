@@ -1,0 +1,34 @@
+-- V001: tipos enumerados (spec, seção 5.2).
+-- unit_status sem BLOQUEADA: bloqueio é contador de travas, não status (C1).
+-- scan_outcome sem DUPLICATE (C12).
+
+CREATE TYPE appointment_status AS ENUM (
+    'AGENDADO', 'NO_PATIO', 'EM_DOCA', 'CARREGANDO',
+    'CONFERIDO', 'FINALIZADO', 'RETIDO_BLOQUEIO', 'NO_SHOW', 'CANCELADO'
+);
+
+CREATE TYPE devanning_status AS ENUM (
+    'ABERTA', 'EM_ANDAMENTO', 'DIVERGENCIA', 'CONCLUIDA', 'CANCELADA'
+);
+
+CREATE TYPE customs_regime AS ENUM (
+    'NACIONAL', 'DTA', 'IMPORTACAO', 'ENTREPOSTO', 'TRANSBORDO'
+);
+
+CREATE TYPE unit_status AS ENUM (
+    'DESOVA_PENDENTE', 'EM_DESOVA', 'DISPONIVEL',
+    'RESERVADA_CARGA', 'EM_SEPARACAO', 'CARREGADA', 'EXPEDIDA'
+);
+
+CREATE TYPE lock_type AS ENUM (
+    'BLOQ_DTA', 'BLOQ_RFB', 'BLOQ_MAPA', 'BLOQ_ANVISA',
+    'BLOQ_AVARIA', 'BLOQ_LACRE', 'BLOQ_COMERCIAL'
+);
+
+CREATE TYPE scan_outcome AS ENUM ('ALLOW', 'DENY');
+
+CREATE TYPE slot_type AS ENUM ('RACK', 'DOCK', 'DESOVA', 'BLOQUEIO');
+
+CREATE TYPE zone_type AS ENUM ('ARMAZENAGEM', 'DOCA', 'DESOVA', 'EXPEDICAO', 'BLOQUEIO');
+
+CREATE TYPE rack_type AS ENUM ('PRATELEIRA', 'PORTA_PALLET', 'PALETE_SIMPLES', 'PICKING');

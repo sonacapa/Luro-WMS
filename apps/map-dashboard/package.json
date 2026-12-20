@@ -1,0 +1,20 @@
+{
+  "name": "@luro/map-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Painel desktop e modo TV do LuRo WMS",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^5.2.0",
+    "vite": "^7.3.8"
+  }
+}

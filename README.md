@@ -1,0 +1,63 @@
+# LuRo WMS
+
+WMS para armazém alfandegado operado em modelo 3PL.
+
+- **Spec completa:** [docs/SPEC_WMS_ALFANDEGADO_v2.md](docs/SPEC_WMS_ALFANDEGADO_v2.md) (versão 3.0 do documento, status: rascunho para validação com a operação)
+- **Mockup do painel (mapa 2D):** [prototype/luro_mapa_v2.svg](prototype/luro_mapa_v2.svg)
+
+## Componentes
+
+| Pasta | Conteúdo |
+|---|---|
+| `apps/api` | REST, WebSocket, RBAC, worker de outbox (Node/TS ou FastAPI, a decidir) |
+| `apps/collector-pwa` | Coletor Zebra: PWA, IndexedDB, Service Worker, fila offline |
+| `apps/map-dashboard` | Painel desktop e modo TV: mapa 2D, mapa 3D (sprint 8), editor de layout |
+| `db/migrations` | V001 a V012 (ferramenta versionada: Supabase, dbmate ou Flyway) |
+| `db/seed` | Dados fictícios apenas |
+| `db/tests` | Testes pgTAP |
+| `packages/contracts` | OpenAPI e tipos compartilhados |
+| `packages/labels` | Geração de etiquetas ZPL |
+| `docs/decisions` | ADRs, uma decisão por arquivo |
+| `docs/compliance` | RIPD, LIA, registro de operações de tratamento (LGPD) |
+| `infra` | docker-compose (PostgreSQL local, API, painel) |
+
+## Como rodar (desenvolvimento local)
+
+Pré-requisito: Node 20 ou mais novo. O PostgreSQL 17 vem embutido via npm (não precisa instalar nada no sistema).
+
+```bash
+npm install            # instala todos os workspaces
+npm run db:start      # sobe o PostgreSQL na porta 5433 (deixe este terminal aberto)
+npm run db:migrate    # aplica V001 a V007
+npm run db:seed       # dados fictícios e usuários de teste
+npm run db:test       # testes de integridade do banco
+npm run api:test      # testes de autenticação da API
+npm run api:dev       # API em http://127.0.0.1:3000
+npm run dashboard:dev # painel em http://127.0.0.1:5173
+```
+
+O `db:seed` também carrega o cenário operacional (`db/seed/seed_operacao.sql`): 33 unidades (LPN-OPS-*) em estoque, desova em andamento, 12 agendamentos (AGD-OPS-*) em todos os estados (esperando no terminal, carregando, conferido, não apareceu, retido, cancelado) e 4 travas ativas. Os horários são relativos à hora da carga.
+
+Usuários de teste (senha `Luro@Dev2026`, só para desenvolvimento): `admin.dev`, `gestor.dev`, `coord.dev`, `operador.dev`, `coletor.dev`.
+
+Stack provisória (decisão 8 da spec ainda em aberto): PostgreSQL 17 + API Express 5 + painel React 19 com Vite. Tudo em JavaScript ESM.
+
+Ainda não implementado: troca de senha, recuperação e reset (seção 12.2), limitação de taxa nos endpoints (seção 12) e TLS.
+
+## Próximos passos
+
+1. **Sprint S0:** responder as 15 decisões em aberto (seção 16 da spec) e registrar as ADRs.
+2. **Sprint S1:** migrações V001 a V007, seed e testes de integridade.
+3. Decisões que travam o início: regimes alfandegados (R-03), stack (item 8), modelo da Zebra (item 9) e equipamentos (item 15).
+
+## Pendências fora do código
+
+- Verificação de marca "LuRo WMS" no INPI (classes 9, 42 e 39) antes de uso público.
+- Logo oficial: a spec aponta `branding/luro_wms_logo.svg`, mas o arquivo recebido é o mockup do painel. O logo precisa ser criado.
+- Definir o DPO e validar a base legal e o RIPD com o jurídico.
+
+## Regras do repositório
+
+- Nenhuma credencial ou dado real de pátio, cliente ou motorista em seeds.
+- Nunca editar uma migração já aplicada.
+- `.env`, fila local e exportações ficam fora do git (ver `.gitignore`).

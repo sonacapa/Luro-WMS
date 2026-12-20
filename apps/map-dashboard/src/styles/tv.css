@@ -1,0 +1,219 @@
+/* Modo TV: fundo escuro, texto grande, legível a 5 m (spec, seção 18.3 e 18.4). Layout de 1920x1080. */
+.tv-stage {
+  margin: 0 auto;
+  overflow: hidden;
+  background: #0c1830;
+}
+
+.tv-scale {
+  width: 1920px;
+  height: 1080px;
+  transform-origin: top left;
+  color: #ffffff;
+  background: #0c1830;
+}
+
+.tv {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding: 40px 56px;
+  box-sizing: border-box;
+}
+
+.tv__loading {
+  padding: 120px;
+  font-size: 40px;
+  text-align: center;
+  color: #c9d6e8;
+}
+
+/* Cabeçalho */
+.tv__header {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr;
+  align-items: center;
+}
+
+.brand--tv .brand__name {
+  color: #ffffff;
+  font-size: 40px;
+}
+
+.brand--tv .brand__mark {
+  width: 56px;
+  height: 56px;
+}
+
+.tv__title {
+  text-align: center;
+}
+
+.tv__title h1 {
+  margin: 0;
+  font-size: 56px;
+  color: #ffffff;
+}
+
+.tv__title p {
+  margin: 6px 0 0;
+  font-size: 30px;
+  color: #c9d6e8;
+  text-transform: capitalize;
+}
+
+.tv__clock {
+  justify-self: end;
+  margin: 0;
+  font-size: 52px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #2ec4b6;
+}
+
+/* Veículos */
+.tv-vehicles {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 24px;
+}
+
+.tv-tile {
+  border-radius: 20px;
+  padding: 24px 28px;
+  background: #14213d;
+  border-left: 12px solid #5b8def;
+}
+
+.tv-tile__label {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 700;
+  color: #c9d6e8;
+}
+
+.tv-tile__value {
+  margin: 8px 0 0;
+  font-size: 128px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.tv-tile--total { border-left-color: #5b8def; }
+.tv-tile--ok { border-left-color: #34b27b; }
+.tv-tile--active { border-left-color: #2ec4b6; }
+.tv-tile--pending { border-left-color: #f2b94b; }
+.tv-tile--alert { border-left-color: #e5534b; }
+.tv-tile--alert .tv-tile__label { color: #ffb4ad; }
+
+/* Linhas inferiores */
+.tv-row {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 24px;
+}
+
+.tv-row--even {
+  grid-template-columns: 1fr 1fr;
+}
+
+.tv-row__wide {
+  min-width: 0;
+}
+
+.tv-card {
+  border-radius: 20px;
+  padding: 24px 28px;
+  background: #14213d;
+}
+
+.tv-card__label {
+  margin: 0;
+  font-size: 28px;
+  color: #c9d6e8;
+}
+
+.tv-card__value {
+  margin: 4px 0 16px;
+  font-size: 96px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Volume */
+.tv-volume {
+  height: 100%;
+  border-radius: 20px;
+  padding: 24px 28px;
+  background: #14213d;
+  box-sizing: border-box;
+}
+
+.tv-volume__head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 32px;
+  font-weight: 700;
+  color: #c9d6e8;
+}
+
+.tv-volume__percent {
+  font-size: 64px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.tv-volume__track {
+  margin: 20px 0 14px;
+  height: 56px;
+  border-radius: 28px;
+  background: #0c1830;
+  overflow: hidden;
+}
+
+.tv-volume__fill {
+  height: 100%;
+  border-radius: 28px;
+  background: linear-gradient(90deg, #2ec4b6, #34b27b);
+  transition: width 600ms ease;
+}
+
+.tv-volume__detail {
+  margin: 0;
+  font-size: 32px;
+  color: #ffffff;
+}
+
+/* Rodapé */
+.tv__footer {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 24px;
+  color: #9fb3c8;
+}
+
+.tv__status {
+  margin: 0;
+}
+
+.tv__status--error {
+  color: #ffb4ad;
+  font-weight: 700;
+}
+
+.tv__exit {
+  font: inherit;
+  font-size: 22px;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 1px solid #2a5c7f;
+  border-radius: 10px;
+  background: transparent;
+  color: #cfe3f5;
+  cursor: pointer;
+}

@@ -1,0 +1,349 @@
+/* Editor de layout: fundo branco, prateleiras azuis (paleta do LuRo WMS, spec seção 18). */
+:root {
+  --azul: #2563eb;
+  --azul-escuro: #1e40af;
+  --azul-claro: #dbeafe;
+  --texto: #0f172a;
+  --texto-suave: #475569;
+  --borda: #e2e8f0;
+  --borda-forte: #cbd5e1;
+  --fundo: #f8fafc;
+  --branco: #ffffff;
+  --foco: #1e40af;
+  --perigo: #b91c1c;
+  font-family: Helvetica, Arial, sans-serif;
+  color: var(--texto);
+  background: var(--branco);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+button:focus-visible, input:focus-visible, select:focus-visible, canvas:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 2px;
+}
+
+/* Barra superior */
+.barra {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem 1rem;
+  background: var(--branco);
+  border-bottom: 1px solid var(--borda);
+  flex-wrap: wrap;
+}
+
+.barra__titulo {
+  font-size: 1.05rem;
+  color: var(--azul-escuro);
+  margin-right: 0.5rem;
+}
+
+.barra__modo,
+.barra__ferramentas,
+.barra__acoes {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.barra__modo {
+  padding: 0.2rem;
+  border: 1px solid var(--borda-forte);
+  border-radius: 10px;
+}
+
+.barra button,
+.barra .botao {
+  font: inherit;
+  font-size: 0.9rem;
+  min-height: 40px;
+  padding: 0 0.85rem;
+  border: 1px solid var(--borda-forte);
+  border-radius: 8px;
+  background: var(--branco);
+  color: var(--texto);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+
+.barra button:hover, .barra .botao:hover {
+  background: var(--fundo);
+}
+
+.barra .modo {
+  min-width: 56px;
+  justify-content: center;
+  border-color: transparent;
+  font-weight: 700;
+}
+
+.barra button.ativa,
+.barra .ferramenta.ativa,
+.barra .modo.ativa {
+  background: var(--azul);
+  border-color: var(--azul);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* Corpo: três colunas */
+.corpo {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 290px 1fr 300px;
+  min-height: 0;
+}
+
+.painel {
+  overflow-y: auto;
+  padding: 0.75rem;
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  background: var(--fundo);
+}
+
+.painel--esquerda { border-right: 1px solid var(--borda); }
+.painel--direita { border-left: 1px solid var(--borda); }
+
+.cartao {
+  background: var(--branco);
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  padding: 0.9rem;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.cartao h2 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--texto);
+}
+
+.cartao label,
+.campos label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--texto);
+}
+
+.cartao input,
+.campos input {
+  font: inherit;
+  font-weight: 400;
+  font-size: 0.95rem;
+  min-height: 38px;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--borda-forte);
+  border-radius: 8px;
+  background: var(--branco);
+  color: var(--texto);
+  min-width: 0;
+  width: 100%;
+}
+
+.campos {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.linha {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.ajuda, .encosto {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--texto-suave);
+  line-height: 1.4;
+}
+
+.encosto b { color: var(--texto); }
+
+.ajuda-lista {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.82rem;
+  color: var(--texto-suave);
+  display: grid;
+  gap: 0.35rem;
+}
+
+.cartao button,
+.campos button {
+  font: inherit;
+  font-weight: 700;
+  min-height: 40px;
+  padding: 0 0.7rem;
+  border: 1px solid var(--borda-forte);
+  border-radius: 8px;
+  background: var(--branco);
+  color: var(--texto);
+  cursor: pointer;
+}
+
+.cartao button[type='submit'] {
+  background: var(--azul);
+  border-color: var(--azul);
+  color: #ffffff;
+}
+
+.giros {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.4rem;
+}
+
+.perigo {
+  color: var(--perigo) !important;
+  border-color: #fecaca !important;
+}
+
+code {
+  font-family: Consolas, monospace;
+  font-size: 0.85em;
+  background: var(--azul-claro);
+  color: var(--azul-escuro);
+  padding: 0 0.2rem;
+  border-radius: 4px;
+}
+
+/* Mapa 2D e vista 3D */
+.mapa-area {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: var(--branco);
+  display: flex;
+  flex-direction: column;
+}
+
+#mapa {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  display: block;
+  touch-action: none;
+}
+
+.vista3d {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+.vista3d[hidden], #mapa[hidden] {
+  display: none;
+}
+
+.vista3d canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+
+.vista3d canvas:active {
+  cursor: grabbing;
+}
+
+.status {
+  display: flex;
+  gap: 1.25rem;
+  align-items: center;
+  padding: 0.4rem 0.9rem;
+  background: var(--fundo);
+  border-top: 1px solid var(--borda);
+  color: var(--texto-suave);
+  font-size: 0.82rem;
+  font-family: Consolas, monospace;
+  min-height: 32px;
+}
+
+#dica { flex: 1; }
+.status--erro { color: var(--perigo); }
+
+/* Ficha de leitura da carga (não edita nada) */
+.ficha {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.35rem 0.8rem;
+  margin: 0;
+  font-size: 0.9rem;
+}
+.ficha dt { color: var(--texto-suave); font-weight: 700; }
+.ficha dd { margin: 0; }
+
+/* Sem painel de desenho, o mapa ocupa o espaço da esquerda */
+.corpo { grid-template-columns: 1fr 300px; }
+body.desenhando .corpo { grid-template-columns: 290px 1fr 300px; }
+
+/* O atributo hidden precisa vencer as classes de layout */
+[hidden] { display: none !important; }
+
+/* Responsivo: em telas estreitas, o painel de desenho fica em cima e o mapa embaixo */
+.primario { font-weight: 700; min-height: 40px; border: 1px solid #2563eb; border-radius: 8px; background: #2563eb; color: #fff; padding: 0 0.8rem; cursor: pointer; }
+.status { flex-wrap: wrap; }
+#coordenadas, #salvo { white-space: nowrap; }
+@media (max-width: 1100px) {
+  .corpo { grid-template-columns: 1fr 240px; }
+  body.desenhando .corpo { grid-template-columns: 260px 1fr; }
+}
+@media (max-width: 800px) {
+  body { height: auto; min-height: 100vh; overflow: auto; }
+  .corpo, body.desenhando .corpo { grid-template-columns: 1fr; }
+  .painel--esquerda, .painel--direita { border: 0; max-height: 40vh; }
+  .mapa-area { min-height: 70vh; }
+  .barra { gap: 0.5rem; }
+}
+
+.barra__filtros { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+.barra .filtro { font: inherit; font-size: 0.85rem; min-height: 36px; padding: 0 0.7rem; border: 1px solid var(--borda-forte); border-radius: 999px; background: var(--branco); color: var(--texto); cursor: pointer; }
+.barra .filtro.ativa { background: var(--texto); border-color: var(--texto); color: #fff; font-weight: 700; }
+/* Barra de status com altura fixa: texto que cresce não pode mudar a altura do mapa (causava tremor). */
+.status { height: 32px; min-height: 32px; flex-wrap: nowrap; overflow: hidden; }
+#dica { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#coordenadas { width: 380px; flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#salvo { flex: none; white-space: nowrap; }
+
+.lista-cargas { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.3rem; font-size: 0.85rem; }
+.lista-cargas li button { width: 100%; text-align: left; font: inherit; min-height: 34px; padding: 0.3rem 0.5rem; border: 1px solid var(--borda); border-radius: 8px; background: var(--branco); cursor: pointer; }
+#resultadoBusca { max-height: 220px; overflow: auto; }
+
+/* Aviso discreto do filtro na vista 3D */
+.filtro3d { position: absolute; top: 12px; left: 12px; padding: 6px 12px; border-radius: 999px; background: rgba(15, 23, 42, 0.85); color: #fff; font-size: 13px; font-weight: 600; pointer-events: none; }
+.filtro3d[hidden] { display: none !important; }
+
+/* Outros níveis da posição: tabela compacta, sem botões grandes */
+.tabela-niveis { width: 100%; border-collapse: collapse; font-size: 12px; }
+.tabela-niveis th, .tabela-niveis td { text-align: left; padding: 3px 4px; border-bottom: 1px solid var(--borda); }
+.tabela-niveis th { color: var(--texto-suave); font-weight: 700; }
+.tabela-niveis button { min-height: 24px; padding: 0 6px; font-size: 12px; font-weight: 700; border: 0; border-radius: 6px; background: var(--azul-claro); color: var(--azul-escuro); cursor: pointer; }
+
+/* Cabeçalho: busca e relatório à direita; ocupação discreta na barra de status */
+.barra__direita { margin-left: auto; display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+#buscaCarga { font: inherit; font-size: 0.9rem; min-height: 40px; width: 240px; padding: 0 0.7rem; border: 1px solid var(--borda-forte); border-radius: 8px; background: var(--branco); color: var(--texto); }
+.cartao--ocupacao { padding: 0.75rem 1rem; }
+.cartao--ocupacao h2 { margin: 0 0 0.25rem; font-size: 0.85rem; color: var(--texto-suave); font-weight: 600; }
+.ocupacao__numero { margin: 0 0 0.4rem; font-size: 1.25rem; font-weight: 600; }
+.ocupacao__barra { height: 6px; border-radius: 3px; background: var(--borda); overflow: hidden; }
+.ocupacao__preenchido { height: 100%; background: var(--destaque, #2563eb); transition: width 0.3s; }
+.cartao--ocupacao .ajuda { margin: 0.4rem 0 0; }

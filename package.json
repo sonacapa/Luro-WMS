@@ -1,0 +1,32 @@
+{
+  "name": "luro-wms",
+  "version": "0.1.0",
+  "private": true,
+  "description": "LuRo WMS: armazém alfandegado 3PL",
+  "scripts": {
+    "db:start": "node infra/db/start.mjs",
+    "db:migrate": "node infra/db/migrate.mjs",
+    "db:seed": "node infra/db/seed.mjs",
+    "db:test": "node infra/db/test.mjs",
+    "api:dev": "node apps/api/src/server.js",
+    "api:test": "node --test apps/api/test/auth.test.js apps/api/test/tv.test.js apps/api/test/layout.test.js apps/api/test/import.test.js apps/api/test/mapa.test.js apps/api/test/salvar.test.js",
+    "dashboard:dev": "npm run dev -w apps/map-dashboard",
+    "dashboard:test": "node --test apps/map-dashboard/test/format.test.js apps/map-dashboard/test/layout-geometry.test.js apps/map-dashboard/test/editor/geo.test.mjs apps/map-dashboard/test/editor/model.test.mjs apps/map-dashboard/test/editor/cena3d.test.mjs apps/map-dashboard/test/editor/estoque.test.mjs apps/map-dashboard/test/editor/filtro.test.mjs apps/map-dashboard/test/editor/armazem10k.test.mjs",
+    "armazem:10k": "node infra/db/gerar-armazem.mjs && node infra/db/carregar-armazem-10k.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "embedded-postgres": "^17.12.0-beta.19"
+  },
+  "dependencies": {
+    "argon2": "^0.45.3",
+    "pg": "^8.23.1"
+  },
+  "type": "module",
+  "workspaces": [
+    "apps/api",
+    "apps/map-dashboard"
+  ]
+}
