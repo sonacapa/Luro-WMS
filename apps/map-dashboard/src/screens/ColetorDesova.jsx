@@ -14,6 +14,19 @@ const NAO_GRAVA = 'Peso, medida, embalagem e fotos ainda não são gravados pelo
 // Etapa conforme o status da desova: lacre antes da contagem, contagem até a inspeção.
 const etapaDoStatus = (status) => (status === 'AGUARDANDO_LACRE' || status === 'LACRE_DIVERGENTE' ? 'lacre' : 'coleta');
 
+// Foto pela câmera do aparelho. A foto fica só na tela: a API ainda não tem armazenamento de fotos.
+function FotoCampo({ rotulo }) {
+  const [url, setUrl] = useState(null);
+  return (
+    <label className={`dz-foto dz-foto--btn${url ? ' dz-foto--ok' : ''}`}>
+      <span>📷 {rotulo}</span>
+      <small>{url ? 'Capturada' : 'Tirar foto'}</small>
+      <input type="file" accept="image/*" capture="environment" hidden
+        onChange={(e) => { const f = e.target.files?.[0]; if (f) setUrl(URL.createObjectURL(f)); }} />
+    </label>
+  );
+}
+
 function Cabeca({ titulo, subtitulo, onVoltar }) {
   return (
     <div className="dz-head">
@@ -79,6 +92,7 @@ function Fila({ lista, onAbrir }) {
 function Lacre({ token, desova, detalhe, onResultado, onFeito }) {
   const [lacre, setLacre] = useState('');
   const [rompido, setRompido] = useState(false);
+  const travada = detalhe.status === 'LACRE_DIVERGENTE';
   async function conferir() {
     try {
       const r = await conferirLacre(token, desova.id, { lacre, rompido });
@@ -96,17 +110,21 @@ function Lacre({ token, desova, detalhe, onResultado, onFeito }) {
           <div><span className="dz-rotulo">Doca</span><b>{desova.doca ?? '—'}</b></div>
         </div>
       </div>
-      {detalhe.status === 'LACRE_DIVERGENTE' && <p className="dz-alerta">Lacre divergente. Desova travada até o coordenador liberar com o fiscal no painel.</p>}
-      <div className="dz-campo"><span>Conferir número do lacre</span>
-        <input className="dz-input dz-input--foco" value={lacre} onChange={(e) => setLacre(e.target.value.toUpperCase())} placeholder="Lacre encontrado" autoFocus />
-      </div>
-      <label className="col-ajuda"><input type="checkbox" checked={rompido} onChange={(e) => setRompido(e.target.checked)} /> Lacre rompido ou violado</label>
-      <div className="dz-campo"><span>Fotos obrigatórias da operação</span>
-        <div className="dz-foto"><span>📷 Foto antes de abrir (lacre)</span><small>Pendente</small></div>
-        <div className="dz-foto"><span>📷 Foto desovando o container</span><small>Pendente</small></div>
-      </div>
-      <p className="dz-nota">As fotos ainda não são gravadas pelo sistema.</p>
-      <button type="button" className="dz-botao" onClick={conferir}>Confirmar lacre e iniciar coleta</button>
+      {travada && <p className="dz-alerta">Lacre divergente. Desova travada até o coordenador liberar com o fiscal no painel.</p>}
+      {!travada && (
+        <>
+          <div className="dz-campo"><span>Conferir número do lacre</span>
+            <input className="dz-input dz-input--foco" value={lacre} onChange={(e) => setLacre(e.target.value.toUpperCase())} placeholder="Digite ou bipe o lacre" autoFocus />
+          </div>
+          <label className="col-ajuda"><input type="checkbox" checked={rompido} onChange={(e) => setRompido(e.target.checked)} /> Lacre rompido ou violado</label>
+          <div className="dz-campo"><span>Fotos da operação</span>
+            <FotoCampo rotulo="Foto antes de abrir (lacre)" />
+            <FotoCampo rotulo="Foto desovando o container" />
+          </div>
+          <p className="dz-nota">As fotos ficam só neste aparelho. O sistema ainda não as grava.</p>
+          <button type="button" className="dz-botao" disabled={!rompido && !lacre.trim()} onClick={conferir}>Confirmar lacre e iniciar coleta</button>
+        </>
+      )}
     </>
   );
 }
@@ -208,6 +226,7 @@ function Coleta({ token, desova, detalhe, onResultado, onFeito }) {
               <div className="dz-campo"><span>Etiqueta do volume avariado</span>
                 <input className="dz-input" value={avaria.etiqueta} onChange={(e) => setAvaria((a) => ({ ...a, etiqueta: e.target.value.toUpperCase() }))} placeholder="Bipe a etiqueta" />
               </div>
+              <FotoCampo rotulo="Foto da carga / avaria" />
               <button type="button" className="dz-botao" onClick={registrarAvaria}>Registrar avaria</button>
             </>
           )}
@@ -258,8 +277,8 @@ function SetePontos({ detalhe }) {
           <span className={`dz-ck${marcados[i] ? ' dz-ck--on' : ''}`}>{marcados[i] ? '✓' : ''}</span>
         </button>
       ))}
-      <div className="dz-foto"><span>📷 Foto inspeção 7 pontos</span><small>Pendente</small></div>
-      <p className="dz-nota">A inspeção e a foto ainda não são gravadas pelo sistema.</p>
+      <FotoCampo rotulo="Foto inspeção 7 pontos" />
+      <p className="dz-nota">A inspeção e as fotos ainda não são gravadas pelo sistema.</p>
       <button type="button" className="dz-botao" disabled title="Ainda não há endpoint para finalizar a desova pelo coletor">Finalizar desova e remover da lista</button>
     </>
   );
@@ -274,7 +293,7 @@ export function VisaoDesova({ token, operador, onVoltar, onResultado, onErro }) 
   const carregarLista = useCallback(() => desovasAbertas(token).then(setLista).catch((e) => onErro(mensagemDe(e))), [token, onErro]);
   const carregarDetalhe = useCallback(() => desova && detalheDesova(token, desova.id).then((d) => {
     setDetalhe(d);
-    setEtapa((atual) => (atual === 'fila' ? etapaDoStatus(d.status) : atual));
+    setEtapa(etapaDoStatus(d.status));
   }).catch((e) => onErro(mensagemDe(e))), [token, desova, onErro]);
   useEffect(() => { carregarLista(); }, [carregarLista]);
   useEffect(() => { carregarDetalhe(); }, [carregarDetalhe]);
