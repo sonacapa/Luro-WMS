@@ -2,7 +2,13 @@
 .luro-logo {
   display: block;
   height: auto;
-  max-width: 100%;
+  max-width: none;
+  flex-shrink: 0;
+}
+
+/* Cabeçalho: a marca não pode encolher no celular, senão a imagem some. */
+.topbar .brand {
+  flex-shrink: 0;
 }
 
 .luro-logo--login {
@@ -12,4 +18,8 @@
 
 .luro-logo--header {
   width: 150px;
+}
+
+.luro-logo--tv {
+  width: 260px;
 }

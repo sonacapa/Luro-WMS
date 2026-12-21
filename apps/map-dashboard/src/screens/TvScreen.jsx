@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { fetchTodayDevanning, fetchTodayKpis, fetchTodayLoads } from '../api/tv.js';
 import { formatBusinessDate, formatClock, formatCount, formatDuration } from '../tv/format.js';
+import { LuRoLogo } from '../components/LuRoLogo.jsx';
 import '../styles/tv.css';
 
 const DESIGN_WIDTH = 1920;
@@ -204,8 +205,7 @@ function KpiBoard({ kpis, loads, desovas, error, updatedAt, now, onExit }) {
     <div className="tv">
       <header className="tv__header">
         <div className="brand brand--tv">
-          <span className="brand__mark" aria-hidden="true" />
-          <span><span className="brand__name">LuRo</span><span className="brand__sub">WMS</span></span>
+          <LuRoLogo variant="tv" />
         </div>
         <div className="tv__title">
           <h1>{aba === 'carregamentos' ? 'Carregamentos de hoje' : 'Desovas de hoje'}</h1>
