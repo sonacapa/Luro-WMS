@@ -69,3 +69,73 @@
 .col-check:disabled { opacity: 0.5; }
 .col-ck { width: 26px; height: 26px; border-radius: 8px; border: 1.5px solid #b8aee0; display: grid; place-items: center; color: #fff; font-weight: 700; }
 .col-ck--on { background: #2d2753; border-color: #2d2753; }
+
+/* Desova no coletor, no desenho aprovado (paleta LuRo). */
+.dz-app { min-height: 100vh; background: #faf8ff; color: #1e1b4b; font-family: inherit; box-sizing: border-box; }
+.dz-coluna { max-width: 480px; margin: 0 auto; }
+.dz-head { background: #fff; padding: 14px 16px 12px; border-bottom: 1px solid #e4e0f2; }
+.dz-head-linha { display: flex; align-items: center; gap: 12px; }
+.dz-voltar { width: 44px; height: 44px; border-radius: 12px; border: 1px solid #e4e0f2; background: #fff; color: #2d2753; font-size: 18px; flex: none; }
+.dz-titulo { flex: 1; min-width: 0; }
+.dz-titulo h1 { margin: 0; font-size: 17px; color: #2d2753; font-weight: 700; }
+.dz-titulo p { margin: 2px 0 0; font-size: 12.5px; color: #6b6280; display: flex; align-items: center; gap: 6px; }
+.dz-ponto { width: 8px; height: 8px; border-radius: 50%; background: #6655b0; display: inline-block; flex: none; }
+.dz-abas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; }
+.dz-aba { height: 40px; border-radius: 10px; border: 1px solid #e4e0f2; background: #fff; color: #6b6280; font: inherit; font-size: 12.5px; font-weight: 600; }
+.dz-aba--on { background: #2d2753; border-color: #2d2753; color: #fff; }
+.dz-aba--feito { background: #efecfa; border-color: #b8aee0; color: #2d2753; }
+.dz-aba:disabled { opacity: 0.55; }
+.dz-corpo { padding: 14px; display: grid; gap: 12px; }
+.dz-sect { display: flex; justify-content: space-between; align-items: center; }
+.dz-sect h2 { margin: 0; font-size: 14px; color: #1e1b4b; }
+.dz-sect span { font-size: 12px; color: #6b6280; }
+.dz-card { background: #fff; border: 1px solid #e4e0f2; border-radius: 14px; padding: 14px; display: grid; gap: 8px; width: 100%; text-align: left; font: inherit; color: inherit; }
+.dz-card--sel { border: 2px solid #7a68c4; padding: 13px; }
+.dz-cid { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.dz-cid b { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 15px; color: #1e1b4b; letter-spacing: 0.2px; }
+.dz-tag { font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 8px; background: #efecfa; color: #2d2753; white-space: nowrap; }
+.dz-linha { display: flex; justify-content: space-between; font-size: 12.5px; color: #6b6280; gap: 8px; }
+.dz-linha b { color: #1e1b4b; font-weight: 600; }
+.dz-rotulo { font-size: 11.5px; color: #6b6280; text-transform: uppercase; letter-spacing: 0.4px; font-weight: 600; }
+.dz-grade { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.dz-grade div { background: #faf8ff; border: 1px solid #efedf7; border-radius: 10px; padding: 8px 10px; }
+.dz-grade b { display: block; font-size: 13.5px; color: #1e1b4b; margin-top: 2px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.dz-botao { display: block; width: 100%; min-height: 50px; border-radius: 12px; border: 0; background: #2d2753; color: #fff; font: inherit; font-size: 15px; font-weight: 700; }
+.dz-botao:disabled { opacity: 0.45; }
+.dz-botao--linha { background: #fff; color: #2d2753; border: 1px solid #e4e0f2; font-weight: 600; }
+.dz-campo { display: grid; gap: 6px; }
+.dz-campo > span { font-size: 12.5px; color: #6b6280; font-weight: 600; }
+.dz-input { height: 50px; border-radius: 12px; border: 1px solid #e4e0f2; background: #fff; padding: 0 14px; font: inherit; font-size: 16px; color: #1e1b4b; font-family: ui-monospace, Menlo, Consolas, monospace; width: 100%; box-sizing: border-box; }
+.dz-input--foco { border: 2px solid #7a68c4; }
+.dz-duplo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dz-foto { display: flex; justify-content: space-between; align-items: center; min-height: 50px; border-radius: 12px; border: 1px solid #e4e0f2; padding: 0 14px; background: #fff; font-size: 14px; color: #1e1b4b; }
+.dz-foto small { font-size: 12px; font-weight: 700; color: #6b6280; }
+.dz-foto--ok { background: #efecfa; border-color: #b8aee0; }
+.dz-foto--ok small { color: #2d2753; }
+.dz-caixa { border: 1px dashed #b8aee0; border-radius: 14px; padding: 12px; display: grid; gap: 10px; background: #fff; }
+.dz-obrig { display: inline-block; font-size: 11.5px; font-weight: 700; color: #2d2753; background: #efecfa; padding: 4px 9px; border-radius: 8px; justify-self: start; }
+.dz-progresso { height: 8px; background: #efedf7; border-radius: 999px; overflow: hidden; }
+.dz-progresso i { display: block; height: 100%; background: #6655b0; border-radius: 999px; }
+.dz-lote { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.dz-lote small { font-size: 12px; color: #6b6280; font-weight: 600; }
+.dz-lote strong { display: block; font-size: 14px; color: #1e1b4b; margin-top: 3px; }
+.dz-restam { font-size: 12px; font-weight: 700; background: #efecfa; color: #2d2753; padding: 5px 9px; border-radius: 8px; white-space: nowrap; }
+.dz-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dz-seg button { height: 46px; border-radius: 12px; border: 1px solid #e4e0f2; background: #fff; color: #6b6280; font: inherit; font-size: 14px; font-weight: 600; }
+.dz-seg .on { background: #2d2753; border-color: #2d2753; color: #fff; }
+.dz-seg .alerta { background: #fdf3f1; border-color: #d9a8a3; color: #b42318; }
+.dz-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dz-chips button { height: 44px; border-radius: 12px; border: 1px solid #e4e0f2; background: #fff; color: #6b6280; font: inherit; font-size: 13.5px; font-weight: 600; padding: 0 10px; }
+.dz-chips .on { background: #2d2753; border-color: #2d2753; color: #fff; }
+.dz-dif { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.dz-dif div { background: #faf8ff; border: 1px solid #efedf7; border-radius: 10px; padding: 8px 10px; font-size: 12px; color: #6b6280; }
+.dz-dif b { display: block; font-size: 15px; color: #1e1b4b; font-family: ui-monospace, Menlo, Consolas, monospace; margin-top: 2px; }
+.dz-dif .neg { background: #efecfa; border-color: #d9a8a3; }
+.dz-dif .neg b { color: #b42318; }
+.dz-check { display: flex; justify-content: space-between; align-items: center; min-height: 48px; padding: 0 14px; background: #fff; border: 1px solid #e4e0f2; border-radius: 12px; font: inherit; font-size: 14.5px; color: #1e1b4b; width: 100%; text-align: left; }
+.dz-check:disabled { opacity: 0.5; }
+.dz-ck { width: 24px; height: 24px; border-radius: 7px; border: 1.5px solid #b8aee0; display: grid; place-items: center; color: #fff; font-size: 13px; font-weight: 700; flex: none; }
+.dz-ck--on { background: #2d2753; border-color: #2d2753; }
+.dz-aviso { font-size: 12px; color: #2d2753; background: #efecfa; border-radius: 10px; padding: 9px 11px; line-height: 1.35; }
+.dz-alerta { font-size: 12.5px; color: #b42318; background: #fdf3f1; border: 1px solid #d9a8a3; border-radius: 10px; padding: 9px 11px; font-weight: 600; }
+.dz-nota { font-size: 11.5px; color: #6b6280; margin: 0; }
