@@ -1,7 +1,7 @@
 // Desova no coletor, no desenho aprovado: 1. Fila, 2. Lacre, 3. Coleta (com avaria e divergência), 4. Inspeção de 7 pontos.
 import { useCallback, useEffect, useState } from 'react';
 import {
-  cancelarEtiqueta, conferirLacre, desovasAbertas, detalheDesova, gerarEtiqueta, registrarDivergencia,
+  cancelarEtiqueta, conferirLacre, desovasAbertas, detalheDesova, gerarEtiqueta, listarDesovas, registrarDivergencia, reverterDesova,
 } from '../api/desova.js';
 import { EtiquetaVolume } from '../components/CodigoBarras.jsx';
 import { mensagemDe } from './ColetorCarregamento.jsx';
@@ -59,12 +59,19 @@ function Abas({ atual, habilitadas, onIr }) {
   );
 }
 
-function Fila({ lista, onAbrir }) {
+function Fila({ lista, admin, filtro, onFiltro, onAbrir, onReverter }) {
   const [escolhida, setEscolhida] = useState(null);
+  const fechadas = filtro === 'fechadas';
   if (lista === null) return <p className="col-ajuda">Carregando…</p>;
   return (
     <>
-      <div className="dz-sect"><h2>Containers disponíveis</h2><span>{lista.length} disponíveis</span></div>
+      {admin && (
+        <div className="dz-seg">
+          <button type="button" className={!fechadas ? 'on' : ''} onClick={() => { setEscolhida(null); onFiltro('abertas'); }}>Abertas</button>
+          <button type="button" className={fechadas ? 'on' : ''} onClick={() => { setEscolhida(null); onFiltro('fechadas'); }}>Fechadas</button>
+        </div>
+      )}
+      <div className="dz-sect"><h2>{fechadas ? 'Containers fechados' : 'Containers disponíveis'}</h2><span>{lista.length} {fechadas ? 'fechados' : 'disponíveis'}</span></div>
       {lista.length === 0 && <p className="col-ajuda">Nenhuma desova aberta.</p>}
       {lista.map((s) => (
         <button key={s.id} type="button" className={`dz-card${escolhida?.id === s.id ? ' dz-card--sel' : ''}`} onClick={() => setEscolhida(s)}>
@@ -82,7 +89,8 @@ function Fila({ lista, onAbrir }) {
             <div><span className="dz-rotulo">Lotes</span><b>{escolhida.lotes}</b></div>
             <div><span className="dz-rotulo">Volumes</span><b>{escolhida.declarado}</b></div>
           </div>
-          <button type="button" className="dz-botao" onClick={() => onAbrir(escolhida)}>Iniciar desova</button>
+          {!fechadas && <button type="button" className="dz-botao" onClick={() => onAbrir(escolhida)}>Iniciar desova</button>}
+          {admin && <button type="button" className="dz-botao dz-botao--linha" onClick={() => onReverter(escolhida)}>Voltar status (administrador)</button>}
         </div>
       )}
     </>
@@ -284,13 +292,27 @@ function SetePontos({ detalhe }) {
   );
 }
 
-export function VisaoDesova({ token, operador, onVoltar, onResultado, onErro }) {
+export function VisaoDesova({ token, operador, admin = false, onVoltar, onResultado, onErro }) {
   const [lista, setLista] = useState(null);
+  const [filtro, setFiltro] = useState('abertas');
   const [desova, setDesova] = useState(null);
   const [detalhe, setDetalhe] = useState(null);
   const [etapa, setEtapa] = useState('fila');
 
-  const carregarLista = useCallback(() => desovasAbertas(token).then(setLista).catch((e) => onErro(mensagemDe(e))), [token, onErro]);
+  const carregarLista = useCallback(() => {
+    setLista(null);
+    const pedido = filtro === 'fechadas' ? listarDesovas(token, 'fechadas') : desovasAbertas(token);
+    return pedido.then(setLista).catch((e) => onErro(mensagemDe(e)));
+  }, [token, onErro, filtro]);
+
+  async function reverter(s) {
+    if (!window.confirm(`Voltar o status de ${s.conteiner}? As etiquetas ainda não endereçadas serão canceladas.`)) return;
+    try {
+      const r = await reverterDesova(token, s.id);
+      onResultado({ ok: true, texto: r.mensagem });
+      carregarLista();
+    } catch (error) { onResultado({ ok: false, texto: mensagemDe(error) }); }
+  }
   const carregarDetalhe = useCallback(() => desova && detalheDesova(token, desova.id).then((d) => {
     setDetalhe(d);
     setEtapa(etapaDoStatus(d.status));
@@ -308,7 +330,8 @@ export function VisaoDesova({ token, operador, onVoltar, onResultado, onErro }) 
         <Cabeca titulo="Desova de Container" subtitulo={`Operador: ${operador}`} onVoltar={onVoltar} />
         <div className="dz-abas"><button type="button" className="dz-aba dz-aba--on" disabled>1. Fila</button><button type="button" className="dz-aba" disabled>2. Lacre</button><button type="button" className="dz-aba" disabled>3. Coleta</button><button type="button" className="dz-aba" disabled>4. 7 Pontos</button></div>
         <div className="dz-corpo">
-          <Fila lista={lista} onAbrir={(s) => { setDesova(s); setEtapa('fila'); }} />
+          <Fila lista={lista} admin={admin} filtro={filtro} onFiltro={setFiltro}
+            onAbrir={(s) => { setDesova(s); setEtapa('fila'); }} onReverter={reverter} />
         </div>
       </div>
     );

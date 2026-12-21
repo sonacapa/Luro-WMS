@@ -9,7 +9,7 @@ export function DesovaScreen({ session, onBack }) {
   return (
     <div className="dz-app">
       {erroGeral && <p className="col-aviso" role="alert">{erroGeral}</p>}
-      <VisaoDesova token={session.token} operador={session.user.fullName} onVoltar={onBack} onResultado={setResultado} onErro={setErroGeral} />
+      <VisaoDesova token={session.token} operador={session.user.fullName} admin={session.user.role === 'ADMIN'} onVoltar={onBack} onResultado={setResultado} onErro={setErroGeral} />
       <Resultado resultado={resultado} onFechar={() => setResultado(null)} />
     </div>
   );
