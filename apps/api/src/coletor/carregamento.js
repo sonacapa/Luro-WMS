@@ -38,18 +38,21 @@ export async function veiculosNoTerminal() {
   return rows;
 }
 
-// Agendamentos de hoje (início do coletor), com o progresso de separação e de coleta.
+// Agendamentos em aberto (início do coletor), do mais cedo ao mais tarde, com o progresso de separação.
 export async function agendamentosDoDia() {
   const { rows } = await pool.query(
     `SELECT la.appointment_code AS agendamento, la.plate AS placa, la.transportadora, la.veiculo,
             la.dock_code AS doca, la.status, la.scheduled_window_at AS "agendadoPara",
-            COALESCE(SUM(ai.expected_qty), 0) AS "quantidadeAgendada",
-            COALESCE(SUM(ai.picked_qty), 0) AS "quantidadeColetada"
+            COUNT(ai.id)::int AS "etiquetasTotal",
+            COUNT(ai.id) FILTER (WHERE z.zone_type = 'SEPARACAO')::int AS "etiquetasSeparadas",
+            COALESCE(SUM(ai.picked_qty), 0) AS "quantidadeColetada",
+            COALESCE(SUM(u.volumes), 0) AS volumes
      FROM load_appointments la
      LEFT JOIN appointment_items ai ON ai.appointment_id = la.id
-     WHERE la.status NOT IN ('CANCELADO')
-       AND (la.scheduled_window_at AT TIME ZONE 'America/Sao_Paulo')::date
-           = (NOW() AT TIME ZONE 'America/Sao_Paulo')::date
+     LEFT JOIN inventory_units u ON u.id = ai.unit_id
+     LEFT JOIN warehouse_slots s ON s.id = u.current_slot_id
+     LEFT JOIN warehouse_zones z ON z.id = s.zone_id
+     WHERE la.status NOT IN ('CANCELADO', 'FINALIZADO')
      GROUP BY la.id
      ORDER BY la.scheduled_window_at, la.appointment_code`,
   );
@@ -235,4 +238,52 @@ async function registrarColeta(client, agenda, unidadeId, ator, concluido) {
       [agenda.id],
     );
   }
+}
+
+// Lotes do agendamento: número do lote, volumes, e quantas etiquetas (e volumes) já estão na área de separação.
+export async function lotesDoAgendamento(codigo) {
+  const { rows: existe } = await pool.query('SELECT 1 FROM load_appointments WHERE appointment_code = $1', [codigo]);
+  if (existe.length === 0) throw naoEncontrado(codigo);
+  const { rows } = await pool.query(
+    `SELECT COALESCE(u.lote_codigo, 'SEM LOTE') AS lote,
+            COALESCE(SUM(u.volumes), 0) AS volumes,
+            COUNT(*)::int AS etiquetas,
+            COUNT(*) FILTER (WHERE z.zone_type = 'SEPARACAO')::int AS "etiquetasSeparadas",
+            COALESCE(SUM(u.volumes) FILTER (WHERE z.zone_type = 'SEPARACAO'), 0) AS "volumesSeparados"
+     FROM appointment_items ai
+     JOIN load_appointments la ON la.id = ai.appointment_id
+     JOIN inventory_units u ON u.id = ai.unit_id
+     LEFT JOIN warehouse_slots s ON s.id = u.current_slot_id
+     LEFT JOIN warehouse_zones z ON z.id = s.zone_id
+     WHERE la.appointment_code = $1
+     GROUP BY COALESCE(u.lote_codigo, 'SEM LOTE')
+     ORDER BY 1`,
+    [codigo],
+  );
+  return rows.map((r) => ({
+    ...r,
+    volumes: Number(r.volumes),
+    volumesSeparados: Number(r.volumesSeparados),
+  }));
+}
+
+// Etiquetas de um lote que ainda não estão na área de separação.
+export async function etiquetasPendentesDoLote(codigo, lote) {
+  const semLote = lote === 'SEM LOTE';
+  const { rows } = await pool.query(
+    `SELECT u.lpn AS etiqueta, u.lote_codigo AS lote, u.volumes, u.embalagem,
+            ${CODIGO_CURTO_SQL} AS endereco
+     FROM appointment_items ai
+     JOIN load_appointments la ON la.id = ai.appointment_id
+     JOIN inventory_units u ON u.id = ai.unit_id
+     LEFT JOIN warehouse_slots s ON s.id = u.current_slot_id
+     LEFT JOIN warehouse_zones z ON z.id = s.zone_id
+     LEFT JOIN warehouse_racks r ON r.id = s.rack_id
+     WHERE la.appointment_code = $1
+       AND (CASE WHEN $3 THEN u.lote_codigo IS NULL ELSE u.lote_codigo = $2 END)
+       AND (z.zone_type IS NULL OR z.zone_type <> 'SEPARACAO')
+     ORDER BY u.lpn`,
+    [codigo, lote, semLote],
+  );
+  return rows.map((r) => ({ ...r, volumes: r.volumes === null ? null : Number(r.volumes) }));
 }

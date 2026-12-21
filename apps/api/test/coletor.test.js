@@ -427,3 +427,27 @@ describe('busca e início', () => {
     assert.ok(Array.isArray(r.body));
   });
 });
+
+describe('lotes do agendamento (início do coletor)', () => {
+  test('lista os lotes com volumes e etiquetas separadas, e o pendente lista só o que falta', async () => {
+    const doca = `LOT-${RUN}`;
+    const a = await criarUnidade(lpn('LTA'), { slot: await slotSeparacaoLivre(), status: 'RESERVADA_CARGA' });
+    const b = await criarUnidade(lpn('LTB'), { slot: null, status: 'DISPONIVEL' });
+    await pool.query("UPDATE inventory_units SET lote_codigo = 'LT-1', volumes = 2 WHERE id = $1", [a]);
+    await pool.query("UPDATE inventory_units SET lote_codigo = 'LT-1', volumes = 3 WHERE id = $1", [b]);
+    await criarAgendamento(doca, 'NO_PATIO', [a, b]);
+    const codigo = `AGD-${doca}`;
+
+    const lotes = await get(`/collector/agendamentos/${codigo}/lotes`);
+    assert.equal(lotes.status, 200);
+    const lt1 = lotes.body.find((l) => l.lote === 'LT-1');
+    assert.equal(lt1.etiquetas, 2);
+    assert.equal(lt1.etiquetasSeparadas, 1);
+    assert.equal(lt1.volumes, 5);
+    assert.equal(lt1.volumesSeparados, 2);
+
+    const pendentes = await get(`/collector/agendamentos/${codigo}/lotes/LT-1/pendentes`);
+    assert.equal(pendentes.body.length, 1);
+    assert.equal(pendentes.body[0].etiqueta, lpn('LTB'));
+  });
+});

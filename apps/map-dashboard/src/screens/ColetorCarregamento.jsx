@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../api/client.js';
 import {
-  coletarEtiqueta, detalharAgendamento, iniciarCarregamento, listarAgendamentos, registrarChegada, veiculosNoTerminal,
+  coletarEtiqueta, detalharAgendamento, etiquetasPendentesLote, iniciarCarregamento, listarAgendamentos, listarLotes,
+  registrarChegada, veiculosNoTerminal,
 } from '../api/coletor.js';
 
 export const STATUS_LABEL = {
@@ -22,11 +23,18 @@ function Marca({ ligada, rotulo }) {
 // Detalhe: tudo o que vai ser carregado, com separação e coleta de cada etiqueta.
 export function VisaoDetalhe({ token, codigo, onVoltar, onErro }) {
   const [dados, setDados] = useState(null);
+  const [lotes, setLotes] = useState(null);
+  const [lote, setLote] = useState(null);
 
   async function carregar() {
-    try { setDados(await detalharAgendamento(token, codigo)); } catch (error) { onErro(mensagemDe(error)); }
+    try {
+      setDados(await detalharAgendamento(token, codigo));
+      setLotes(await listarLotes(token, codigo));
+    } catch (error) { onErro(mensagemDe(error)); }
   }
   useEffect(() => { carregar(); }, [codigo]);
+
+  if (lote) return <VisaoLote token={token} codigo={codigo} lote={lote} onVoltar={() => { setLote(null); carregar(); }} onErro={onErro} />;
 
   async function chegou() {
     try {
@@ -36,7 +44,7 @@ export function VisaoDetalhe({ token, codigo, onVoltar, onErro }) {
     } catch (error) { onErro(mensagemDe(error)); }
   }
 
-  if (!dados) return <section className="col-conteudo"><p className="col-ajuda">Carregando…</p></section>;
+  if (!dados || !lotes) return <section className="col-conteudo"><p className="col-ajuda">Carregando…</p></section>;
   return (
     <section className="col-conteudo" aria-label="Detalhe do agendamento">
       <button type="button" className="col-botao col-botao--secundario" onClick={onVoltar}>Voltar</button>
@@ -51,17 +59,44 @@ export function VisaoDetalhe({ token, codigo, onVoltar, onErro }) {
         <button type="button" className="col-botao" onClick={chegou}>Registrar chegada no terminal</button>
       )}
       <ul className="col-lista">
-        {dados.etiquetas.map((e) => (
-          <li key={e.etiqueta}>
-            <strong>{e.etiqueta}</strong>
-            <span>Lote {e.lote ?? '—'} · {e.volumes ?? '—'} vol. · {e.endereco ?? 'sem posição'}</span>
-            <span>
-              <Marca ligada={e.separada} rotulo="separada" />{' '}
-              <Marca ligada={e.coletada} rotulo={e.coletada ? `coletada por ${e.coletadaPor}` : 'não coletada'} />
-            </span>
+        {lotes.map((l) => (
+          <li key={l.lote}>
+            <button type="button" className="col-botao col-botao--secundario" onClick={() => setLote(l.lote)}>
+              Lote {l.lote}
+            </button>
+            <span>{Math.round(l.volumes)} volumes · {l.etiquetasSeparadas} de {l.etiquetas} etiquetas separadas ({Math.round(l.volumesSeparados)} volumes)</span>
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+// Etiquetas de um lote que ainda faltam separar (estão fora da área de separação).
+export function VisaoLote({ token, codigo, lote, onVoltar, onErro }) {
+  const [etiquetas, setEtiquetas] = useState(null);
+
+  useEffect(() => {
+    etiquetasPendentesLote(token, codigo, lote).then(setEtiquetas).catch((error) => onErro(mensagemDe(error)));
+  }, [token, codigo, lote]);
+
+  return (
+    <section className="col-conteudo" aria-label="Etiquetas a separar">
+      <button type="button" className="col-botao col-botao--secundario" onClick={onVoltar}>Voltar</button>
+      <h1 className="col-titulo">Lote {lote}</h1>
+      <p className="col-ajuda">Etiquetas que ainda faltam separar para a área Heap.</p>
+      {etiquetas === null && <p className="col-ajuda">Carregando…</p>}
+      {etiquetas && etiquetas.length === 0 && <p className="col-ajuda">Todas as etiquetas deste lote já estão separadas.</p>}
+      {etiquetas && etiquetas.length > 0 && (
+        <ul className="col-lista">
+          {etiquetas.map((e) => (
+            <li key={e.etiqueta}>
+              <strong>{e.etiqueta}</strong>
+              <span>{Math.round(e.volumes ?? 0)} volumes · hoje em {e.endereco ?? 'sem posição'}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
@@ -88,7 +123,7 @@ export function VisaoInicio({ token, onErro }) {
               <button type="button" className="col-botao col-botao--secundario" onClick={() => setAberto(a.agendamento)}>
                 {a.placa} · {a.transportadora ?? '—'}
               </button>
-              <span>{STATUS_LABEL[a.status] ?? a.status} · {Math.round(Number(a.quantidadeColetada))} de {Math.round(Number(a.quantidadeAgendada))} etiquetas coletadas</span>
+              <span>{STATUS_LABEL[a.status] ?? a.status} · {a.etiquetasSeparadas} de {a.etiquetasTotal} etiquetas separadas · {Math.round(Number(a.volumes))} volumes</span>
             </li>
           ))}
         </ul>
