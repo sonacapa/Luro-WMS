@@ -1,6 +1,7 @@
 // Tela de login: usuário e senha (spec, seção 12.1). Sem crachá/RFID.
 import { useState } from 'react';
 import { login as requestLogin } from '../api/client.js';
+import { LuRoLogo } from '../components/LuRoLogo.jsx';
 
 const LOGIN_MAX_LENGTH = 40;
 const PASSWORD_MAX_LENGTH = 256;
@@ -35,11 +36,7 @@ export function LoginScreen({ onSignedIn }) {
     <main className="login-page">
       <section className="login-card" aria-labelledby="login-title">
         <header className="brand brand--login">
-          <span className="brand__mark" aria-hidden="true" />
-          <span>
-            <span className="brand__name">LuRo</span>
-            <span className="brand__sub">WMS</span>
-          </span>
+          <LuRoLogo size={48} variant="login" />
         </header>
 
         <h1 id="login-title">Entrar no sistema</h1>

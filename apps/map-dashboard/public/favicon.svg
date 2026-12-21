@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="32" height="32">
+  <defs>
+    <linearGradient id="luroGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1E1B4B"/>
+      <stop offset="50%" stop-color="#3B378E"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke="url(#luroGrad)" stroke-width="6" stroke-linejoin="miter" stroke-linecap="butt">
+    <path d="M50 8 L88 20 V52 C88 74 70 88 50 96 C30 88 12 74 12 52 V20 Z"/>
+    <path d="M30 30 V68 H50"/>
+    <path d="M58 68 V30 H72 L80 38 L72 50 H58"/>
+    <path d="M68 50 L80 68"/>
+  </g>
+</svg>

@@ -11,6 +11,7 @@ import { TravasScreen } from './screens/TravasScreen.jsx';
 import { AgendamentosScreen } from './screens/AgendamentosScreen.jsx';
 import { RastreioScreen } from './screens/RastreioScreen.jsx';
 import { DesovasScreen } from './screens/DesovasScreen.jsx';
+import { LuRoLogo } from './components/LuRoLogo.jsx';
 
 const ROLE_LABELS = {
   ADMIN: 'Administrador',
@@ -63,11 +64,7 @@ function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, on
     <div className="shell">
       <header className="topbar">
         <div className="brand">
-          <span className="brand__mark" aria-hidden="true" />
-          <span>
-            <span className="brand__name">LuRo</span>
-            <span className="brand__sub">WMS</span>
-          </span>
+          <LuRoLogo size={32} variant="header" />
         </div>
         <div className="topbar__user">
           <span>{session.user.fullName}</span>
