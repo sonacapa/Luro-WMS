@@ -379,6 +379,35 @@ describe('endereçamento e transferência (operador)', () => {
   });
 });
 
+describe('código curto da posição (como no mapa)', () => {
+  async function codigoCurtoDoSlot(id) {
+    const { rows } = await pool.query(
+      `SELECT COALESCE(r.rack_code || '-' || LPAD(s.position_no::text, 2, '0') || LPAD(s.level_no::text, 2, '0'), s.slot_code) AS curto
+       FROM warehouse_slots s LEFT JOIN warehouse_racks r ON r.id = s.rack_id WHERE s.id = $1`,
+      [id],
+    );
+    return rows[0].curto;
+  }
+
+  test('busca mostra o código curto, não o endereço completo', async () => {
+    const posicao = await slotLivre();
+    await criarUnidade(lpn('CC1'), { slot: posicao, status: 'DISPONIVEL' });
+    const r = await get(`/collector/busca?q=${lpn('CC1')}`);
+    assert.equal(r.body.itens[0].endereco, await codigoCurtoDoSlot(posicao));
+    assert.match(r.body.itens[0].endereco, /^[A-Za-z0-9]+-[0-9]{4}$/);
+  });
+
+  test('transferência aceita o código curto na origem e no destino', async () => {
+    const origem = await slotLivre();
+    await criarUnidade(lpn('CC2'), { slot: origem, status: 'DISPONIVEL' });
+    const destino = await slotLivre();
+    const r = await post('/collector/transferencia', {
+      lpn: lpn('CC2'), origem: await codigoCurtoDoSlot(origem), destino: await codigoCurtoDoSlot(destino),
+    });
+    assert.equal(r.body.resultado, 'ALLOW', r.body.mensagem);
+  });
+});
+
 describe('busca e início', () => {
   test('busca por LPN e por endereço', async () => {
     const posicao = await slotLivre();

@@ -64,7 +64,7 @@ async function validarSeparacao(client, lpnBipado, destinoBipado) {
   }
 
   return {
-    ...permitido(`Etiqueta ${lpn} separada em ${posicao.slot_code}.`),
+    ...permitido(`Etiqueta ${lpn} separada em ${posicao.codigo_curto}.`),
     unidadeId: unidade.id,
     origemId: unidade.current_slot_id,
     destinoId: posicao.id,

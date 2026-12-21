@@ -7,6 +7,8 @@ import { inTransaction } from '../layout/service.js';
 export const RESULTADO_PERMITIDO = 'ALLOW';
 // Regimes que só podem ficar em zona alfandegada (R-03). Mesma lista do trigger do banco.
 export const REGIMES_ALFANDEGADOS = ['DTA', 'IMPORTACAO', 'ENTREPOSTO', 'TRANSBORDO'];
+// Código curto da posição, como no mapa: prateleira + posição (2 dígitos) + nível (2 dígitos). Ex.: A-0102.
+export const CODIGO_CURTO_SQL = "COALESCE(r.rack_code || '-' || LPAD(s.position_no::text, 2, '0') || LPAD(s.level_no::text, 2, '0'), s.slot_code)";
 const STATUS_PARA_ENDERECAR = ['DESOVA_PENDENTE', 'DISPONIVEL'];
 const STATUS_PARA_TRANSFERIR = ['DISPONIVEL', 'RESERVADA_CARGA'];
 const RESULTADO_NEGADO = 'DENY';
@@ -40,9 +42,10 @@ export async function guardarResultado(client, chave, operacao, ator, dispositiv
 export async function unidadePorLpn(client, lpn) {
   const { rows } = await client.query(
     `SELECT u.id, u.lpn, u.status, u.active_locks_count, u.customs_regime AS regime, u.current_slot_id,
-            s.slot_code AS endereco
+            ${CODIGO_CURTO_SQL} AS endereco
      FROM inventory_units u
      LEFT JOIN warehouse_slots s ON s.id = u.current_slot_id
+     LEFT JOIN warehouse_racks r ON r.id = s.rack_id
      WHERE u.lpn = $1
      FOR UPDATE OF u`,
     [lpn],
@@ -52,7 +55,9 @@ export async function unidadePorLpn(client, lpn) {
 
 export async function posicaoPorCodigo(client, endereco) {
   const { rows } = await client.query(
-    'SELECT id, slot_code, is_active FROM warehouse_slots WHERE slot_code = $1',
+    `SELECT s.id, s.slot_code, ${CODIGO_CURTO_SQL} AS codigo_curto, s.is_active
+     FROM warehouse_slots s LEFT JOIN warehouse_racks r ON r.id = s.rack_id
+     WHERE s.slot_code = $1 OR ${CODIGO_CURTO_SQL} = $1`,
     [endereco],
   );
   return rows[0] ?? null;
@@ -74,8 +79,8 @@ export async function posicaoOcupada(client, slotId) {
 // Sugestão de posição para endereçar: a primeira posição ativa e vazia, na ordem do código.
 export async function sugerirPosicao(tipo = 'RACK') {
   const { rows } = await pool.query(
-    `SELECT s.slot_code AS endereco
-     FROM warehouse_slots s
+    `SELECT ${CODIGO_CURTO_SQL} AS endereco
+     FROM warehouse_slots s LEFT JOIN warehouse_racks r ON r.id = s.rack_id
      WHERE s.is_active AND s.slot_type = $1
        AND NOT EXISTS (SELECT 1 FROM inventory_units u WHERE u.current_slot_id = s.id)
      ORDER BY s.slot_code
@@ -142,7 +147,8 @@ async function validarMovimento(client, { lpn, origem, destino }, origemObrigato
 
   if (origemObrigatoria) {
     if (unidade.endereco === null) return negado('SEM_ENDERECO', 'origem', 'O LPN não está em nenhuma posição.');
-    if (normalizar(unidade.endereco) !== origem) {
+    const origemPosicao = await posicaoPorCodigo(client, origem);
+    if (!origemPosicao || origemPosicao.id !== unidade.current_slot_id) {
       return negado('ORIGEM_DIVERGENTE', 'origem', `O LPN está em ${unidade.endereco}, não em ${origem}.`);
     }
   } else if (unidade.endereco !== null) {
@@ -151,14 +157,14 @@ async function validarMovimento(client, { lpn, origem, destino }, origemObrigato
 
   const destinoPosicao = await posicaoPorCodigo(client, destino);
   if (!destinoPosicao || !destinoPosicao.is_active) return negado('DESTINO_INVALIDO', 'destino', 'Posição de destino não existe.');
-  if (destinoPosicao.slot_code === unidade.endereco) return negado('MESMO_ENDERECO', 'destino', 'O destino é a própria posição do LPN.');
+  if (destinoPosicao.id === unidade.current_slot_id) return negado('MESMO_ENDERECO', 'destino', 'O destino é a própria posição do LPN.');
   if (await posicaoOcupada(client, destinoPosicao.id)) return negado('DESTINO_OCUPADO', 'destino', 'Esta posição já tem carga.');
   if (REGIMES_ALFANDEGADOS.includes(unidade.regime) && !(await zonaAlfandegada(client, destinoPosicao.id))) {
     return negado('REGIME_EXIGE_ZONA_ALFANDEGADA', 'destino', 'Carga alfandegada só pode ir para zona alfandegada.');
   }
 
   return {
-    ...permitido(`LPN ${lpn} movido para ${destinoPosicao.slot_code}.`),
+    ...permitido(`LPN ${lpn} movido para ${destinoPosicao.codigo_curto}.`),
     unidadeId: unidade.id,
     origemId: unidade.current_slot_id,
     destinoId: destinoPosicao.id,
@@ -170,16 +176,18 @@ export async function buscar(termo) {
   const t = normalizar(termo);
   if (!t) throw new DomainError({ status: 400, code: 'DADOS_INVALIDOS', title: 'Dados inválidos', detail: 'Informe um LPN ou endereço.' });
   const { rows: porLpn } = await pool.query(
-    `SELECT u.lpn, u.status, u.customs_regime AS regime, u.lote_codigo AS lote, s.slot_code AS endereco
+    `SELECT u.lpn, u.status, u.customs_regime AS regime, u.lote_codigo AS lote, ${CODIGO_CURTO_SQL} AS endereco
      FROM inventory_units u LEFT JOIN warehouse_slots s ON s.id = u.current_slot_id
+     LEFT JOIN warehouse_racks r ON r.id = s.rack_id
      WHERE u.lpn = $1`,
     [t],
   );
   if (porLpn.length > 0) return { tipo: 'LPN', itens: porLpn };
   const { rows: porEndereco } = await pool.query(
-    `SELECT u.lpn, u.status, u.customs_regime AS regime, u.lote_codigo AS lote, s.slot_code AS endereco
+    `SELECT u.lpn, u.status, u.customs_regime AS regime, u.lote_codigo AS lote, ${CODIGO_CURTO_SQL} AS endereco
      FROM warehouse_slots s JOIN inventory_units u ON u.current_slot_id = s.id
-     WHERE s.slot_code = $1`,
+     LEFT JOIN warehouse_racks r ON r.id = s.rack_id
+     WHERE s.slot_code = $1 OR ${CODIGO_CURTO_SQL} = $1`,
     [t],
   );
   return { tipo: 'ENDERECO', itens: porEndereco };

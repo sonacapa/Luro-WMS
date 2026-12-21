@@ -4,7 +4,7 @@
 import { pool } from '../db.js';
 import { DomainError } from '../http/problem.js';
 import { inTransaction } from '../layout/service.js';
-import { guardarResultado, negado, permitido, resultadoGuardado, unidadePorLpn } from './service.js';
+import { CODIGO_CURTO_SQL, guardarResultado, negado, permitido, resultadoGuardado, unidadePorLpn } from './service.js';
 import { estaNaSeparacao } from './separacao.js';
 
 const STATUS_NO_TERMINAL = ['NO_PATIO', 'CARREGANDO'];
@@ -67,7 +67,7 @@ export async function detalheAgendamento(codigo) {
   );
   if (cabecalho.length === 0) throw naoEncontrado(codigo);
   const { rows: etiquetas } = await pool.query(
-    `SELECT u.lpn AS etiqueta, u.lote_codigo AS lote, u.volumes, u.embalagem, s.slot_code AS endereco,
+    `SELECT u.lpn AS etiqueta, u.lote_codigo AS lote, u.volumes, u.embalagem, ${CODIGO_CURTO_SQL} AS endereco,
             u.status AS "statusUnidade",
             (z.zone_type = 'SEPARACAO') AS separada,
             (ai.picked_qty >= ai.expected_qty) AS coletada,
@@ -77,6 +77,7 @@ export async function detalheAgendamento(codigo) {
      JOIN inventory_units u ON u.id = ai.unit_id
      LEFT JOIN warehouse_slots s ON s.id = u.current_slot_id
      LEFT JOIN warehouse_zones z ON z.id = s.zone_id
+     LEFT JOIN warehouse_racks r ON r.id = s.rack_id
      WHERE la.appointment_code = $1
      ORDER BY u.lote_codigo NULLS LAST, u.lpn`,
     [codigo],
