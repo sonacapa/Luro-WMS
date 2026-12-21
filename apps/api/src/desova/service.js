@@ -99,8 +99,8 @@ async function lotesComProgresso(executor, sessionId) {
   const { rows } = await executor.query(
     `SELECT l.id, l.house_bl AS "houseBl", l.ce_house AS "ceHouse", l.consignee_name AS consignatario, l.customs_regime AS regime,
             l.qty_declared::float AS declarado, l.especie, l.dta_number AS dta,
-            COALESCE((SELECT SUM(u.volumes) FROM inventory_units u WHERE u.devanning_lot_id = l.id), 0)::float AS contado,
-            COALESCE((SELECT COUNT(*) FROM inventory_units u WHERE u.devanning_lot_id = l.id), 0)::int AS etiquetas,
+            COALESCE((SELECT SUM(u.volumes) FROM inventory_units u WHERE u.devanning_lot_id = l.id AND u.status <> 'CANCELADA'), 0)::float AS contado,
+            COALESCE((SELECT COUNT(*) FROM inventory_units u WHERE u.devanning_lot_id = l.id AND u.status <> 'CANCELADA'), 0)::int AS etiquetas,
             COALESCE((SELECT SUM(qty_counted) FROM devanning_scans d WHERE d.lot_id = l.id AND d.divergence_type = 'FALTA'), 0)::float AS faltas,
             COALESCE((SELECT SUM(qty_counted) FROM devanning_scans d WHERE d.lot_id = l.id AND d.divergence_type = 'SOBRA'), 0)::float AS sobras,
             COALESCE((SELECT SUM(qty_counted) FROM devanning_scans d WHERE d.lot_id = l.id AND d.divergence_type = 'AVARIA'), 0)::float AS avarias
@@ -123,7 +123,7 @@ export async function listarDesovas({ abertas = false } = {}) {
             s.opened_at AS "criadaEm", ${STATUS_SESSAO} AS status, s.seal_condition AS "condicaoLacre",
             (SELECT COUNT(*) FROM devanning_lots l WHERE l.session_id = s.id)::int AS lotes,
             COALESCE((SELECT SUM(qty_declared) FROM devanning_lots l WHERE l.session_id = s.id), 0)::float AS declarado,
-            COALESCE((SELECT SUM(u.volumes) FROM inventory_units u WHERE u.devanning_session_id = s.id AND u.devanning_lot_id IS NOT NULL), 0)::float AS contado,
+            COALESCE((SELECT SUM(u.volumes) FROM inventory_units u WHERE u.devanning_session_id = s.id AND u.devanning_lot_id IS NOT NULL AND u.status <> 'CANCELADA'), 0)::float AS contado,
             (SELECT COUNT(*) FROM devanning_scans d WHERE d.session_id = s.id)::int AS divergencias
      FROM devanning_sessions s
      WHERE s.master_bl IS NOT NULL ${abertas ? "AND s.status IN ('ABERTA', 'EM_ANDAMENTO', 'DIVERGENCIA')" : ''}
@@ -153,7 +153,7 @@ export async function detalheDesova(id) {
   );
   const { rows: etiquetas } = await pool.query(
     `SELECT u.lpn AS etiqueta, l.house_bl AS "houseBl", u.volumes::float AS volumes, u.customs_regime AS regime,
-            u.active_locks_count AS travas, u.created_at AS "geradaEm"
+            u.active_locks_count AS travas, u.status, u.created_at AS "geradaEm"
      FROM inventory_units u JOIN devanning_lots l ON l.id = u.devanning_lot_id
      WHERE u.devanning_session_id = $1 ORDER BY u.created_at DESC`,
     [id],
@@ -251,7 +251,7 @@ export function gerarEtiqueta(id, { loteId, volumes }, ator, chave, dispositivo)
           );
         }
         await auditar(client, 'inventory_units', lpn, 'ETIQUETA_GERADA_DESOVA', ator, dispositivo, { conteiner: s.container_no, houseBl: l.house_bl, volumes: qtd });
-        const { rows: soma } = await client.query('SELECT COALESCE(SUM(volumes), 0)::float AS contado FROM inventory_units WHERE devanning_lot_id = $1', [l.id]);
+        const { rows: soma } = await client.query("SELECT COALESCE(SUM(volumes), 0)::float AS contado FROM inventory_units WHERE devanning_lot_id = $1 AND status <> 'CANCELADA'", [l.id]);
         resultado = permitido(`Etiqueta ${lpn} gerada: ${qtd} volume(s) do BL ${l.house_bl}.`, {
           etiqueta: lpn, contado: soma[0].contado, declarado: Number(l.qty_declared), houseBl: l.house_bl, regime: l.customs_regime,
         });
@@ -262,7 +262,7 @@ export function gerarEtiqueta(id, { loteId, volumes }, ator, chave, dispositivo)
   });
 }
 
-// Cancela uma etiqueta gerada por engano (ainda sem posição e com a desova aberta). Fica registrado na auditoria.
+// Cancela uma etiqueta gerada por engano (ainda sem posição e com a desova aberta). Não apaga: fica CANCELADA no histórico.
 export function cancelarEtiqueta(id, lpn, ator) {
   return inTransaction(ator, async (client) => {
     const s = await sessaoTravada(client, id);
@@ -272,9 +272,12 @@ export function cancelarEtiqueta(id, lpn, ator) {
       [lpn, id],
     );
     if (rows.length === 0) throw new DomainError({ status: 409, code: 'ETIQUETA_NAO_CANCELAVEL', title: 'Etiqueta não encontrada nesta desova ou já endereçada' });
-    await client.query('UPDATE devanning_scans SET unit_id = NULL WHERE unit_id = $1', [rows[0].id]);
-    await client.query('DELETE FROM unit_locks WHERE unit_id = $1', [rows[0].id]);
-    await client.query('DELETE FROM inventory_units WHERE id = $1', [rows[0].id]);
+    await client.query(
+      `UPDATE unit_locks SET is_active = FALSE, released_by = $2, released_at = NOW(), unlock_reason = 'Etiqueta cancelada na desova'
+       WHERE unit_id = $1 AND is_active`,
+      [rows[0].id, ator.login],
+    );
+    await client.query("UPDATE inventory_units SET status = 'CANCELADA', updated_at = NOW() WHERE id = $1", [rows[0].id]);
     await auditar(client, 'inventory_units', lpn, 'ETIQUETA_CANCELADA_DESOVA', ator, null, { conteiner: s.container_no });
     return { etiqueta: lpn, cancelada: true };
   });

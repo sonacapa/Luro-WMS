@@ -7,6 +7,7 @@ import '../styles/usuarios.css';
 const ACOES = {
   ETIQUETA_SEPARADA: 'Separada (Heap)', ETIQUETA_COLETADA: 'Coletada no carregamento', ENDERECADA: 'Endereçada',
   TRANSFERIDA: 'Transferida', STATUS_CHANGED: 'Mudança de status', INSERT: 'Trava aplicada', UPDATE: 'Trava alterada/baixada',
+  ETIQUETA_GERADA_DESOVA: 'Gerada na desova', ETIQUETA_CANCELADA_DESOVA: 'Cancelada na desova',
   MOVIMENTO_PUTAWAY: 'Movimento: endereçamento', MOVIMENTO_TRANSFERENCIA: 'Movimento: transferência', MOVIMENTO_CARGA: 'Movimento: carga',
 };
 
@@ -51,6 +52,12 @@ export function RastreioScreen({ session, onBack }) {
           <section className="usr-card">
             <h2>{dados.lpn}</h2>
             <p className="usr-aviso">Status {dados.status} · Regime {dados.regime} · Lote {dados.lote ?? '—'} · Posição {dados.endereco ?? '—'} · Travas ativas {dados.travas}</p>
+            {dados.origem && (
+              <p className="usr-aviso usr-aviso--info">Origem: desova do contêiner <b>{dados.origem.conteiner}</b> · BL master {dados.origem.masterBl} · BL house <b>{dados.origem.houseBl}</b> (CE {dados.origem.ceHouse}) · {dados.origem.consignatario} · regime {dados.origem.regime}</p>
+            )}
+            {dados.carregamentos.map((c) => (
+              <p key={c.agendamento} className="usr-aviso usr-aviso--info">Carregamento: <b>{c.agendamento}</b> · placa {c.placa} · {c.status}{c.coletadaPor ? ` · coletada por ${c.coletadaPor} em ${new Date(c.coletadaEm).toLocaleString('pt-BR')}` : ''}</p>
+            ))}
           </section>
           <section className="usr-card" style={{ padding: 0, overflow: 'hidden' }}>
             <table className="usr-tabela">

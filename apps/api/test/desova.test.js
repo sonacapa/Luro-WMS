@@ -11,6 +11,7 @@ const SENHA = 'Teste@Desova2026';
 const RUN = Date.now().toString(36);
 const logins = [];
 const sessoes = [];
+const agendamentos = [];
 let server; let base; let coord; let conferente; let seq = Math.floor(Math.random() * 800000) + 100000;
 
 function novoConteiner() {
@@ -57,6 +58,9 @@ after(async () => {
   const { rows } = await pool.query('SELECT id FROM inventory_units WHERE devanning_session_id = ANY($1)', [sessoes]);
   const ids = rows.map((r) => r.id);
   await pool.query('DELETE FROM unit_locks WHERE unit_id = ANY($1)', [ids]);
+  await pool.query('DELETE FROM unit_movements WHERE unit_id = ANY($1)', [ids]);
+  await pool.query('DELETE FROM appointment_items WHERE unit_id = ANY($1)', [ids]);
+  await pool.query('DELETE FROM load_appointments WHERE appointment_code = ANY($1)', [agendamentos]);
   await pool.query('DELETE FROM devanning_scans WHERE session_id = ANY($1)', [sessoes]);
   await pool.query('DELETE FROM inventory_units WHERE id = ANY($1)', [ids]);
   await pool.query('DELETE FROM seal_events WHERE session_id = ANY($1)', [sessoes]);
@@ -157,6 +161,8 @@ describe('contagem e fechamento', () => {
     assert.equal(c.body.cancelada, true);
     const d = await chamar(coord, 'GET', `/devanning/${id}`);
     assert.equal(d.body.lotes[0].contado, 0);
+    const { rows } = await pool.query('SELECT status FROM inventory_units WHERE lpn = $1', [et.body.etiqueta]);
+    assert.equal(rows[0].status, 'CANCELADA', 'a etiqueta cancelada continua registrada');
   });
 
   test('desova exata fecha sem justificativa e as etiquetas seguem para endereçamento', async () => {
@@ -166,5 +172,51 @@ describe('contagem e fechamento', () => {
     assert.equal(r.body.resultado, 'ALLOW');
     const d = await chamar(coord, 'GET', `/devanning/${id}`);
     assert.equal(d.body.status, 'FECHADA');
+  });
+});
+
+describe('cadeia completa com o mesmo código de etiqueta', () => {
+  test('desova → endereçamento → agendamento → carregamento → expedição, e a trilha amarra tudo', async () => {
+    const houseBl = `HBL-${RUN}`.toUpperCase();
+    const { body } = await novaDesova([{ houseBl, ceHouse: 'CEH-X', consignatario: 'Cliente X', regime: 'DTA', quantidade: 2 }]);
+    await chamar(conferente, 'POST', `/collector/desovas/${body.id}/lacre`, { lacre: 'LACRE123' }, true);
+    const d = await chamar(coord, 'GET', `/devanning/${body.id}`);
+    const lote = d.body.lotes[0];
+    const e1 = (await chamar(conferente, 'POST', `/collector/desovas/${body.id}/etiquetas`, { loteId: lote.id, volumes: 1 }, true)).body.etiqueta;
+    const e2 = (await chamar(conferente, 'POST', `/collector/desovas/${body.id}/etiquetas`, { loteId: lote.id, volumes: 1 }, true)).body.etiqueta;
+    assert.equal((await chamar(coord, 'POST', `/devanning/${body.id}/close`, {})).body.resultado, 'ALLOW');
+
+    // Endereçamento em posição alfandegada livre (carga DTA), com o mesmo código da desova.
+    for (const lpn of [e1, e2]) {
+      const { rows } = await pool.query(`SELECT s.slot_code FROM warehouse_slots s JOIN warehouse_zones z ON z.id = s.zone_id
+        WHERE z.is_bonded AND s.slot_type = 'RACK' AND s.is_active AND NOT EXISTS (SELECT 1 FROM inventory_units u WHERE u.current_slot_id = s.id)
+        ORDER BY s.slot_code LIMIT 1`);
+      const r = await chamar(conferente, 'POST', '/collector/enderecamento', { lpn, destino: rows[0].slot_code }, true);
+      assert.equal(r.body.resultado, 'ALLOW', r.body.mensagem);
+    }
+
+    // Agendamento pelo lote: reserva exatamente as etiquetas da desova.
+    const ag = await chamar(coord, 'POST', '/appointments', { placa: 'XYZ1A23', agendadoPara: new Date().toISOString(), lotes: [houseBl] });
+    agendamentos.push(ag.body.agendamento);
+    assert.equal(ag.body.etiquetas, 2);
+
+    // Carregamento: o coletor bipa os mesmos códigos.
+    await chamar(conferente, 'POST', '/collector/chegada', { agendamento: ag.body.agendamento }, true);
+    await chamar(conferente, 'POST', '/collector/iniciar', { agendamento: ag.body.agendamento }, true);
+    for (const lpn of [e1, e2]) {
+      const r = await chamar(conferente, 'POST', '/collector/coleta', { agendamento: ag.body.agendamento, lpn }, true);
+      assert.equal(r.body.resultado, 'ALLOW', r.body.mensagem);
+    }
+    const fechado = await chamar(coord, 'POST', `/appointments/${ag.body.agendamento}/close`);
+    assert.equal(fechado.body.resultado, 'ALLOW', fechado.body.mensagem);
+
+    // Trilha: origem (contêiner, BL) e destino (agendamento) amarrados, e cada etapa registrada.
+    const trilha = await chamar(coord, 'GET', `/audit/units/${e1}`);
+    assert.equal(trilha.body.status, 'EXPEDIDA');
+    assert.equal(trilha.body.origem.houseBl, houseBl);
+    assert.equal(trilha.body.origem.masterBl, 'MBL-1');
+    assert.equal(trilha.body.carregamentos[0].agendamento, ag.body.agendamento);
+    const acoes = trilha.body.eventos.map((e) => e.acao);
+    for (const acao of ['ETIQUETA_GERADA_DESOVA', 'ENDERECADA', 'ETIQUETA_COLETADA']) assert.ok(acoes.includes(acao), acao);
   });
 });

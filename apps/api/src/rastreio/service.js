@@ -27,6 +27,23 @@ export async function trilhaDaEtiqueta(lpn) {
      LIMIT 500`,
     [lpn, u.id, String(u.id)],
   );
+  // Origem (desova) e destino (carregamento): amarram a etiqueta do contêiner até a saída.
+  const { rows: origem } = await pool.query(
+    `SELECT s.container_no AS conteiner, s.master_bl AS "masterBl", l.house_bl AS "houseBl", l.ce_house AS "ceHouse",
+            l.consignee_name AS consignatario, l.customs_regime AS regime, s.opened_at AS "desovaEm"
+     FROM inventory_units u
+     JOIN devanning_lots l ON l.id = u.devanning_lot_id
+     JOIN devanning_sessions s ON s.id = l.session_id
+     WHERE u.id = $1`,
+    [u.id],
+  );
+  const { rows: carregamentos } = await pool.query(
+    `SELECT la.appointment_code AS agendamento, la.plate AS placa, la.transportadora, la.status,
+            ai.picked_by AS "coletadaPor", ai.picked_at AS "coletadaEm", la.loading_started_by AS "iniciadoPor"
+     FROM appointment_items ai JOIN load_appointments la ON la.id = ai.appointment_id
+     WHERE ai.unit_id = $1 ORDER BY la.scheduled_window_at`,
+    [u.id],
+  );
   const { id, ...dados } = u;
-  return { ...dados, eventos };
+  return { ...dados, origem: origem[0] ?? null, carregamentos, eventos };
 }
