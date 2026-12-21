@@ -6,10 +6,11 @@ import {
 } from '../api/coletor.js';
 import { VisaoCarregar, VisaoInicio, mensagemDe } from './ColetorCarregamento.jsx';
 import { aplicarTrava } from '../api/travas.js';
+import { VisaoDesova } from './ColetorDesova.jsx';
 import '../styles/coletor.css';
 
 const ABAS = [
-  ['inicio', 'Início'], ['carregar', 'Carregar'], ['separar', 'Separar'], ['enderecar', 'Endereçar'], ['transferir', 'Transferir'], ['buscar', 'Buscar'],
+  ['inicio', 'Início'], ['desova', 'Desova'], ['carregar', 'Carregar'], ['separar', 'Separar'], ['enderecar', 'Endereçar'], ['transferir', 'Transferir'], ['buscar', 'Buscar'],
 ];
 
 // Resultado em tela cheia: verde com "Próximo", vermelho com o motivo. Fica até o operador confirmar.
@@ -367,6 +368,7 @@ export function ColetorScreen({ session, onExit }) {
   const visoes = {
     inicio: <VisaoInicio token={token} onErro={aoErro} />,
     carregar: <VisaoCarregar token={token} session={session} onResultado={setResultado} onErro={aoErro} />,
+    desova: <VisaoDesova token={token} onResultado={setResultado} onErro={aoErro} />,
     separar: <VisaoSeparar token={token} onResultado={setResultado} />,
     enderecar: <VisaoEnderecar token={token} onResultado={setResultado} />,
     transferir: <VisaoTransferir token={token} onResultado={setResultado} />,

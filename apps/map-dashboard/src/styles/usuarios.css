@@ -48,3 +48,8 @@
 .usr-form-grid--agenda { grid-template-columns: repeat(3, minmax(10rem, 1fr)); }
 .usr-form-grid--agenda .usr-btn { grid-column: 1 / -1; justify-self: start; }
 @media (max-width: 860px) { .usr-form-grid--agenda { grid-template-columns: 1fr; } }
+.dsv-form { display: grid; gap: 1rem; }
+.dsv-subtitulo { margin: 0.5rem 0 0; font-size: 0.95rem; color: #4a3f73; }
+.dsv-lote { display: grid; grid-template-columns: repeat(4, minmax(8rem, 1fr)); gap: 0.6rem; align-items: end; padding: 0.8rem; border: 1px dashed #e4e0f2; border-radius: 10px; background: #fbfaff; }
+.dsv-lista { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.35rem; font-size: 0.9rem; }
+@media (max-width: 860px) { .dsv-lote { grid-template-columns: 1fr; } }

@@ -13,6 +13,7 @@ import { coletorRouter } from './routes/coletor.js';
 import { travasRouter } from './routes/travas.js';
 import { agendamentosRouter } from './routes/agendamentos.js';
 import { rastreioRouter } from './routes/rastreio.js';
+import { desovaRouter } from './routes/desova.js';
 
 const JSON_BODY_LIMIT = '2mb';
 // Painel já compilado (npm run build -w apps/map-dashboard). Quando existe, a API serve o painel na mesma origem.
@@ -58,6 +59,7 @@ export function createApp() {
   app.use('/api/v1', travasRouter());
   app.use('/api/v1', agendamentosRouter());
   app.use('/api/v1', rastreioRouter());
+  app.use('/api/v1', desovaRouter());
 
   if (existsSync(DASHBOARD_DIR)) {
     app.use(express.static(DASHBOARD_DIR));
