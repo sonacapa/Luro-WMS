@@ -1,8 +1,8 @@
-// Tela do coletor: conferente (carregamento 3-way) e operador (endereçamento, transferência e busca).
-// Pensada para celular e leitor de código de barras: o campo tem foco, o Enter avança, o resultado ocupa a tela.
+// Tela principal do coletor: abas de Início e Carregar (em ColetorCarregamento) e de Separar, Endereçar, Transferir e Buscar.
+// O ✓ de um campo só aparece quando o servidor confirma o valor; campo errado fica com ✗ e o motivo.
 import { useEffect, useRef, useState } from 'react';
 import {
-  buscarColetor, enderecarLpn, separarEtiqueta, sugestaoPosicao, sugestaoSeparacao, transferirLpn,
+  buscarColetor, consultarPosicao, enderecarLpn, separarEtiqueta, sugestoesPosicao, sugestoesSeparacao, transferirLpn,
 } from '../api/coletor.js';
 import { VisaoCarregar, VisaoInicio, mensagemDe } from './ColetorCarregamento.jsx';
 import '../styles/coletor.css';
@@ -24,11 +24,16 @@ function Resultado({ resultado, onFechar }) {
   );
 }
 
-function Campo({ rotulo, valor, onChange, onEnter, refCampo, erro = false, ok = false, placeholder = '' }) {
-  const classe = `col-input${erro ? ' col-input--erro' : ''}${ok ? ' col-input--ok' : ''}`;
+// status: 'ok' (✓, servidor confirmou), 'erro' (✗) ou null (ainda não conferido).
+function Campo({ rotulo, valor, onChange, onEnter, onSair, refCampo, status = null, placeholder = '' }) {
+  const classe = `col-input${status === 'erro' ? ' col-input--erro' : ''}${status === 'ok' ? ' col-input--ok' : ''}`;
   return (
     <label className="col-campo">
-      <span>{rotulo}{valor && <em className="col-ok" aria-label="preenchido">✓</em>}</span>
+      <span>
+        {rotulo}
+        {status === 'ok' && <em className="col-ok" aria-label="conferido">✓</em>}
+        {status === 'erro' && <em className="col-erro" aria-label="não confere">✗</em>}
+      </span>
       <input
         ref={refCampo}
         className={classe}
@@ -38,6 +43,7 @@ function Campo({ rotulo, valor, onChange, onEnter, refCampo, erro = false, ok = 
         autoCapitalize="characters"
         spellCheck={false}
         onChange={(e) => onChange(e.target.value)}
+        onBlur={() => onSair?.()}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onEnter?.(); } }}
       />
     </label>
@@ -48,23 +54,69 @@ function focar(ref) {
   ref.current?.focus();
 }
 
+// Lista de até 5 posições sugeridas: um toque seleciona.
+function Sugestoes({ enderecos, onEscolher }) {
+  if (!enderecos || enderecos.length === 0) return null;
+  return (
+    <div className="col-acoes" aria-label="Posições sugeridas">
+      {enderecos.map((e) => (
+        <button key={e} type="button" className="col-botao col-botao--secundario" onClick={() => onEscolher(e)}>
+          {e}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// Confere com o servidor se a etiqueta existe no sistema.
+async function conferirLpn(token, lpn) {
+  if (!lpn) return { status: null };
+  try {
+    const r = await buscarColetor(token, lpn);
+    const achou = r.tipo === 'LPN' && r.itens.length > 0;
+    return achou ? { status: 'ok' } : { status: 'erro', motivo: 'Etiqueta não encontrada no sistema.' };
+  } catch (error) {
+    return { status: 'erro', motivo: mensagemDe(error) };
+  }
+}
+
+// Confere com o servidor se a posição existe e é do tipo pedido ('RACK' = prateleira, 'SEPARACAO' = área de separação).
+async function conferirPosicao(token, codigo, tipos) {
+  if (!codigo) return { status: null };
+  try {
+    const p = await consultarPosicao(token, codigo);
+    if (!p.existe) return { status: 'erro', motivo: 'Posição não existe.' };
+    if (tipos && !tipos.includes(p.tipo)) {
+      return { status: 'erro', motivo: tipos.includes('SEPARACAO') ? 'Esta posição não é da área de separação.' : 'Esta posição não é de prateleira.' };
+    }
+    return { status: 'ok' };
+  } catch (error) {
+    return { status: 'erro', motivo: mensagemDe(error) };
+  }
+}
+
 function VisaoSeparar({ token, onResultado }) {
   const [lpn, setLpn] = useState('');
   const [destino, setDestino] = useState('');
-  const [erroCampo, setErroCampo] = useState(null);
+  const [checks, setChecks] = useState({});
+  const [sugestoes, setSugestoes] = useState([]);
   const refLpn = useRef(null);
   const refDestino = useRef(null);
 
-  useEffect(() => focar(refLpn), []);
+  useEffect(() => {
+    focar(refLpn);
+    sugestoesSeparacao(token).then((r) => setSugestoes(r.enderecos)).catch(() => setSugestoes([]));
+  }, [token]);
 
-  async function sugerir() {
-    try {
-      const { endereco } = await sugestaoSeparacao(token);
-      if (endereco) setDestino(endereco);
-      else onResultado({ ok: false, texto: 'Não há posição livre na área de separação.' });
-    } catch (error) {
-      onResultado({ ok: false, texto: mensagemDe(error) });
-    }
+  async function checarLpn() {
+    const r = await conferirLpn(token, lpn);
+    setChecks((c) => ({ ...c, lpn: r.status }));
+    if (r.motivo) onResultado({ ok: false, texto: r.motivo });
+  }
+  async function checarDestino() {
+    const r = await conferirPosicao(token, destino, ['SEPARACAO']);
+    setChecks((c) => ({ ...c, destino: r.status }));
+    if (r.motivo) onResultado({ ok: false, texto: r.motivo });
   }
 
   async function enviar() {
@@ -72,11 +124,11 @@ function VisaoSeparar({ token, onResultado }) {
     try {
       const r = await separarEtiqueta(token, { lpn, destino });
       if (r.resultado === 'ALLOW') {
-        setLpn(''); setDestino(''); setErroCampo(null);
+        setLpn(''); setDestino(''); setChecks({});
         onResultado({ ok: true, texto: r.mensagem });
         focar(refLpn);
       } else {
-        setErroCampo(r.campo);
+        setChecks((c) => ({ ...c, [r.campo ?? 'lpn']: 'erro' }));
         onResultado({ ok: false, texto: r.mensagem });
       }
     } catch (error) {
@@ -87,13 +139,15 @@ function VisaoSeparar({ token, onResultado }) {
   return (
     <section className="col-conteudo" aria-label="Separação">
       <h1 className="col-titulo">Separar</h1>
-      <p className="col-ajuda">Bipe a etiqueta que está na prateleira e a posição da área de separação onde ela vai ficar.</p>
-      <Campo rotulo="Etiqueta (LPN)" valor={lpn} refCampo={refLpn} erro={erroCampo === 'lpn'}
-        onChange={(v) => setLpn(v.trim().toUpperCase())} onEnter={() => focar(refDestino)} />
-      <Campo rotulo="Posição na área de separação" valor={destino} refCampo={refDestino} erro={erroCampo === 'destino'}
-        onChange={(v) => setDestino(v.trim().toUpperCase())} onEnter={enviar} />
+      <p className="col-ajuda">Tire a etiqueta da prateleira e leve para a área de separação (Heap). A Heap não tem limite de itens.</p>
+      <Campo rotulo="Etiqueta (LPN)" valor={lpn} refCampo={refLpn} status={checks.lpn}
+        onChange={(v) => { setLpn(v.trim().toUpperCase()); setChecks((c) => ({ ...c, lpn: null })); }}
+        onEnter={() => { checarLpn(); focar(refDestino); }} onSair={checarLpn} />
+      <Campo rotulo="Posição na área de separação" valor={destino} refCampo={refDestino} status={checks.destino}
+        onChange={(v) => { setDestino(v.trim().toUpperCase()); setChecks((c) => ({ ...c, destino: null })); }}
+        onEnter={() => { checarDestino(); enviar(); }} onSair={checarDestino} />
+      <Sugestoes enderecos={sugestoes} onEscolher={(e) => { setDestino(e); setChecks((c) => ({ ...c, destino: 'ok' })); }} />
       <div className="col-acoes">
-        <button type="button" className="col-botao col-botao--secundario" onClick={sugerir}>Usar posição sugerida</button>
         <button type="button" className="col-botao" disabled={!lpn || !destino} onClick={enviar}>Confirmar separação</button>
       </div>
     </section>
@@ -103,20 +157,25 @@ function VisaoSeparar({ token, onResultado }) {
 function VisaoEnderecar({ token, onResultado }) {
   const [lpn, setLpn] = useState('');
   const [destino, setDestino] = useState('');
-  const [erroCampo, setErroCampo] = useState(null);
+  const [checks, setChecks] = useState({});
+  const [sugestoes, setSugestoes] = useState([]);
   const refLpn = useRef(null);
   const refDestino = useRef(null);
 
-  useEffect(() => focar(refLpn), []);
+  useEffect(() => {
+    focar(refLpn);
+    sugestoesPosicao(token).then((r) => setSugestoes(r.enderecos)).catch(() => setSugestoes([]));
+  }, [token]);
 
-  async function sugerir() {
-    try {
-      const { endereco } = await sugestaoPosicao(token);
-      if (endereco) setDestino(endereco);
-      else onResultado({ ok: false, texto: 'Não há posição vazia para sugerir.' });
-    } catch (error) {
-      onResultado({ ok: false, texto: mensagemDe(error) });
-    }
+  async function checarLpn() {
+    const r = await conferirLpn(token, lpn);
+    setChecks((c) => ({ ...c, lpn: r.status }));
+    if (r.motivo) onResultado({ ok: false, texto: r.motivo });
+  }
+  async function checarDestino() {
+    const r = await conferirPosicao(token, destino, ['RACK']);
+    setChecks((c) => ({ ...c, destino: r.status }));
+    if (r.motivo) onResultado({ ok: false, texto: r.motivo });
   }
 
   async function enviar() {
@@ -124,11 +183,11 @@ function VisaoEnderecar({ token, onResultado }) {
     try {
       const r = await enderecarLpn(token, { lpn, destino });
       if (r.resultado === 'ALLOW') {
-        setLpn(''); setDestino(''); setErroCampo(null);
+        setLpn(''); setDestino(''); setChecks({});
         onResultado({ ok: true, texto: r.mensagem });
         focar(refLpn);
       } else {
-        setErroCampo(r.campo);
+        setChecks((c) => ({ ...c, [r.campo ?? 'lpn']: 'erro' }));
         onResultado({ ok: false, texto: r.mensagem });
       }
     } catch (error) {
@@ -139,13 +198,15 @@ function VisaoEnderecar({ token, onResultado }) {
   return (
     <section className="col-conteudo" aria-label="Endereçamento">
       <h1 className="col-titulo">Endereçar</h1>
-      <p className="col-ajuda">Bipe o LPN que está sem posição e depois a posição de destino.</p>
-      <Campo rotulo="LPN" valor={lpn} refCampo={refLpn} erro={erroCampo === 'lpn'}
-        onChange={(v) => setLpn(v.trim().toUpperCase())} onEnter={() => focar(refDestino)} />
-      <Campo rotulo="Posição de destino" valor={destino} refCampo={refDestino} erro={erroCampo === 'destino'}
-        onChange={(v) => setDestino(v.trim().toUpperCase())} onEnter={enviar} />
+      <p className="col-ajuda">Bipe a etiqueta que está sem posição e escolha a posição de destino.</p>
+      <Campo rotulo="Etiqueta (LPN)" valor={lpn} refCampo={refLpn} status={checks.lpn}
+        onChange={(v) => { setLpn(v.trim().toUpperCase()); setChecks((c) => ({ ...c, lpn: null })); }}
+        onEnter={() => { checarLpn(); focar(refDestino); }} onSair={checarLpn} />
+      <Campo rotulo="Posição de destino" valor={destino} refCampo={refDestino} status={checks.destino}
+        onChange={(v) => { setDestino(v.trim().toUpperCase()); setChecks((c) => ({ ...c, destino: null })); }}
+        onEnter={() => { checarDestino(); enviar(); }} onSair={checarDestino} />
+      <Sugestoes enderecos={sugestoes} onEscolher={(e) => { setDestino(e); setChecks((c) => ({ ...c, destino: 'ok' })); }} />
       <div className="col-acoes">
-        <button type="button" className="col-botao col-botao--secundario" onClick={sugerir}>Usar posição sugerida</button>
         <button type="button" className="col-botao" disabled={!lpn || !destino} onClick={enviar}>Confirmar endereçamento</button>
       </div>
     </section>
@@ -154,21 +215,29 @@ function VisaoEnderecar({ token, onResultado }) {
 
 function VisaoTransferir({ token, onResultado }) {
   const [campos, setCampos] = useState({ origem: '', lpn: '', destino: '' });
-  const [erroCampo, setErroCampo] = useState(null);
+  const [checks, setChecks] = useState({});
   const refs = { origem: useRef(null), lpn: useRef(null), destino: useRef(null) };
+  const avancar = { origem: 'lpn', lpn: 'destino', destino: null };
 
   useEffect(() => focar(refs.origem), []);
+
+  async function checar(campo) {
+    const valor = campos[campo];
+    const r = campo === 'lpn' ? await conferirLpn(token, valor) : await conferirPosicao(token, valor, ['RACK', 'SEPARACAO']);
+    setChecks((c) => ({ ...c, [campo]: r.status }));
+    if (r.motivo) onResultado({ ok: false, texto: r.motivo });
+  }
 
   async function enviar() {
     if (!campos.origem || !campos.lpn || !campos.destino) return;
     try {
       const r = await transferirLpn(token, campos);
       if (r.resultado === 'ALLOW') {
-        setCampos({ origem: '', lpn: '', destino: '' }); setErroCampo(null);
+        setCampos({ origem: '', lpn: '', destino: '' }); setChecks({});
         onResultado({ ok: true, texto: r.mensagem });
         focar(refs.origem);
       } else {
-        setErroCampo(r.campo);
+        setChecks((c) => ({ ...c, [r.campo ?? 'lpn']: 'erro' }));
         onResultado({ ok: false, texto: r.mensagem });
       }
     } catch (error) {
@@ -176,17 +245,16 @@ function VisaoTransferir({ token, onResultado }) {
     }
   }
 
-  const avancar = { origem: 'lpn', lpn: 'destino', destino: null };
-  const alterar = (campo) => (v) => setCampos((a) => ({ ...a, [campo]: v.trim().toUpperCase() }));
-
+  const rotulos = { origem: 'Posição de origem', lpn: 'Etiqueta (LPN)', destino: 'Posição de destino' };
   return (
     <section className="col-conteudo" aria-label="Transferência">
       <h1 className="col-titulo">Transferir</h1>
-      <p className="col-ajuda">Bipe a posição de origem, o LPN e a posição de destino.</p>
+      <p className="col-ajuda">Bipe a posição de origem, a etiqueta e a posição de destino.</p>
       {['origem', 'lpn', 'destino'].map((campo) => (
-        <Campo key={campo} rotulo={{ origem: 'Posição de origem', lpn: 'LPN', destino: 'Posição de destino' }[campo]}
-          valor={campos[campo]} refCampo={refs[campo]} erro={erroCampo === campo}
-          onChange={alterar(campo)} onEnter={() => (avancar[campo] ? focar(refs[avancar[campo]]) : enviar())} />
+        <Campo key={campo} rotulo={rotulos[campo]} valor={campos[campo]} refCampo={refs[campo]} status={checks[campo]}
+          onChange={(v) => { setCampos((a) => ({ ...a, [campo]: v.trim().toUpperCase() })); setChecks((c) => ({ ...c, [campo]: null })); }}
+          onEnter={() => { checar(campo); if (avancar[campo]) focar(refs[avancar[campo]]); else enviar(); }}
+          onSair={() => checar(campo)} />
       ))}
       <div className="col-acoes">
         <button type="button" className="col-botao" onClick={enviar}>Confirmar transferência</button>
@@ -215,7 +283,7 @@ function VisaoBuscar({ token, onResultado }) {
   return (
     <section className="col-conteudo" aria-label="Busca">
       <h1 className="col-titulo">Buscar</h1>
-      <Campo rotulo="LPN ou endereço" valor={termo} refCampo={ref}
+      <Campo rotulo="Etiqueta ou posição" valor={termo} refCampo={ref}
         onChange={(v) => setTermo(v.trim().toUpperCase())} onEnter={buscar} />
       <button type="button" className="col-botao" onClick={buscar}>Buscar</button>
       {itens && itens.length === 0 && <p className="col-ajuda">Nada encontrado.</p>}
@@ -235,7 +303,7 @@ function VisaoBuscar({ token, onResultado }) {
 }
 
 export function ColetorScreen({ session, onExit }) {
-  const [aba, setAba] = useState('carregar');
+  const [aba, setAba] = useState('inicio');
   const [resultado, setResultado] = useState(null);
   const [erroGeral, setErroGeral] = useState('');
   const token = session.token;

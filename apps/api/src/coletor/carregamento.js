@@ -53,7 +53,7 @@ export async function agendamentosDoDia() {
      LEFT JOIN inventory_units u ON u.id = ai.unit_id
      LEFT JOIN warehouse_slots s ON s.id = u.current_slot_id
      LEFT JOIN warehouse_zones z ON z.id = s.zone_id
-     WHERE la.status NOT IN ('CANCELADO', 'FINALIZADO')
+     WHERE la.status = 'AGENDADO'
      GROUP BY la.id
      ORDER BY la.scheduled_window_at, la.appointment_code`,
   );

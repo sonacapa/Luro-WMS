@@ -8,7 +8,7 @@ export const RESULTADO_PERMITIDO = 'ALLOW';
 // Regimes que só podem ficar em zona alfandegada (R-03). Mesma lista do trigger do banco.
 export const REGIMES_ALFANDEGADOS = ['DTA', 'IMPORTACAO', 'ENTREPOSTO', 'TRANSBORDO'];
 // Código curto da posição, como no mapa: prateleira + posição (2 dígitos) + nível (2 dígitos). Ex.: A-0102.
-export const CODIGO_CURTO_SQL = "COALESCE(r.rack_code || '-' || LPAD(s.position_no::text, 2, '0') || LPAD(s.level_no::text, 2, '0'), s.slot_code)";
+export const CODIGO_CURTO_SQL = "CASE WHEN r.id IS NULL OR (SELECT COUNT(*) FROM warehouse_racks r2 WHERE r2.rack_code = r.rack_code) > 1 THEN s.slot_code ELSE r.rack_code || '-' || (CASE WHEN s.position_no < 10 THEN '0' || s.position_no ELSE s.position_no::text END) || LPAD(s.level_no::text, 2, '0') END";
 const STATUS_PARA_ENDERECAR = ['DESOVA_PENDENTE', 'DISPONIVEL'];
 const STATUS_PARA_TRANSFERIR = ['DISPONIVEL', 'RESERVADA_CARGA'];
 const RESULTADO_NEGADO = 'DENY';
@@ -90,20 +90,35 @@ export async function posicaoOcupada(client, slotId) {
   return rowCount > 0;
 }
 
-// Sugestão de posição para endereçar: a primeira posição ativa e vazia, na ordem do código.
-export async function sugerirPosicao(tipo = 'RACK') {
+// Sugestões de posição: até `limite` posições livres do tipo pedido, na ordem do código.
+// Zona sem limite (ex.: Heap) aparece sempre, porque recebe quantos itens forem preciso.
+export async function sugerirPosicoes(tipo = 'RACK', limite = 5) {
   const { rows } = await pool.query(
     `SELECT ${CODIGO_CURTO_SQL} AS endereco
-     FROM warehouse_slots s LEFT JOIN warehouse_racks r ON r.id = s.rack_id
+     FROM warehouse_slots s
+     JOIN warehouse_zones z ON z.id = s.zone_id
+     LEFT JOIN warehouse_racks r ON r.id = s.rack_id
      WHERE s.is_active AND s.slot_type = $1
-       AND NOT EXISTS (SELECT 1 FROM inventory_units u WHERE u.current_slot_id = s.id)
+       AND (z.sem_limite_posicao OR NOT EXISTS (SELECT 1 FROM inventory_units u WHERE u.current_slot_id = s.id))
      ORDER BY s.slot_code
-     LIMIT 1`,
-    [tipo],
+     LIMIT $2`,
+    [tipo, limite],
   );
-  return rows[0]?.endereco ?? null;
+  return rows.map((r) => r.endereco);
 }
 
+// Consulta de posição: existe? em que tipo de área está? (usado para o ✓ do coletor)
+export async function consultarPosicao(codigo) {
+  const { rows } = await pool.query(
+    `SELECT ${CODIGO_CURTO_SQL} AS "codigoCurto", s.slot_type AS "tipo", z.sem_limite_posicao AS "semLimite", s.is_active AS ativa
+     FROM warehouse_slots s
+     JOIN warehouse_zones z ON z.id = s.zone_id
+     LEFT JOIN warehouse_racks r ON r.id = s.rack_id
+     WHERE s.slot_code = $1 OR ${CODIGO_CURTO_SQL} = $1`,
+    [codigo],
+  );
+  return rows[0] ? { existe: rows[0].ativa, ...rows[0] } : { existe: false };
+}
 // Endereçamento: unidade sem posição vai para uma posição vazia. A regra do alfandegado fica no banco (R-03).
 export function enderecamento({ lpn, destino }, ator, chave, dispositivo) {
   return moverUnidade('ENDERECAMENTO', { lpn: normalizar(lpn), destino: normalizar(destino) }, ator, chave, dispositivo, {

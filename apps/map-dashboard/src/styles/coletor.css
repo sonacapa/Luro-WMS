@@ -34,3 +34,5 @@
 .col-acoes-linha { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .col-acoes-linha .col-botao { flex: 1 1 140px; }
 .col-subtitulo { margin: 0.5rem 0 0; font-size: 1.1rem; }
+.col-erro { color: #f87171; font-style: normal; font-weight: 700; margin-left: 0.35rem; }
+.col-input--erro { border-color: #ef4444; }

@@ -200,10 +200,20 @@ describe('separação (conferente)', () => {
     assert.equal(a2.body.resultado, 'ALLOW', a2.body.mensagem);
   });
 
-  test('sugestão para separação devolve uma posição da área de separação', async () => {
+  test('sugestão para separação traz a Heap (sem limite) e posições livres da área', async () => {
     const r = await get('/collector/sugestao?area=SEPARACAO');
     assert.equal(r.status, 200);
-    assert.equal(typeof r.body.endereco, 'string');
+    assert.ok(r.body.enderecos.includes('HEAP'));
+    assert.ok(r.body.enderecos.length <= 5);
+  });
+
+  test('consulta de posição diz se existe e em que tipo de área está', async () => {
+    const heap = await get('/collector/posicao?codigo=HEAP');
+    assert.equal(heap.body.existe, true);
+    assert.equal(heap.body.tipo, 'SEPARACAO');
+    assert.equal(heap.body.semLimite, true);
+    const nada = await get('/collector/posicao?codigo=NAO-EXISTE-XYZ');
+    assert.equal(nada.body.existe, false);
   });
 });
 
@@ -345,10 +355,11 @@ describe('carregamento por etiqueta (conferente)', () => {
 });
 
 describe('endereçamento e transferência (operador)', () => {
-  test('sugestão devolve uma posição vazia', async () => {
+  test('sugestão devolve pelo menos 5 posições livres de prateleira, quando há', async () => {
     const r = await get('/collector/sugestao');
     assert.equal(r.status, 200);
-    assert.equal(typeof r.body.endereco, 'string');
+    assert.equal(r.body.enderecos.length, 5);
+    assert.ok(r.body.enderecos.every((e) => typeof e === 'string'));
   });
 
   test('endereçar unidade sem posição para posição vazia é ALLOW', async () => {
@@ -400,7 +411,7 @@ describe('endereçamento e transferência (operador)', () => {
 describe('código curto da posição (como no mapa)', () => {
   async function codigoCurtoDoSlot(id) {
     const { rows } = await pool.query(
-      `SELECT COALESCE(r.rack_code || '-' || LPAD(s.position_no::text, 2, '0') || LPAD(s.level_no::text, 2, '0'), s.slot_code) AS curto
+      `SELECT CASE WHEN r.id IS NULL OR (SELECT COUNT(*) FROM warehouse_racks r2 WHERE r2.rack_code = r.rack_code) > 1 THEN s.slot_code ELSE r.rack_code || '-' || (CASE WHEN s.position_no < 10 THEN '0' || s.position_no ELSE s.position_no::text END) || LPAD(s.level_no::text, 2, '0') END AS curto
        FROM warehouse_slots s LEFT JOIN warehouse_racks r ON r.id = s.rack_id WHERE s.id = $1`,
       [id],
     );
@@ -412,7 +423,11 @@ describe('código curto da posição (como no mapa)', () => {
     await criarUnidade(lpn('CC1'), { slot: posicao, status: 'DISPONIVEL' });
     const r = await get(`/collector/busca?q=${lpn('CC1')}`);
     assert.equal(r.body.itens[0].endereco, await codigoCurtoDoSlot(posicao));
-    assert.match(r.body.itens[0].endereco, /^[A-Za-z0-9]+-[0-9]{4}$/);
+  });
+
+  test('prateleira com nome único mostra o código curto (ex.: A-0101)', async () => {
+    const { rows } = await pool.query(`SELECT s.id FROM warehouse_slots s JOIN warehouse_racks r ON r.id = s.rack_id WHERE r.rack_code = 'A' AND s.position_no = 1 AND s.level_no = 1`);
+    assert.equal(await codigoCurtoDoSlot(rows[0].id), 'A-0101');
   });
 
   test('transferência aceita o código curto na origem e no destino', async () => {

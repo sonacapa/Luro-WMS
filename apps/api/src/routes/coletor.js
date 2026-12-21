@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { DomainError } from '../http/problem.js';
 import { requireAuth } from '../auth/middleware.js';
 import { requireRole } from '../auth/roles.js';
-import { buscar, enderecamento, sugerirPosicao, transferencia } from '../coletor/service.js';
+import { buscar, consultarPosicao, enderecamento, sugerirPosicoes, transferencia } from '../coletor/service.js';
 import { separarEtiqueta } from '../coletor/separacao.js';
 import {
   agendamentosDoDia, coletarEtiqueta, detalheAgendamento, etiquetasPendentesDoLote, iniciarCarregamento, lotesDoAgendamento,
@@ -74,7 +74,11 @@ export function coletorRouter() {
 
   router.get('/collector/sugestao', ...proteger, async (req, res) => {
     const tipo = req.query.area === 'SEPARACAO' ? 'SEPARACAO' : 'RACK';
-    res.json({ endereco: await sugerirPosicao(tipo) });
+    res.json({ enderecos: await sugerirPosicoes(tipo, 5) });
+  });
+
+  router.get('/collector/posicao', ...proteger, async (req, res) => {
+    res.json(await consultarPosicao(texto(req.query.codigo).toUpperCase()));
   });
 
   router.get('/collector/busca', ...proteger, async (req, res) => {
