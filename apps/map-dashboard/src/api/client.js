@@ -11,8 +11,8 @@ export class ApiError extends Error {
   }
 }
 
-export async function request(path, { method = 'GET', body, token } = {}) {
-  const headers = {};
+export async function request(path, { method = 'GET', body, token, headers: extras } = {}) {
+  const headers = { ...extras };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
 

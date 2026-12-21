@@ -6,6 +6,7 @@ import { LoginScreen } from './screens/LoginScreen.jsx';
 import { TvScreen } from './screens/TvScreen.jsx';
 import { TrocarSenhaScreen } from './screens/TrocarSenhaScreen.jsx';
 import { UsuariosScreen } from './screens/UsuariosScreen.jsx';
+import { ColetorScreen } from './screens/ColetorScreen.jsx';
 
 const ROLE_LABELS = {
   ADMIN: 'Administrador',
@@ -29,12 +30,15 @@ const VIEW_TV = 'tv';
 const VIEW_LAYOUT = 'layout';
 const VIEW_USUARIOS = 'usuarios';
 const VIEW_SENHA = 'senha';
+const VIEW_COLETOR = 'coletor';
+// Perfis que usam o coletor (spec, seção 12).
+const COLETOR_USERS = ['COLETOR', 'OPERADOR', 'COORDENADOR', 'ADMIN'];
 
 function roleLabel(role) {
   return ROLE_LABELS[role] ?? role;
 }
 
-function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, onOpenPassword }) {
+function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, onOpenPassword, onOpenColetor }) {
   const role = session.user.role;
 
   async function handleLogout() {
@@ -66,6 +70,11 @@ function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, on
           {TV_OPENERS.includes(role) && (
             <button type="button" className="ghost-button" onClick={onOpenTv}>
               Modo TV
+            </button>
+          )}
+          {COLETOR_USERS.includes(role) && (
+            <button type="button" className="ghost-button" onClick={onOpenColetor}>
+              Coletor
             </button>
           )}
           {role === 'ADMIN' && (
@@ -101,7 +110,9 @@ export default function App() {
 
   const handleSignedIn = useCallback((newSession) => {
     setSession(newSession);
-    setView(newSession.user.role === TV_ACCOUNT ? VIEW_TV : VIEW_HOME);
+    if (newSession.user.role === TV_ACCOUNT) return setView(VIEW_TV);
+    if (newSession.user.role === 'COLETOR') return setView(VIEW_COLETOR);
+    return setView(VIEW_HOME);
   }, []);
 
   const openTv = useCallback(() => setView(VIEW_TV), []);
@@ -109,6 +120,7 @@ export default function App() {
   const goHome = useCallback(() => setView(VIEW_HOME), []);
   const openUsers = useCallback(() => setView(VIEW_USUARIOS), []);
   const openPassword = useCallback(() => setView(VIEW_SENHA), []);
+  const openColetor = useCallback(() => setView(VIEW_COLETOR), []);
   const passwordChanged = useCallback(() => {
     setSession((atual) => (atual ? { ...atual, mustChangePassword: false } : atual));
     setView(VIEW_HOME);
@@ -141,6 +153,10 @@ export default function App() {
     return <UsuariosScreen session={session} onBack={goHome} onSessionExpired={endSession} />;
   }
 
+  if (view === VIEW_COLETOR && COLETOR_USERS.includes(session.user.role)) {
+    return <ColetorScreen session={session} onExit={goHome} />;
+  }
+
   if (view === VIEW_SENHA) {
     return <TrocarSenhaScreen token={session.token} onDone={goHome} onCancel={goHome} />;
   }
@@ -153,6 +169,7 @@ export default function App() {
       onOpenLayout={openLayout}
       onOpenUsers={openUsers}
       onOpenPassword={openPassword}
+      onOpenColetor={openColetor}
     />
   );
 }

@@ -9,6 +9,7 @@ import { layoutRouter } from './routes/layout.js';
 import { mapaRouter } from './routes/mapa.js';
 import { tvRouter } from './routes/tv.js';
 import { usuariosRouter } from './routes/usuarios.js';
+import { coletorRouter } from './routes/coletor.js';
 
 const JSON_BODY_LIMIT = '2mb';
 // Painel já compilado (npm run build -w apps/map-dashboard). Quando existe, a API serve o painel na mesma origem.
@@ -50,6 +51,7 @@ export function createApp() {
   app.use('/api/v1', layoutRouter());
   app.use('/api/v1', mapaRouter());
   app.use('/api/v1', usuariosRouter());
+  app.use('/api/v1', coletorRouter());
 
   if (existsSync(DASHBOARD_DIR)) {
     app.use(express.static(DASHBOARD_DIR));

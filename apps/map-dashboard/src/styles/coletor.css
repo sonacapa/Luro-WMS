@@ -1,0 +1,33 @@
+/* Coletor (celular e leitor de código de barras). Alvos de toque de 48 px ou mais, alto contraste, um botão principal por tela. */
+.col-app { box-sizing: border-box; min-height: 100vh; background: #0f172a; color: #f8fafc; font-size: 1.05rem; padding-bottom: 5.5rem; }
+.col-topo { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.8rem 1rem; background: #1e293b; }
+.col-topo strong { font-size: 1.05rem; }
+.col-topo small { display: block; color: #94a3b8; font-size: 0.8rem; }
+.col-sair { min-height: 48px; min-width: 48px; padding: 0 0.9rem; border-radius: 10px; border: 1px solid #475569; background: transparent; color: #f8fafc; font: inherit; }
+.col-conteudo { padding: 1rem; display: grid; gap: 0.9rem; }
+.col-titulo { margin: 0; font-size: 1.35rem; }
+.col-ajuda { margin: 0; color: #cbd5e1; font-size: 0.95rem; }
+.col-campo { display: grid; gap: 0.35rem; }
+.col-campo > span { font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+.col-ok { color: #4ade80; font-size: 0.9rem; }
+.col-input { width: 100%; box-sizing: border-box; min-height: 56px; padding: 0.7rem 0.9rem; border-radius: 12px; border: 2px solid #334155; background: #020617; color: #f8fafc; font: inherit; font-size: 1.2rem; letter-spacing: 0.02em; }
+.col-input:focus { outline: none; border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.35); }
+.col-input--ok { border-color: #22c55e; }
+.col-input--erro { border-color: #ef4444; }
+.col-botao { min-height: 56px; padding: 0 1.1rem; border-radius: 12px; border: 0; font: inherit; font-weight: 700; font-size: 1.05rem; cursor: pointer; background: #38bdf8; color: #0f172a; }
+.col-botao--secundario { background: #1e293b; color: #f8fafc; border: 2px solid #475569; }
+.col-botao:disabled { opacity: 0.5; cursor: default; }
+.col-acoes { display: grid; gap: 0.6rem; }
+.col-nav { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); background: #1e293b; border-top: 1px solid #334155; }
+.col-nav button { min-height: 60px; border: 0; background: transparent; color: #94a3b8; font: inherit; font-size: 0.8rem; font-weight: 600; }
+.col-nav button[aria-current="page"] { color: #38bdf8; background: #0f172a; }
+.col-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.col-lista li { background: #1e293b; border-radius: 12px; padding: 0.8rem 0.9rem; display: grid; gap: 0.2rem; }
+.col-resultado { position: fixed; inset: 0; z-index: 10; display: grid; place-content: center; text-align: center; gap: 1rem; padding: 1.5rem; }
+.col-resultado--ok { background: #15803d; }
+.col-resultado--negado { background: #b91c1c; }
+.col-resultado h2 { margin: 0; font-size: 2rem; }
+.col-resultado p { margin: 0; font-size: 1.2rem; }
+.col-resultado button { min-height: 64px; min-width: 220px; border-radius: 14px; border: 0; background: #f8fafc; color: #0f172a; font: inherit; font-weight: 800; font-size: 1.2rem; }
+.col-aviso { padding: 0.7rem 0.9rem; border-radius: 10px; background: #7f1d1d; color: #fee2e2; }
+@media (min-width: 900px) { .col-conteudo { max-width: 620px; margin: 0 auto; } }
