@@ -2,7 +2,7 @@
 import { Router } from 'express';
 import { requireAuth } from '../auth/middleware.js';
 import { requireRole } from '../auth/roles.js';
-import { getTodayKpis } from '../tv/kpis.js';
+import { getTodayKpis, getTodayLoads } from '../tv/kpis.js';
 
 // Gestor, conta da TV e admin. Os demais perfis não veem o painel.
 const TV_READERS = ['GESTOR', 'GESTOR_TV', 'ADMIN'];
@@ -12,6 +12,10 @@ export function tvRouter() {
 
   router.get('/tv/kpis/today', requireAuth, requireRole(...TV_READERS), async (req, res) => {
     res.json(await getTodayKpis());
+  });
+
+  router.get('/tv/carregamentos/today', requireAuth, requireRole(...TV_READERS), async (req, res) => {
+    res.json(await getTodayLoads());
   });
 
   return router;

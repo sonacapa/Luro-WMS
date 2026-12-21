@@ -149,3 +149,23 @@ describe('GET /api/v1/tv/kpis/today: conteúdo', () => {
     assert.equal(body.quantity.loadedPercent, expected);
   });
 });
+
+describe('GET /api/v1/tv/carregamentos/today', () => {
+  test('gestor recebe a lista de carregamentos do dia com etiquetas, lotes e volumes', async () => {
+    const login = await createUser('GESTOR');
+    const token = await signIn(login);
+    const response = await fetch(`${baseUrl}/api/v1/tv/carregamentos/today`, { headers: { Authorization: `Bearer ${token}` } });
+    assert.equal(response.status, 200);
+    const lista = await response.json();
+    assert.ok(Array.isArray(lista));
+    for (const item of lista) {
+      for (const campo of ['agendamento', 'status', 'etiquetas', 'coletadas', 'lotes', 'volumes']) assert.ok(campo in item, campo);
+    }
+  });
+
+  test('indicadores trazem o tempo em andamento', async () => {
+    const login = await createUser('GESTOR');
+    const { body } = await getKpis(await signIn(login));
+    assert.equal(typeof body.loadingTime.inProgressSeconds, 'number');
+  });
+});

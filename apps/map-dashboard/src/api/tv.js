@@ -27,3 +27,13 @@ export async function fetchTodayKpis(token) {
   }
   return payload;
 }
+
+// Carregamentos de hoje (detalhe dos cartões do TV).
+export async function fetchTodayLoads(token) {
+  const response = await fetch(`${API_BASE}/tv/carregamentos/today`, { headers: { Authorization: `Bearer ${token}` } });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError({ status: response.status, code: payload?.code ?? 'ERRO_DESCONHECIDO', message: payload?.title ?? 'Não foi possível carregar os carregamentos.' });
+  }
+  return payload;
+}
