@@ -754,7 +754,7 @@ Padrões gerais:
 {
   "allowed": false,
   "outcome": "DENY",
-  "lpn": "LPN-904812",
+  "lpn": "L000904812",
   "reason": "UNIDADE_BLOQUEADA_POR_TRAVA_ATIVA",
   "state": "DISPONIVEL",
   "activeLocks": [

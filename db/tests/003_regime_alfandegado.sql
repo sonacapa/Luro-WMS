@@ -18,22 +18,22 @@ FROM warehouse_zones WHERE zone_code = 'TESTE_ALF';
 -- DTA em zona não alfandegada: recusado.
 SELECT test_expect_error(
     $sql$ INSERT INTO inventory_units (lpn, customs_regime, current_slot_id)
-          SELECT 'LPN-TESTE-DTA-1', 'DTA', id FROM warehouse_slots WHERE slot_code = 'TESTE-NAO-ALF-01' $sql$,
+          SELECT 'L990000002', 'DTA', id FROM warehouse_slots WHERE slot_code = 'TESTE-NAO-ALF-01' $sql$,
     'REGIME_EXIGE_ZONA_ALFANDEGADA',
     'DTA em zona não alfandegada deve ser recusada');
 
 -- DTA em zona alfandegada: aceito.
 INSERT INTO inventory_units (lpn, customs_regime, current_slot_id)
-SELECT 'LPN-TESTE-DTA-2', 'DTA', id FROM warehouse_slots WHERE slot_code = 'TESTE-ALF-01';
+SELECT 'L990000003', 'DTA', id FROM warehouse_slots WHERE slot_code = 'TESTE-ALF-01';
 
 SELECT test_assert(
-    EXISTS (SELECT 1 FROM inventory_units WHERE lpn = 'LPN-TESTE-DTA-2'),
+    EXISTS (SELECT 1 FROM inventory_units WHERE lpn = 'L990000003'),
     'DTA em zona alfandegada deve ser aceita');
 
 -- Regime NACIONAL não exige zona alfandegada.
 INSERT INTO inventory_units (lpn, customs_regime, current_slot_id)
-SELECT 'LPN-TESTE-NAC-1', 'NACIONAL', id FROM warehouse_slots WHERE slot_code = 'TESTE-NAO-ALF-01';
+SELECT 'L990000004', 'NACIONAL', id FROM warehouse_slots WHERE slot_code = 'TESTE-NAO-ALF-01';
 
 SELECT test_assert(
-    EXISTS (SELECT 1 FROM inventory_units WHERE lpn = 'LPN-TESTE-NAC-1'),
+    EXISTS (SELECT 1 FROM inventory_units WHERE lpn = 'L990000004'),
     'regime NACIONAL deve aceitar zona não alfandegada');

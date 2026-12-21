@@ -16,12 +16,12 @@ SELECT test_expect_error(
 
 -- Mudança de status de unidade gera linha de auditoria com o ator da sessão.
 INSERT INTO inventory_units (lpn, customs_regime, status)
-VALUES ('LPN-TESTE-AUD-1', 'NACIONAL', 'DESOVA_PENDENTE');
+VALUES ('L990000001', 'NACIONAL', 'DESOVA_PENDENTE');
 
 SELECT set_config('app.actor_user', 'gestor.dev', true);
 SELECT set_config('app.actor_name', 'Gestor de Teste', true);
 
-UPDATE inventory_units SET status = 'EM_DESOVA' WHERE lpn = 'LPN-TESTE-AUD-1';
+UPDATE inventory_units SET status = 'EM_DESOVA' WHERE lpn = 'L990000001';
 
 SELECT test_assert(
     EXISTS (

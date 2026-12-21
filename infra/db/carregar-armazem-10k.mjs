@@ -1,5 +1,5 @@
 // Cria o armazém de exemplo no banco (mesmo caminho do botão do editor) e depois o estoque e os agendamentos de exemplo.
-// Pode rodar de novo: o exemplo anterior é substituído, e o estoque só é criado se não houver LPN-10K.
+// Pode rodar de novo: o exemplo anterior é substituído, e o estoque só é criado se não houver estoque de exemplo. Etiquetas no padrão L.
 import { criarArmazemExemplo } from '../../apps/api/src/layout/criarExemplo.js';
 import { pool } from '../../apps/api/src/db.js';
 
@@ -8,7 +8,7 @@ const TAXA_OCUPACAO = 0.85;
 const ATOR = { login: 'coord.dev', name: 'Coordenadora de Teste' };
 
 async function criarEstoque(client) {
-  const { rows } = await client.query("SELECT COUNT(*)::int AS total FROM inventory_units WHERE lpn LIKE 'LPN-10K-%'");
+  const { rows } = await client.query("SELECT COUNT(*)::int AS total FROM inventory_units WHERE dados_exemplo");
   if (rows[0].total > 0) return { criadas: 0, motivo: 'estoque já existe' };
 
   await client.query('SELECT setseed($1)', [SEED_RANDOM]);
@@ -22,9 +22,9 @@ async function criarEstoque(client) {
      ), escolhidas AS (
        SELECT * FROM posicoes WHERE random() < $1
      )
-     INSERT INTO inventory_units (lpn, client_id, customs_regime, dta_number, current_slot_id,
+     INSERT INTO inventory_units (dados_exemplo, client_id, customs_regime, dta_number, current_slot_id,
                                   status, net_weight_kg, uom, last_movement_at, embalagem, lote_codigo, volumes)
-     SELECT 'LPN-10K-' || lpad(e.n::text, 6, '0'),
+     SELECT TRUE,
             (SELECT id FROM clients WHERE client_code = 'CLI-DEV'),
             CASE WHEN e.zone_code = 'CORR_ALF' AND random() < 0.2 THEN 'DTA'::customs_regime ELSE 'NACIONAL'::customs_regime END,
             CASE WHEN e.zone_code = 'CORR_ALF' AND random() < 0.2 THEN 'DTA-26/0100001' ELSE NULL END,
@@ -39,6 +39,7 @@ async function criarEstoque(client) {
      FROM escolhidas e`,
     [TAXA_OCUPACAO],
   );
+  await client.query('SELECT fn_origem_desova_exemplo()');
   return { criadas: rowCount, motivo: null };
 }
 
@@ -57,7 +58,7 @@ async function criarAgendamentos(client) {
     WITH escolhidas AS (
       SELECT id, ROW_NUMBER() OVER (ORDER BY random()) AS n
       FROM inventory_units
-      WHERE lpn LIKE 'LPN-10K-%' AND status = 'DISPONIVEL' AND current_slot_id IS NOT NULL
+      WHERE dados_exemplo AND status = 'DISPONIVEL' AND current_slot_id IS NOT NULL
       ORDER BY random() LIMIT 360
     ), ligadas AS (
       SELECT e.id AS unit_id, la.id AS appointment_id
@@ -95,8 +96,8 @@ async function main() {
   const { rows } = await pool.query(`
     SELECT
       (SELECT COUNT(*) FROM warehouse_slots s JOIN warehouse_zones z ON z.id = s.zone_id WHERE z.zone_code IN ('CORR_ALF','CORR_NAO')) AS posicoes,
-      (SELECT COUNT(*) FROM inventory_units WHERE lpn LIKE 'LPN-10K-%') AS unidades,
-      (SELECT COUNT(*) FROM inventory_units WHERE lpn LIKE 'LPN-10K-%' AND customs_regime = 'DTA') AS dta`);
+      (SELECT COUNT(*) FROM inventory_units WHERE dados_exemplo) AS unidades,
+      (SELECT COUNT(*) FROM inventory_units WHERE dados_exemplo AND customs_regime = 'DTA') AS dta`);
   console.log('Conferência:', JSON.stringify(rows[0]));
 }
 

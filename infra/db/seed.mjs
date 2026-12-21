@@ -48,6 +48,8 @@ async function run() {
       await client.query(readFileSync(SCENARIO_FILE, 'utf8'));
       console.log('Cenário operacional carregado.');
     }
+    // Toda carga começa na desova: dá uma desova de origem às cargas do cenário que ainda não têm.
+    await client.query('SELECT fn_origem_desova_exemplo()');
     const passwordHash = await argon2.hash(DEV_PASSWORD, { type: argon2.argon2id });
     for (const user of DEV_USERS) {
       await insertUser(client, user, passwordHash);

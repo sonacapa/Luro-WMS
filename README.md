@@ -36,7 +36,7 @@ npm run api:dev       # API em http://127.0.0.1:3000
 npm run dashboard:dev # painel em http://127.0.0.1:5173
 ```
 
-O `db:seed` também carrega o cenário operacional (`db/seed/seed_operacao.sql`): 33 unidades (LPN-OPS-*) em estoque, desova em andamento, 12 agendamentos (AGD-OPS-*) em todos os estados (esperando no terminal, carregando, conferido, não apareceu, retido, cancelado) e 4 travas ativas. Os horários são relativos à hora da carga.
+O `db:seed` também carrega o cenário operacional (`db/seed/seed_operacao.sql`): 33 unidades (etiquetas L80000xxxx) em estoque, desova em andamento, 12 agendamentos (AGD-OPS-*) em todos os estados (esperando no terminal, carregando, conferido, não apareceu, retido, cancelado) e 4 travas ativas. Os horários são relativos à hora da carga.
 
 Usuários de teste (senha `Luro@Dev2026`, só para desenvolvimento): `admin.dev`, `gestor.dev`, `coord.dev`, `operador.dev`, `coletor.dev`.
 
@@ -61,3 +61,11 @@ Ainda não implementado: troca de senha, recuperação e reset (seção 12.2), l
 - Nenhuma credencial ou dado real de pátio, cliente ou motorista em seeds.
 - Nunca editar uma migração já aplicada.
 - `.env`, fila local e exportações ficam fora do git (ver `.gitignore`).
+
+## Etiquetas (padrão único)
+
+Toda etiqueta de carga segue o padrão `L` + 9 dígitos (ex.: `L000000013`), gerado pelo banco a partir de uma sequência única (`lpn_desova_seq`) que nunca reaproveita número. O banco recusa qualquer código fora do padrão (`chk_lpn_padrao`).
+
+O fluxo é: **desova** (a etiqueta nasce) → **estoque** (endereçamento) → **agendamento** do cliente → **separação** (Heap) → **carregamento** → **expedição**. O mesmo código é bipado em todas as etapas, e o módulo Rastreio mostra a origem (contêiner, BL master/house) e o carregamento.
+
+Dados fictícios: as cargas de exemplo ganham uma desova de origem fictícia (`fn_origem_desova_exemplo`, contêineres `EXMU…`, BL `MBL-EX-…`). Códigos antigos ficam em `inventory_units.lpn_anterior`.

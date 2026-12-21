@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { createApp } from '../src/app.js';
 import { pool } from '../src/db.js';
+import { etiquetaTeste } from './_etiquetas.js';
 
 const SENHA = 'Teste@Coletor2026';
 let login;
@@ -51,7 +52,7 @@ async function get(caminho) {
 }
 
 function lpn(nome) {
-  const codigo = `LPN-TST-${RUN}-${nome}`;
+  const codigo = etiquetaTeste(`col-${nome}`);
   lpnsCriados.push(codigo);
   return codigo;
 }

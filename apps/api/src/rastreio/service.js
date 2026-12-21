@@ -4,7 +4,7 @@ import { DomainError } from '../http/problem.js';
 
 export async function trilhaDaEtiqueta(lpn) {
   const { rows: unidade } = await pool.query(
-    `SELECT u.id, u.lpn, u.status, u.customs_regime AS regime, u.lote_codigo AS lote, u.active_locks_count AS travas,
+    `SELECT u.id, u.lpn, u.lpn_anterior, u.status, u.customs_regime AS regime, u.lote_codigo AS lote, u.active_locks_count AS travas,
             s.slot_code AS endereco
      FROM inventory_units u LEFT JOIN warehouse_slots s ON s.id = u.current_slot_id WHERE u.lpn = $1`,
     [lpn],
@@ -14,7 +14,7 @@ export async function trilhaDaEtiqueta(lpn) {
   const { rows: eventos } = await pool.query(
     `SELECT occurred_at AS quando, actor_user AS quem, action AS acao, details AS detalhes, 'auditoria' AS origem
      FROM audit_logs
-     WHERE (entity = 'inventory_units' AND (entity_id = $1 OR entity_id = $3))
+     WHERE (entity = 'inventory_units' AND (entity_id = $1 OR entity_id = $3 OR entity_id = $4))
         OR (entity = 'unit_locks' AND details->>'unit_id' = $3)
      UNION ALL
      SELECT m.occurred_at, m.actor_user, 'MOVIMENTO_' || m.movement_type,
@@ -25,7 +25,7 @@ export async function trilhaDaEtiqueta(lpn) {
      WHERE m.unit_id = $2
      ORDER BY quando DESC
      LIMIT 500`,
-    [lpn, u.id, String(u.id)],
+    [lpn, u.id, String(u.id), u.lpn_anterior ?? '-'],
   );
   // Origem (desova) e destino (carregamento): amarram a etiqueta do contêiner até a saída.
   const { rows: origem } = await pool.query(

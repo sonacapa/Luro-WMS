@@ -72,48 +72,48 @@ SELECT v.lpn, c.id, v.regime::customs_regime, v.dta_number, ds.id, s.id, v.statu
 FROM clients c
 CROSS JOIN (VALUES
     -- Alfandegado (DTA) em RUA2-R01: disponível
-    ('LPN-OPS-0001', 'DTA',      'DISPONIVEL',       'RUA2-R01-N01-P01', 'CONT-OPS-0001', 'DTA-26/0048192-1', 310.000::numeric, '6109.10.00', 'BL-OPS-1001'),
-    ('LPN-OPS-0002', 'DTA',      'DISPONIVEL',       'RUA2-R01-N01-P02', 'CONT-OPS-0001', 'DTA-26/0048192-1', 310.000, '6109.10.00', 'BL-OPS-1001'),
-    ('LPN-OPS-0003', 'DTA',      'DISPONIVEL',       'RUA2-R01-N01-P03', 'CONT-OPS-0001', 'DTA-26/0048192-1', 310.000, '6109.10.00', 'BL-OPS-1001'),
-    ('LPN-OPS-0004', 'DTA',      'DISPONIVEL',       'RUA2-R01-N02-P01', 'CONT-OPS-0001', 'DTA-26/0048192-1', 310.000, '6109.10.00', 'BL-OPS-1001'),
-    ('LPN-OPS-0005', 'DTA',      'DISPONIVEL',       'RUA2-R01-N02-P02', 'CONT-OPS-0001', 'DTA-26/0048192-1', 310.000, '6109.10.00', 'BL-OPS-1001'),
-    ('LPN-OPS-0006', 'DTA',      'DISPONIVEL',       'RUA2-R01-N02-P03', 'CONT-OPS-0001', 'DTA-26/0048192-1', 310.000, '6109.10.00', 'BL-OPS-1001'),
+    ('L800000001', 'DTA',      'DISPONIVEL',       'RUA2-R01-N01-P01', 'CONT-OPS-0001', 'DTA-26/0048192-1', 310.000::numeric, '6109.10.00', 'BL-OPS-1001'),
+    ('L800000002', 'DTA',      'DISPONIVEL',       'RUA2-R01-N01-P02', 'CONT-OPS-0001', 'DTA-26/0048192-1', 310.000, '6109.10.00', 'BL-OPS-1001'),
+    ('L800000003', 'DTA',      'DISPONIVEL',       'RUA2-R01-N01-P03', 'CONT-OPS-0001', 'DTA-26/0048192-1', 310.000, '6109.10.00', 'BL-OPS-1001'),
+    ('L800000004', 'DTA',      'DISPONIVEL',       'RUA2-R01-N02-P01', 'CONT-OPS-0001', 'DTA-26/0048192-1', 310.000, '6109.10.00', 'BL-OPS-1001'),
+    ('L800000005', 'DTA',      'DISPONIVEL',       'RUA2-R01-N02-P02', 'CONT-OPS-0001', 'DTA-26/0048192-1', 310.000, '6109.10.00', 'BL-OPS-1001'),
+    ('L800000006', 'DTA',      'DISPONIVEL',       'RUA2-R01-N02-P03', 'CONT-OPS-0001', 'DTA-26/0048192-1', 310.000, '6109.10.00', 'BL-OPS-1001'),
     -- DTA com trava de averbação pendente
-    ('LPN-OPS-0007', 'DTA',      'DISPONIVEL',       'RUA2-R02-N01-P01', 'CONT-OPS-0001', 'DTA-26/0048192-1', 280.000, '6109.10.00', 'BL-OPS-1001'),
-    ('LPN-OPS-0008', 'DTA',      'DISPONIVEL',       'RUA2-R02-N01-P02', 'CONT-OPS-0001', 'DTA-26/0048192-1', 280.000, '6109.10.00', 'BL-OPS-1001'),
+    ('L800000007', 'DTA',      'DISPONIVEL',       'RUA2-R02-N01-P01', 'CONT-OPS-0001', 'DTA-26/0048192-1', 280.000, '6109.10.00', 'BL-OPS-1001'),
+    ('L800000008', 'DTA',      'DISPONIVEL',       'RUA2-R02-N01-P02', 'CONT-OPS-0001', 'DTA-26/0048192-1', 280.000, '6109.10.00', 'BL-OPS-1001'),
     -- DTA reservada para os agendamentos AGD-OPS-0001 e AGD-OPS-0002
-    ('LPN-OPS-0009', 'DTA',      'RESERVADA_CARGA',  'RUA1-R02-N01-P01', 'CONT-OPS-0001', 'DTA-26/0048192-1', 330.000, '6109.10.00', 'BL-OPS-1001'),
-    ('LPN-OPS-0010', 'DTA',      'RESERVADA_CARGA',  'RUA1-R02-N01-P02', 'CONT-OPS-0001', 'DTA-26/0048192-1', 330.000, '6109.10.00', 'BL-OPS-1001'),
-    ('LPN-OPS-0011', 'DTA',      'RESERVADA_CARGA',  'RUA1-R02-N01-P03', 'CONT-OPS-0001', 'DTA-26/0048192-1', 330.000, '6109.10.00', 'BL-OPS-1001'),
-    ('LPN-OPS-0012', 'DTA',      'RESERVADA_CARGA',  'RUA1-R02-N02-P01', 'CONT-OPS-0001', 'DTA-26/0048192-1', 330.000, '6109.10.00', 'BL-OPS-1001'),
+    ('L800000009', 'DTA',      'RESERVADA_CARGA',  'RUA1-R02-N01-P01', 'CONT-OPS-0001', 'DTA-26/0048192-1', 330.000, '6109.10.00', 'BL-OPS-1001'),
+    ('L800000010', 'DTA',      'RESERVADA_CARGA',  'RUA1-R02-N01-P02', 'CONT-OPS-0001', 'DTA-26/0048192-1', 330.000, '6109.10.00', 'BL-OPS-1001'),
+    ('L800000011', 'DTA',      'RESERVADA_CARGA',  'RUA1-R02-N01-P03', 'CONT-OPS-0001', 'DTA-26/0048192-1', 330.000, '6109.10.00', 'BL-OPS-1001'),
+    ('L800000012', 'DTA',      'RESERVADA_CARGA',  'RUA1-R02-N02-P01', 'CONT-OPS-0001', 'DTA-26/0048192-1', 330.000, '6109.10.00', 'BL-OPS-1001'),
     -- Nacional em estoque, reservado para AGD-OPS-0003 e AGD-OPS-0004
-    ('LPN-OPS-0013', 'NACIONAL', 'RESERVADA_CARGA',  'RUA1-R02-N02-P02', 'CONT-DEV-0001', NULL, 210.000, '3923.21.00', 'BL-OPS-2001'),
-    ('LPN-OPS-0014', 'NACIONAL', 'RESERVADA_CARGA',  'RUA1-R02-N02-P03', 'CONT-DEV-0001', NULL, 210.000, '3923.21.00', 'BL-OPS-2001'),
-    ('LPN-OPS-0015', 'NACIONAL', 'RESERVADA_CARGA',  'RUA3-R01-N01-P01', 'CONT-DEV-0001', NULL, 205.000, '3923.21.00', 'BL-OPS-2002'),
-    ('LPN-OPS-0016', 'NACIONAL', 'RESERVADA_CARGA',  'RUA3-R01-N01-P02', 'CONT-DEV-0001', NULL, 205.000, '3923.21.00', 'BL-OPS-2002'),
-    ('LPN-OPS-0017', 'NACIONAL', 'RESERVADA_CARGA',  'RUA3-R01-N01-P03', 'CONT-DEV-0001', NULL, 205.000, '3923.21.00', 'BL-OPS-2002'),
+    ('L800000013', 'NACIONAL', 'RESERVADA_CARGA',  'RUA1-R02-N02-P02', 'CONT-DEV-0001', NULL, 210.000, '3923.21.00', 'BL-OPS-2001'),
+    ('L800000014', 'NACIONAL', 'RESERVADA_CARGA',  'RUA1-R02-N02-P03', 'CONT-DEV-0001', NULL, 210.000, '3923.21.00', 'BL-OPS-2001'),
+    ('L800000015', 'NACIONAL', 'RESERVADA_CARGA',  'RUA3-R01-N01-P01', 'CONT-DEV-0001', NULL, 205.000, '3923.21.00', 'BL-OPS-2002'),
+    ('L800000016', 'NACIONAL', 'RESERVADA_CARGA',  'RUA3-R01-N01-P02', 'CONT-DEV-0001', NULL, 205.000, '3923.21.00', 'BL-OPS-2002'),
+    ('L800000017', 'NACIONAL', 'RESERVADA_CARGA',  'RUA3-R01-N01-P03', 'CONT-DEV-0001', NULL, 205.000, '3923.21.00', 'BL-OPS-2002'),
     -- Nacional disponível (estoque livre)
-    ('LPN-OPS-0018', 'NACIONAL', 'DISPONIVEL',      'RUA3-R01-N02-P02', 'CONT-DEV-0001', NULL, 205.000, '3923.21.00', 'BL-OPS-2002'),
-    ('LPN-OPS-0019', 'NACIONAL', 'DISPONIVEL',      'RUA3-R01-N02-P03', 'CONT-DEV-0001', NULL, 205.000, '3923.21.00', 'BL-OPS-2002'),
-    ('LPN-OPS-0020', 'NACIONAL', 'DISPONIVEL',      'RUA1-R01-N01-P02', 'CONT-DEV-0001', NULL, 180.000, '3923.21.00', 'BL-OPS-2003'),
+    ('L800000018', 'NACIONAL', 'DISPONIVEL',      'RUA3-R01-N02-P02', 'CONT-DEV-0001', NULL, 205.000, '3923.21.00', 'BL-OPS-2002'),
+    ('L800000019', 'NACIONAL', 'DISPONIVEL',      'RUA3-R01-N02-P03', 'CONT-DEV-0001', NULL, 205.000, '3923.21.00', 'BL-OPS-2002'),
+    ('L800000020', 'NACIONAL', 'DISPONIVEL',      'RUA1-R01-N01-P02', 'CONT-DEV-0001', NULL, 180.000, '3923.21.00', 'BL-OPS-2003'),
     -- Nacional com trava de avaria (OCO-0001)
-    ('LPN-OPS-0021', 'NACIONAL', 'DISPONIVEL',      'RUA2-R02-N02-P01', 'CONT-DEV-0001', NULL, 220.000, '3923.21.00', 'BL-OPS-2003'),
+    ('L800000021', 'NACIONAL', 'DISPONIVEL',      'RUA2-R02-N02-P01', 'CONT-DEV-0001', NULL, 220.000, '3923.21.00', 'BL-OPS-2003'),
     -- Nacional em separação e carregamento
-    ('LPN-OPS-0022', 'NACIONAL', 'CARREGADA',       NULL,               'CONT-DEV-0001', NULL, 195.000, '3923.21.00', 'BL-OPS-2003'),
-    ('LPN-OPS-0023', 'NACIONAL', 'RESERVADA_CARGA', 'RUA2-R02-N02-P02', 'CONT-DEV-0001', NULL, '3923.21.00', 'BL-OPS-2003'),
-    ('LPN-OPS-0024', 'NACIONAL', 'EM_SEPARACAO',    'RUA2-R02-N02-P03', 'CONT-DEV-0001', NULL, 195.000, '3923.21.00', 'BL-OPS-2003'),
+    ('L800000022', 'NACIONAL', 'CARREGADA',       NULL,               'CONT-DEV-0001', NULL, 195.000, '3923.21.00', 'BL-OPS-2003'),
+    ('L800000023', 'NACIONAL', 'RESERVADA_CARGA', 'RUA2-R02-N02-P02', 'CONT-DEV-0001', NULL, '3923.21.00', 'BL-OPS-2003'),
+    ('L800000024', 'NACIONAL', 'EM_SEPARACAO',    'RUA2-R02-N02-P03', 'CONT-DEV-0001', NULL, 195.000, '3923.21.00', 'BL-OPS-2003'),
     -- Já carregadas (AGD-OPS-0006) e expedida (AGD-OPS-0012)
-    ('LPN-OPS-0030', 'NACIONAL', 'CARREGADA',       NULL,               'CONT-DEV-0001', NULL, 180.000, '3923.21.00', 'BL-OPS-2004'),
-    ('LPN-OPS-0031', 'NACIONAL', 'CARREGADA',       NULL,               'CONT-DEV-0001', NULL, 180.000, '3923.21.00', 'BL-OPS-2004'),
-    ('LPN-OPS-0032', 'NACIONAL', 'EXPEDIDA',        NULL,               'CONT-DEV-0001', NULL, 180.000, '3923.21.00', 'BL-OPS-2004'),
+    ('L800000030', 'NACIONAL', 'CARREGADA',       NULL,               'CONT-DEV-0001', NULL, 180.000, '3923.21.00', 'BL-OPS-2004'),
+    ('L800000031', 'NACIONAL', 'CARREGADA',       NULL,               'CONT-DEV-0001', NULL, 180.000, '3923.21.00', 'BL-OPS-2004'),
+    ('L800000032', 'NACIONAL', 'EXPEDIDA',        NULL,               'CONT-DEV-0001', NULL, 180.000, '3923.21.00', 'BL-OPS-2004'),
     -- Retida pela RFB (AGD-OPS-0009)
-    ('LPN-OPS-0033', 'NACIONAL', 'DISPONIVEL',      'RUA3-R01-N02-P01', 'CONT-DEV-0001', NULL, 215.000, '3923.21.00', 'BL-OPS-2005'),
+    ('L800000033', 'NACIONAL', 'DISPONIVEL',      'RUA3-R01-N02-P01', 'CONT-DEV-0001', NULL, 215.000, '3923.21.00', 'BL-OPS-2005'),
     -- Ainda na desova
-    ('LPN-OPS-0025', 'NACIONAL', 'DESOVA_PENDENTE',  NULL,              'CONT-OPS-0003', NULL, 200.000, '3923.21.00', 'BL-OPS-3001'),
-    ('LPN-OPS-0026', 'NACIONAL', 'DESOVA_PENDENTE',  NULL,              'CONT-OPS-0003', NULL, 200.000, '3923.21.00', 'BL-OPS-3001'),
-    ('LPN-OPS-0027', 'NACIONAL', 'DESOVA_PENDENTE',  NULL,              'CONT-OPS-0003', NULL, 200.000, '3923.21.00', 'BL-OPS-3001'),
-    ('LPN-OPS-0028', 'NACIONAL', 'EM_DESOVA',        NULL,              'CONT-OPS-0002', NULL, 198.000, '3923.21.00', 'BL-OPS-3002'),
-    ('LPN-OPS-0029', 'NACIONAL', 'EM_DESOVA',        NULL,              'CONT-OPS-0002', NULL, 198.000, '3923.21.00', 'BL-OPS-3002')
+    ('L800000025', 'NACIONAL', 'DESOVA_PENDENTE',  NULL,              'CONT-OPS-0003', NULL, 200.000, '3923.21.00', 'BL-OPS-3001'),
+    ('L800000026', 'NACIONAL', 'DESOVA_PENDENTE',  NULL,              'CONT-OPS-0003', NULL, 200.000, '3923.21.00', 'BL-OPS-3001'),
+    ('L800000027', 'NACIONAL', 'DESOVA_PENDENTE',  NULL,              'CONT-OPS-0003', NULL, 200.000, '3923.21.00', 'BL-OPS-3001'),
+    ('L800000028', 'NACIONAL', 'EM_DESOVA',        NULL,              'CONT-OPS-0002', NULL, 198.000, '3923.21.00', 'BL-OPS-3002'),
+    ('L800000029', 'NACIONAL', 'EM_DESOVA',        NULL,              'CONT-OPS-0002', NULL, 198.000, '3923.21.00', 'BL-OPS-3002')
 ) AS v(lpn, regime, status, slot_code, session_code, dta_number, net_weight_kg, ncm_code, bl_number)
 LEFT JOIN warehouse_slots s ON s.slot_code = v.slot_code
 LEFT JOIN devanning_sessions ds ON ds.container_no = v.session_code
@@ -124,10 +124,10 @@ ON CONFLICT (lpn) DO NOTHING;
 INSERT INTO unit_locks (unit_id, lock_type, reference_code, reason, applied_by)
 SELECT u.id, v.lock_type::lock_type, v.reference_code, v.reason, v.applied_by
 FROM (VALUES
-    ('LPN-OPS-0007', 'BLOQ_DTA',    'DTA-26/0048192-1', 'Aguardando averbação da DTA', 'coord.dev'),
-    ('LPN-OPS-0008', 'BLOQ_DTA',    'DTA-26/0048192-1', 'Aguardando averbação da DTA', 'coord.dev'),
-    ('LPN-OPS-0021', 'BLOQ_AVARIA', 'OCO-0001',         'Embalagem amassada na desova', 'operador.dev'),
-    ('LPN-OPS-0033', 'BLOQ_RFB',    'RFB-OPS-7781',     'Retenção para conferência fiscal', 'coord.dev')
+    ('L800000007', 'BLOQ_DTA',    'DTA-26/0048192-1', 'Aguardando averbação da DTA', 'coord.dev'),
+    ('L800000008', 'BLOQ_DTA',    'DTA-26/0048192-1', 'Aguardando averbação da DTA', 'coord.dev'),
+    ('L800000021', 'BLOQ_AVARIA', 'OCO-0001',         'Embalagem amassada na desova', 'operador.dev'),
+    ('L800000033', 'BLOQ_RFB',    'RFB-OPS-7781',     'Retenção para conferência fiscal', 'coord.dev')
 ) AS v(lpn, lock_type, reference_code, reason, applied_by)
 JOIN inventory_units u ON u.lpn = v.lpn
 WHERE NOT EXISTS (SELECT 1 FROM unit_locks ul WHERE ul.unit_id = u.id AND ul.reference_code = v.reference_code);
@@ -137,7 +137,7 @@ INSERT INTO unit_locks (unit_id, lock_type, reference_code, reason, applied_by, 
 SELECT u.id, 'BLOQ_LACRE', 'LACRE-OPS-0001', 'Lacre violado na chegada', 'operador.dev', FALSE,
        'coord.dev', NOW() - INTERVAL '5 hours', 'Lacre verificado e conferido com o manifesto'
 FROM inventory_units u
-WHERE u.lpn = 'LPN-OPS-0004'
+WHERE u.lpn = 'L800000004'
   AND NOT EXISTS (SELECT 1 FROM unit_locks ul WHERE ul.unit_id = u.id AND ul.lock_type = 'BLOQ_LACRE');
 
 -- Movimentações de endereçamento (putaway) para o mapa e o heatmap.
@@ -145,9 +145,9 @@ INSERT INTO unit_movements (unit_id, from_slot_id, to_slot_id, movement_type, id
                             actor_user, device_id, occurred_at)
 SELECT u.id, NULL, u.current_slot_id, 'PUTAWAY', gen_random_uuid(), 'operador.dev',
        'COLETOR-DEV-01', NOW() - (v.minutes_ago * INTERVAL '1 minute')
-FROM (VALUES ('LPN-OPS-0001', 300), ('LPN-OPS-0002', 296), ('LPN-OPS-0003', 290),
-             ('LPN-OPS-0004', 281), ('LPN-OPS-0005', 270), ('LPN-OPS-0006', 262),
-             ('LPN-OPS-0018', 240), ('LPN-OPS-0019', 231), ('LPN-OPS-0020', 220)) AS v(lpn, minutes_ago)
+FROM (VALUES ('L800000001', 300), ('L800000002', 296), ('L800000003', 290),
+             ('L800000004', 281), ('L800000005', 270), ('L800000006', 262),
+             ('L800000018', 240), ('L800000019', 231), ('L800000020', 220)) AS v(lpn, minutes_ago)
 JOIN inventory_units u ON u.lpn = v.lpn
 WHERE NOT EXISTS (SELECT 1 FROM unit_movements m WHERE m.unit_id = u.id);
 
@@ -159,9 +159,9 @@ INSERT INTO devanning_scans (session_id, unit_id, lpn, divergence_type, qty_expe
 SELECT ds.id, u.id, v.lpn, v.divergence, v.qty_expected, v.qty_counted, v.notes, gen_random_uuid(),
        'operador.dev', 'COLETOR-DEV-01', NOW() - (v.minutes_ago * INTERVAL '1 minute')
 FROM (VALUES
-    ('CONT-OPS-0002', 'LPN-OPS-0028', 'OK',    1, 1, NULL,                                  30),
-    ('CONT-OPS-0002', 'LPN-OPS-0029', 'AVARIA', 1, 1, 'Caixa amassada no canto inferior',   20),
-    ('CONT-OPS-0002', 'LPN-OPS-0900', 'SOBRA',  0, 1, 'Volume não previsto no manifesto',    10)
+    ('CONT-OPS-0002', 'L800000028', 'OK',    1, 1, NULL,                                  30),
+    ('CONT-OPS-0002', 'L800000029', 'AVARIA', 1, 1, 'Caixa amassada no canto inferior',   20),
+    ('CONT-OPS-0002', 'L800000900', 'SOBRA',  0, 1, 'Volume não previsto no manifesto',    10)
 ) AS v(container_no, lpn, divergence, qty_expected, qty_counted, notes, minutes_ago)
 JOIN devanning_sessions ds ON ds.container_no = v.container_no
 LEFT JOIN inventory_units u ON u.lpn = v.lpn
@@ -239,22 +239,22 @@ ON CONFLICT (appointment_id, lot_code) DO NOTHING;
 INSERT INTO appointment_items (appointment_id, unit_id, lot_id, expected_qty, picked_qty)
 SELECT la.id, u.id, l.id, 1, v.picked
 FROM (VALUES
-    ('AGD-OPS-0001', 'LPN-OPS-0009', 'L-01', 0),
-    ('AGD-OPS-0001', 'LPN-OPS-0010', 'L-01', 0),
-    ('AGD-OPS-0002', 'LPN-OPS-0011', 'L-01', 0),
-    ('AGD-OPS-0002', 'LPN-OPS-0012', 'L-01', 0),
-    ('AGD-OPS-0003', 'LPN-OPS-0013', 'L-01', 0),
-    ('AGD-OPS-0003', 'LPN-OPS-0014', 'L-01', 0),
-    ('AGD-OPS-0004', 'LPN-OPS-0015', 'L-01', 0),
-    ('AGD-OPS-0004', 'LPN-OPS-0016', 'L-01', 0),
-    ('AGD-OPS-0004', 'LPN-OPS-0017', 'L-01', 0),
-    ('AGD-OPS-0005', 'LPN-OPS-0022', 'L-01', 1),
-    ('AGD-OPS-0005', 'LPN-OPS-0023', 'L-02', 0),
-    ('AGD-OPS-0005', 'LPN-OPS-0024', 'L-02', 0),
-    ('AGD-OPS-0006', 'LPN-OPS-0030', 'L-01', 1),
-    ('AGD-OPS-0006', 'LPN-OPS-0031', 'L-01', 1),
-    ('AGD-OPS-0009', 'LPN-OPS-0033', 'L-01', 0),
-    ('AGD-OPS-0012', 'LPN-OPS-0032', 'L-01', 1)
+    ('AGD-OPS-0001', 'L800000009', 'L-01', 0),
+    ('AGD-OPS-0001', 'L800000010', 'L-01', 0),
+    ('AGD-OPS-0002', 'L800000011', 'L-01', 0),
+    ('AGD-OPS-0002', 'L800000012', 'L-01', 0),
+    ('AGD-OPS-0003', 'L800000013', 'L-01', 0),
+    ('AGD-OPS-0003', 'L800000014', 'L-01', 0),
+    ('AGD-OPS-0004', 'L800000015', 'L-01', 0),
+    ('AGD-OPS-0004', 'L800000016', 'L-01', 0),
+    ('AGD-OPS-0004', 'L800000017', 'L-01', 0),
+    ('AGD-OPS-0005', 'L800000022', 'L-01', 1),
+    ('AGD-OPS-0005', 'L800000023', 'L-02', 0),
+    ('AGD-OPS-0005', 'L800000024', 'L-02', 0),
+    ('AGD-OPS-0006', 'L800000030', 'L-01', 1),
+    ('AGD-OPS-0006', 'L800000031', 'L-01', 1),
+    ('AGD-OPS-0009', 'L800000033', 'L-01', 0),
+    ('AGD-OPS-0012', 'L800000032', 'L-01', 1)
 ) AS v(appointment_code, lpn, lot_code, picked)
 JOIN load_appointments la ON la.appointment_code = v.appointment_code
 JOIN inventory_units u ON u.lpn = v.lpn

@@ -1,14 +1,22 @@
-// Cria o armazém de exemplo: zera só o exemplo anterior (zonas CORR_*, estoque LPN-10K e agendamentos AGD-10K-*)
-// e importa o novo. Os dados do cenário de desenvolvimento (RUA1..RUA3, LPN-DEV, LPN-OPS) não são tocados.
+// Cria o armazém de exemplo: zera só o exemplo anterior (zonas CORR_*, estoque marcado como dados_exemplo,
+// agendamentos AGD-10K-* e desovas fictícias de origem) e importa o novo. Os cenários de desenvolvimento não são tocados.
+// Atenção: só para dados fictícios. Antes de operar com carga real, este recurso deve ser desativado.
 import { inTransaction } from './service.js';
 import { importEditorLayout } from './importar.js';
 import { gerarArmazemExemplo } from './exemplo.js';
 
 const ZONAS = ['CORR_ALF', 'CORR_NAO'];
+const EXEMPLO = 'SELECT id FROM inventory_units WHERE dados_exemplo';
 
 async function apagarExemploAnterior(client) {
   await client.query(`DELETE FROM load_appointments WHERE appointment_code LIKE 'AGD-10K-%'`);
-  await client.query(`DELETE FROM inventory_units WHERE lpn LIKE 'LPN-10K-%'`);
+  await client.query(`DELETE FROM appointment_items WHERE unit_id IN (${EXEMPLO})`);
+  await client.query(`DELETE FROM unit_movements WHERE unit_id IN (${EXEMPLO})`);
+  await client.query(`DELETE FROM unit_locks WHERE unit_id IN (${EXEMPLO})`);
+  await client.query(`UPDATE devanning_scans SET unit_id = NULL WHERE unit_id IN (${EXEMPLO})`);
+  await client.query('DELETE FROM inventory_units WHERE dados_exemplo');
+  await client.query(`DELETE FROM devanning_sessions WHERE master_bl LIKE 'MBL-EX-%'
+    AND NOT EXISTS (SELECT 1 FROM inventory_units u WHERE u.devanning_session_id = devanning_sessions.id)`);
   await client.query(
     `DELETE FROM warehouse_slots WHERE zone_id IN (SELECT id FROM warehouse_zones WHERE zone_code = ANY($1))`, [ZONAS]);
   await client.query(

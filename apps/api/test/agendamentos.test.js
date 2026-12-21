@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { createApp } from '../src/app.js';
 import { pool } from '../src/db.js';
+import { etiquetaTeste } from './_etiquetas.js';
 
 const SENHA = 'Teste@Agenda2026';
 const RUN = Date.now().toString(36).toUpperCase();
@@ -35,7 +36,7 @@ async function lote(nome, quantidade) {
   lotes.push(codigo);
   for (let i = 0; i < quantidade; i += 1) {
     await pool.query("INSERT INTO inventory_units (lpn, customs_regime, status, lote_codigo, volumes) VALUES ($1, 'NACIONAL', 'DISPONIVEL', $2, 2)",
-      [`LPN-AGD-${RUN}-${nome}${i}`, codigo]);
+      [etiquetaTeste(`agd-${nome}${i}`), codigo]);
   }
   return codigo;
 }
@@ -50,7 +51,7 @@ async function carregarTudo(codigo, loteCodigo, quantidade) {
   await chamar(operador, 'POST', '/collector/chegada', { agendamento: codigo }, randomUUID());
   await chamar(operador, 'POST', '/collector/iniciar', { agendamento: codigo }, randomUUID());
   for (let i = 0; i < quantidade; i += 1) {
-    await chamar(operador, 'POST', '/collector/coleta', { agendamento: codigo, lpn: `LPN-AGD-${RUN}-${loteCodigo.split('-').pop()}${i}` }, randomUUID());
+    await chamar(operador, 'POST', '/collector/coleta', { agendamento: codigo, lpn: etiquetaTeste(`agd-${loteCodigo.split('-').pop()}${i}`) }, randomUUID());
   }
 }
 

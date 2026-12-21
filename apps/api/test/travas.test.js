@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { createApp } from '../src/app.js';
 import { pool } from '../src/db.js';
+import { etiquetaTeste } from './_etiquetas.js';
 
 const SENHA = 'Teste@Travas2026';
 const RUN = Date.now().toString(36);
@@ -24,7 +25,7 @@ async function usuario(papel) {
 }
 
 async function unidade(nome) {
-  const lpn = `LPN-TRV-${RUN}-${nome}`.toUpperCase();
+  const lpn = etiquetaTeste(`trv-${nome}`);
   await pool.query("INSERT INTO inventory_units (lpn, customs_regime, status) VALUES ($1, 'NACIONAL', 'DISPONIVEL')", [lpn]);
   lpns.push(lpn);
   return lpn;

@@ -23,13 +23,13 @@ SELECT id, 'L-TST', 1, 'CARREGADO', NOW() - INTERVAL '10 minutes'
 FROM load_appointments WHERE appointment_code = 'AGD-TST-CONF';
 
 INSERT INTO inventory_units (lpn, customs_regime, volumes)
-VALUES ('LPN-TST-VOL-1', 'NACIONAL', 2);
+VALUES ('L990000006', 'NACIONAL', 2);
 
 INSERT INTO appointment_items (appointment_id, unit_id, lot_id, expected_qty, picked_qty)
 SELECT la.id, u.id, l.id, 1, 1
 FROM load_appointments la, inventory_units u, load_lots l
 WHERE la.appointment_code = 'AGD-TST-CONF'
-  AND u.lpn = 'LPN-TST-VOL-1'
+  AND u.lpn = 'L990000006'
   AND l.appointment_id = la.id AND l.lot_code = 'L-TST';
 
 -- Veículos: +3 (pendente, concluído e não apareceu); cancelado e de ontem ficam de fora.

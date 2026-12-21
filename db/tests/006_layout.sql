@@ -29,7 +29,7 @@ SELECT test_assert(
 
 -- R-08: rack com unidade não pode mudar de tamanho nem ser removido.
 INSERT INTO inventory_units (lpn, customs_regime, current_slot_id)
-SELECT 'LPN-TST-LAY-1', 'NACIONAL', id FROM warehouse_slots WHERE slot_code = 'LRUA-RK1-N01-P01';
+SELECT 'L990000007', 'NACIONAL', id FROM warehouse_slots WHERE slot_code = 'LRUA-RK1-N01-P01';
 
 SELECT test_expect_error(
     $sql$ UPDATE warehouse_racks SET levels_count = 3 WHERE rack_code = 'RK1' $sql$,

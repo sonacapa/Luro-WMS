@@ -60,14 +60,14 @@ AND NOT EXISTS (SELECT 1 FROM devanning_sessions WHERE container_no = 'CONT-DEV-
 
 INSERT INTO inventory_units (lpn, client_id, customs_regime, current_slot_id,
                              net_weight_kg, uom, status)
-SELECT 'LPN-DEV-0001', c.id, 'NACIONAL', s.id, 340.000, 'UN', 'DISPONIVEL'
+SELECT 'L700000001', c.id, 'NACIONAL', s.id, 340.000, 'UN', 'DISPONIVEL'
 FROM clients c, warehouse_slots s
 WHERE c.client_code = 'CLI-DEV' AND s.slot_code = 'RUA1-R01-N01-P01'
 ON CONFLICT (lpn) DO NOTHING;
 
 INSERT INTO inventory_units (lpn, client_id, customs_regime, net_weight_kg, uom, status)
 SELECT lpn, c.id, 'NACIONAL', 210.000, 'UN', 'DESOVA_PENDENTE'
-FROM clients c, (VALUES ('LPN-DEV-0002'), ('LPN-DEV-0003')) AS v(lpn)
+FROM clients c, (VALUES ('L700000002'), ('L700000003')) AS v(lpn)
 WHERE c.client_code = 'CLI-DEV'
 ON CONFLICT (lpn) DO NOTHING;
 

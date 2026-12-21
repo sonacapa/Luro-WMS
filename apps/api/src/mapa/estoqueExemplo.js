@@ -1,5 +1,5 @@
 // Gera o estoque de exemplo no banco, nas posições do layout atual (dados fictícios de desenvolvimento).
-// Só cria se ainda não houver estoque LPN-10K. Tudo numa transação.
+// Só cria se ainda não houver estoque de exemplo. Etiquetas no padrão L (geradas pelo banco), com desova de origem.
 import { inTransaction } from '../layout/service.js';
 
 const SEED_RANDOM = 0.42;
@@ -17,9 +17,9 @@ async function criarCargas(client) {
      ), escolhidas AS (
        SELECT * FROM posicoes WHERE random() < $1
      )
-     INSERT INTO inventory_units (lpn, client_id, customs_regime, dta_number, current_slot_id,
+     INSERT INTO inventory_units (dados_exemplo, client_id, customs_regime, dta_number, current_slot_id,
                                   status, net_weight_kg, uom, last_movement_at, embalagem, lote_codigo, volumes)
-     SELECT 'LPN-10K-' || lpad(e.n::text, 6, '0'),
+     SELECT TRUE,
             (SELECT id FROM clients WHERE client_code = 'CLI-DEV'),
             CASE WHEN e.zone_code = 'CORR_ALF' AND random() < 0.2 THEN 'DTA'::customs_regime ELSE 'NACIONAL'::customs_regime END,
             CASE WHEN e.zone_code = 'CORR_ALF' AND random() < 0.2 THEN 'DTA-26/0100001' ELSE NULL END,
@@ -51,7 +51,7 @@ async function criarAgendamentos(client) {
     WITH escolhidas AS (
       SELECT id, ROW_NUMBER() OVER (ORDER BY random()) AS n
       FROM inventory_units
-      WHERE lpn LIKE 'LPN-10K-%' AND status = 'DISPONIVEL' AND current_slot_id IS NOT NULL
+      WHERE dados_exemplo AND status = 'DISPONIVEL' AND current_slot_id IS NOT NULL
       ORDER BY random() LIMIT 360
     ), ligadas AS (
       SELECT e.id AS unit_id, la.id AS appointment_id
@@ -68,9 +68,10 @@ async function criarAgendamentos(client) {
 
 export function gerarEstoqueExemplo(actor) {
   return inTransaction(actor, async (client) => {
-    const { rows } = await client.query("SELECT COUNT(*)::int AS total FROM inventory_units WHERE lpn LIKE 'LPN-10K-%'");
+    const { rows } = await client.query("SELECT COUNT(*)::int AS total FROM inventory_units WHERE dados_exemplo");
     if (rows[0].total > 0) return { criadas: 0, reservadas: 0, motivo: 'estoque de exemplo já existe' };
     const criadas = await criarCargas(client);
+    await client.query('SELECT fn_origem_desova_exemplo()');
     const reservadas = await criarAgendamentos(client);
     return { criadas, reservadas, motivo: null };
   });
