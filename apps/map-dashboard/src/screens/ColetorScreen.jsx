@@ -10,7 +10,7 @@ import { VisaoDesova } from './ColetorDesova.jsx';
 import '../styles/coletor.css';
 
 const ABAS = [
-  ['inicio', 'Início'], ['desova', 'Desova'], ['carregar', 'Carregar'], ['separar', 'Separar'], ['enderecar', 'Endereçar'], ['transferir', 'Transferir'], ['buscar', 'Buscar'],
+  ['inicio', 'Início'], ['separar', 'Separar'], ['enderecar', 'Endereçar'], ['transferir', 'Transferir'], ['buscar', 'Buscar'],
 ];
 
 // Resultado em tela cheia: verde com "Próximo", vermelho com o motivo. Fica até o operador confirmar.
@@ -358,6 +358,17 @@ function VisaoBuscar({ token, podeTravar, onResultado }) {
   );
 }
 
+function MenuColetor({ onEscolher }) {
+  const cards = [['carregar', 'Carregamento', 'Bipar etiquetas no veículo'], ['liberar', 'Liberar veículos', 'Agendamentos de hoje e futuros'], ['desova', 'Desova', 'Conferir lacre e etiquetar']];
+  return (
+    <section className="col-conteudo col-menu" aria-label="Operações">
+      {cards.map(([k, t, d]) => (
+        <button key={k} type="button" className="col-card-menu" onClick={() => onEscolher(k)}><strong>{t}</strong><small>{d}</small></button>
+      ))}
+    </section>
+  );
+}
+
 export function ColetorScreen({ session, onExit }) {
   const [aba, setAba] = useState('inicio');
   const [resultado, setResultado] = useState(null);
@@ -366,7 +377,8 @@ export function ColetorScreen({ session, onExit }) {
   const aoErro = (texto) => setErroGeral(texto);
 
   const visoes = {
-    inicio: <VisaoInicio token={token} onErro={aoErro} />,
+    inicio: <MenuColetor onEscolher={setAba} />,
+    liberar: <VisaoInicio token={token} onErro={aoErro} />,
     carregar: <VisaoCarregar token={token} session={session} onResultado={setResultado} onErro={aoErro} />,
     desova: <VisaoDesova token={token} onResultado={setResultado} onErro={aoErro} />,
     separar: <VisaoSeparar token={token} onResultado={setResultado} />,
