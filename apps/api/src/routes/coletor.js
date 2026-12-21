@@ -3,9 +3,10 @@ import { Router } from 'express';
 import { DomainError } from '../http/problem.js';
 import { requireAuth } from '../auth/middleware.js';
 import { requireRole } from '../auth/roles.js';
+import { buscar, enderecamento, sugerirPosicao, transferencia } from '../coletor/service.js';
 import {
-  buscar, carregamento, enderecamento, inicio, sugerirPosicao, transferencia,
-} from '../coletor/service.js';
+  agendamentosDoDia, coletarEtiqueta, detalheAgendamento, iniciarCarregamento, registrarChegada, veiculosNoTerminal,
+} from '../coletor/carregamento.js';
 
 const PAPEIS_COLETOR = ['COLETOR', 'OPERADOR', 'COORDENADOR', 'ADMIN'];
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -32,15 +33,29 @@ function atorDe(req) {
 }
 
 function texto(valor) {
-  return typeof valor === 'string' ? valor : '';
+  return typeof valor === 'string' ? valor.trim() : '';
+}
+
+function codigoAgendamento(valor) {
+  const codigo = texto(valor);
+  if (!codigo) throw new DomainError({ status: 400, code: 'DADOS_INVALIDOS', title: 'Dados inválidos', detail: 'Informe o agendamento.' });
+  return codigo.toUpperCase();
 }
 
 export function coletorRouter() {
   const router = Router();
   const proteger = [requireAuth, requireRole(...PAPEIS_COLETOR)];
 
-  router.get('/collector/inicio', ...proteger, async (req, res) => {
-    res.json(await inicio());
+  router.get('/collector/agendamentos', ...proteger, async (req, res) => {
+    res.json(await agendamentosDoDia());
+  });
+
+  router.get('/collector/agendamentos/:codigo', ...proteger, async (req, res) => {
+    res.json(await detalheAgendamento(codigoAgendamento(req.params.codigo)));
+  });
+
+  router.get('/collector/terminal', ...proteger, async (req, res) => {
+    res.json(await veiculosNoTerminal());
   });
 
   router.get('/collector/sugestao', ...proteger, async (req, res) => {
@@ -51,22 +66,34 @@ export function coletorRouter() {
     res.json(await buscar(texto(req.query.q)));
   });
 
-  router.post('/collector/carregamento', ...proteger, async (req, res) => {
+  router.post('/collector/chegada', ...proteger, async (req, res) => {
     const chave = chaveDeIdempotencia(req);
-    const { doca, lpn, endereco } = req.body ?? {};
-    res.json(await carregamento({ doca: texto(doca), lpn: texto(lpn), endereco: texto(endereco) }, atorDe(req), chave, dispositivoDe(req)));
+    res.json(await registrarChegada(codigoAgendamento(req.body?.agendamento), atorDe(req), chave, dispositivoDe(req)));
+  });
+
+  router.post('/collector/iniciar', ...proteger, async (req, res) => {
+    const chave = chaveDeIdempotencia(req);
+    res.json(await iniciarCarregamento(codigoAgendamento(req.body?.agendamento), atorDe(req), chave, dispositivoDe(req)));
+  });
+
+  router.post('/collector/coleta', ...proteger, async (req, res) => {
+    const chave = chaveDeIdempotencia(req);
+    const lpn = texto(req.body?.lpn).toUpperCase();
+    res.json(await coletarEtiqueta(codigoAgendamento(req.body?.agendamento), lpn, atorDe(req), chave, dispositivoDe(req)));
   });
 
   router.post('/collector/enderecamento', ...proteger, async (req, res) => {
     const chave = chaveDeIdempotencia(req);
     const { lpn, destino } = req.body ?? {};
-    res.json(await enderecamento({ lpn: texto(lpn), destino: texto(destino) }, atorDe(req), chave, dispositivoDe(req)));
+    res.json(await enderecamento({ lpn: texto(lpn).toUpperCase(), destino: texto(destino).toUpperCase() }, atorDe(req), chave, dispositivoDe(req)));
   });
 
   router.post('/collector/transferencia', ...proteger, async (req, res) => {
     const chave = chaveDeIdempotencia(req);
     const { lpn, origem, destino } = req.body ?? {};
-    res.json(await transferencia({ lpn: texto(lpn), origem: texto(origem), destino: texto(destino) }, atorDe(req), chave, dispositivoDe(req)));
+    res.json(await transferencia({
+      lpn: texto(lpn).toUpperCase(), origem: texto(origem).toUpperCase(), destino: texto(destino).toUpperCase(),
+    }, atorDe(req), chave, dispositivoDe(req)));
   });
 
   return router;

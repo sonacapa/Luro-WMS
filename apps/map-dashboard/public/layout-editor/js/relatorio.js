@@ -2,6 +2,7 @@
 export const COLUNAS = [
   ['posicao', 'Posição'],
   ['endereco', 'Endereço'],
+  ['lpn', 'Etiqueta (LPN)'],
   ['lote', 'Lote'],
   ['volumes', 'Volumes'],
   ['embalagem', 'Embalagem'],

@@ -1,23 +1,13 @@
 // Tela do coletor: conferente (carregamento 3-way) e operador (endereçamento, transferência e busca).
 // Pensada para celular e leitor de código de barras: o campo tem foco, o Enter avança, o resultado ocupa a tela.
 import { useEffect, useRef, useState } from 'react';
-import { ApiError } from '../api/client.js';
-import {
-  buscarColetor, carregarCaminhao, enderecarLpn, inicioColetor, sugestaoPosicao, transferirLpn,
-} from '../api/coletor.js';
+import { buscarColetor, enderecarLpn, sugestaoPosicao, transferirLpn } from '../api/coletor.js';
+import { VisaoCarregar, VisaoInicio, mensagemDe } from './ColetorCarregamento.jsx';
 import '../styles/coletor.css';
 
 const ABAS = [
   ['inicio', 'Início'], ['carregar', 'Carregar'], ['enderecar', 'Endereçar'], ['transferir', 'Transferir'], ['buscar', 'Buscar'],
 ];
-const STATUS_LABEL = {
-  AGENDADO: 'agendado', NO_PATIO: 'no pátio', EM_DOCA: 'em doca', CARREGANDO: 'carregando',
-  CONFERIDO: 'conferido', FINALIZADO: 'finalizado', RETIDO_BLOQUEIO: 'retido', NO_SHOW: 'não compareceu',
-};
-
-function mensagemDe(error) {
-  return error instanceof ApiError ? error.message : 'Sem conexão com o servidor. Tente de novo.';
-}
 
 // Resultado em tela cheia: verde com "Próximo", vermelho com o motivo. Fica até o operador confirmar.
 function Resultado({ resultado, onFechar }) {
@@ -54,71 +44,6 @@ function Campo({ rotulo, valor, onChange, onEnter, refCampo, erro = false, ok = 
 
 function focar(ref) {
   ref.current?.focus();
-}
-
-function VisaoCarregar({ token, onResultado }) {
-  const [campos, setCampos] = useState({ doca: '', lpn: '', endereco: '' });
-  const [erroCampo, setErroCampo] = useState(null);
-  const [enviando, setEnviando] = useState(false);
-  const refs = { doca: useRef(null), lpn: useRef(null), endereco: useRef(null) };
-
-  useEffect(() => focar(refs.doca), []);
-
-  async function enviar(atual) {
-    if (!atual.doca || !atual.lpn || !atual.endereco) return;
-    setEnviando(true);
-    try {
-      const r = await carregarCaminhao(token, atual);
-      if (r.resultado === 'ALLOW') {
-        setErroCampo(null);
-        setCampos((anterior) => ({ ...anterior, lpn: '', endereco: '' }));
-        onResultado({ ok: true, texto: r.mensagem });
-        focar(refs.lpn);
-      } else {
-        setErroCampo(r.campo);
-        onResultado({ ok: false, texto: r.mensagem });
-      }
-    } catch (error) {
-      onResultado({ ok: false, texto: mensagemDe(error) });
-    } finally {
-      setEnviando(false);
-    }
-  }
-
-  // Ordem livre: cada bipagem preenche o campo; ao ter as três, envia sozinho.
-  function alterar(campo, valor) {
-    const normalizado = valor.trim().toUpperCase();
-    setCampos((anterior) => ({ ...anterior, [campo]: normalizado }));
-  }
-
-  function avancar(campo) {
-    const proximo = { doca: 'lpn', lpn: 'endereco', endereco: null }[campo];
-    if (proximo) return focar(refs[proximo]);
-    return enviar(campos);
-  }
-
-  return (
-    <section className="col-conteudo" aria-label="Carregamento 3-way">
-      <h1 className="col-titulo">Carregamento</h1>
-      <p className="col-ajuda">Bipe a doca, o LPN e o endereço, em qualquer ordem. Com as três, o sistema confere.</p>
-      <Campo rotulo="Doca" valor={campos.doca} refCampo={refs.doca} erro={erroCampo === 'doca'}
-        onChange={(v) => alterar('doca', v)} onEnter={() => avancar('doca')} placeholder="ex.: D01" />
-      <Campo rotulo="LPN" valor={campos.lpn} refCampo={refs.lpn} erro={erroCampo === 'lpn'}
-        onChange={(v) => alterar('lpn', v)} onEnter={() => avancar('lpn')} placeholder="código da carga" />
-      <Campo rotulo="Endereço" valor={campos.endereco} refCampo={refs.endereco} erro={erroCampo === 'endereco'}
-        onChange={(v) => alterar('endereco', v)} onEnter={() => avancar('endereco')} placeholder="ex.: RUA1-R01-N01-P01" />
-      <div className="col-acoes">
-        <button type="button" className="col-botao" disabled={enviando || !campos.doca || !campos.lpn || !campos.endereco}
-          onClick={() => enviar(campos)}>
-          {enviando ? 'Conferindo…' : 'Conferir agora'}
-        </button>
-        <button type="button" className="col-botao col-botao--secundario"
-          onClick={() => { setCampos({ doca: campos.doca, lpn: '', endereco: '' }); setErroCampo(null); focar(refs.lpn); }}>
-          Limpar LPN e endereço
-        </button>
-      </div>
-    </section>
-  );
 }
 
 function VisaoEnderecar({ token, onResultado }) {
@@ -255,33 +180,6 @@ function VisaoBuscar({ token, onResultado }) {
   );
 }
 
-function VisaoInicio({ token, onErro }) {
-  const [lista, setLista] = useState(null);
-  useEffect(() => {
-    inicioColetor(token).then(setLista).catch((error) => onErro(mensagemDe(error)));
-  }, [token, onErro]);
-
-  return (
-    <section className="col-conteudo" aria-label="Início">
-      <h1 className="col-titulo">Hoje</h1>
-      <p className="col-ajuda">Carregamentos de hoje.</p>
-      {lista === null && <p className="col-ajuda">Carregando…</p>}
-      {lista && lista.length === 0 && <p className="col-ajuda">Nenhum carregamento para hoje.</p>}
-      {lista && lista.length > 0 && (
-        <ul className="col-lista">
-          {lista.map((a) => (
-            <li key={a.agendamento}>
-              <strong>{a.doca ?? 'Sem doca'} · {a.placa}</strong>
-              <span>{a.transportadora ?? '—'} · {a.veiculo ?? '—'}</span>
-              <span>{STATUS_LABEL[a.status] ?? a.status}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
 export function ColetorScreen({ session, onExit }) {
   const [aba, setAba] = useState('carregar');
   const [resultado, setResultado] = useState(null);
@@ -291,7 +189,7 @@ export function ColetorScreen({ session, onExit }) {
 
   const visoes = {
     inicio: <VisaoInicio token={token} onErro={aoErro} />,
-    carregar: <VisaoCarregar token={token} onResultado={setResultado} />,
+    carregar: <VisaoCarregar token={token} session={session} onResultado={setResultado} onErro={aoErro} />,
     enderecar: <VisaoEnderecar token={token} onResultado={setResultado} />,
     transferir: <VisaoTransferir token={token} onResultado={setResultado} />,
     buscar: <VisaoBuscar token={token} onResultado={setResultado} />,

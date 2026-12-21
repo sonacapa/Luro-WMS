@@ -1,0 +1,232 @@
+// Carregamento por etiqueta (coletor). Fluxo: veículo chega (NO_PATIO) → alguém inicia (CARREGANDO)
+// → o coletor bipa cada etiqueta (LPN) até chegar à quantidade agendada, exata, sem repetir.
+// Quem iniciou e quem coletou cada etiqueta ficam registrados. Tudo numa transação com trava na agenda.
+import { pool } from '../db.js';
+import { DomainError } from '../http/problem.js';
+import { inTransaction } from '../layout/service.js';
+import { guardarResultado, negado, permitido, resultadoGuardado, unidadePorLpn } from './service.js';
+
+const STATUS_NO_TERMINAL = ['NO_PATIO', 'CARREGANDO'];
+const STATUS_CARREGANDO = 'CARREGANDO';
+
+function naoEncontrado(codigo) {
+  return new DomainError({ status: 404, code: 'AGENDAMENTO_NAO_ENCONTRADO', title: 'Agendamento não encontrado', detail: codigo });
+}
+
+async function agendaTravada(client, codigo) {
+  const { rows } = await client.query(
+    `SELECT id, appointment_code AS agendamento, status, plate AS placa, transportadora, veiculo, dock_code AS doca,
+            loading_started_by, loading_started_at, loading_finished_at
+     FROM load_appointments WHERE appointment_code = $1 FOR UPDATE`,
+    [codigo],
+  );
+  if (rows.length === 0) throw naoEncontrado(codigo);
+  return rows[0];
+}
+
+// Veículos que já deram entrada no terminal (ou estão carregando), para o coletor escolher.
+export async function veiculosNoTerminal() {
+  const { rows } = await pool.query(
+    `SELECT appointment_code AS agendamento, plate AS placa, transportadora, veiculo, status,
+            arrived_at AS chegada, loading_started_by AS "iniciadoPor"
+     FROM load_appointments
+     WHERE status = ANY($1)
+     ORDER BY arrived_at NULLS LAST, appointment_code`,
+    [STATUS_NO_TERMINAL],
+  );
+  return rows;
+}
+
+// Agendamentos de hoje (início do coletor), com o progresso de separação e de coleta.
+export async function agendamentosDoDia() {
+  const { rows } = await pool.query(
+    `SELECT la.appointment_code AS agendamento, la.plate AS placa, la.transportadora, la.veiculo,
+            la.dock_code AS doca, la.status, la.scheduled_window_at AS "agendadoPara",
+            COALESCE(SUM(ai.expected_qty), 0) AS "quantidadeAgendada",
+            COALESCE(SUM(ai.picked_qty), 0) AS "quantidadeColetada"
+     FROM load_appointments la
+     LEFT JOIN appointment_items ai ON ai.appointment_id = la.id
+     WHERE la.status NOT IN ('CANCELADO')
+       AND (la.scheduled_window_at AT TIME ZONE 'America/Sao_Paulo')::date
+           = (NOW() AT TIME ZONE 'America/Sao_Paulo')::date
+     GROUP BY la.id
+     ORDER BY la.scheduled_window_at, la.appointment_code`,
+  );
+  return rows;
+}
+
+// Tudo o que vai ser carregado: cada etiqueta, se está separada e se já foi coletada, e por quem.
+export async function detalheAgendamento(codigo) {
+  const { rows: cabecalho } = await pool.query(
+    `SELECT appointment_code AS agendamento, plate AS placa, transportadora, veiculo, dock_code AS doca,
+            status, arrived_at AS chegada, loading_started_by AS "iniciadoPor",
+            loading_started_at AS "iniciadoEm", loading_finished_at AS "finalizadoEm"
+     FROM load_appointments WHERE appointment_code = $1`,
+    [codigo],
+  );
+  if (cabecalho.length === 0) throw naoEncontrado(codigo);
+  const { rows: etiquetas } = await pool.query(
+    `SELECT u.lpn AS etiqueta, u.lote_codigo AS lote, u.volumes, u.embalagem, s.slot_code AS endereco,
+            u.status AS "statusUnidade",
+            (u.status IN ('RESERVADA_CARGA', 'CARREGADA')) AS separada,
+            (ai.picked_qty >= ai.expected_qty) AS coletada,
+            ai.picked_by AS "coletadaPor", ai.picked_at AS "coletadaEm"
+     FROM appointment_items ai
+     JOIN load_appointments la ON la.id = ai.appointment_id
+     JOIN inventory_units u ON u.id = ai.unit_id
+     LEFT JOIN warehouse_slots s ON s.id = u.current_slot_id
+     WHERE la.appointment_code = $1
+     ORDER BY u.lote_codigo NULLS LAST, u.lpn`,
+    [codigo],
+  );
+  const total = etiquetas.length;
+  return {
+    ...cabecalho[0],
+    etiquetas,
+    resumo: {
+      total,
+      separadas: etiquetas.filter((e) => e.separada).length,
+      coletadas: etiquetas.filter((e) => e.coletada).length,
+    },
+  };
+}
+
+export function registrarChegada(codigo, ator, chave, dispositivo) {
+  return inTransaction(ator, async (client) => {
+    const guardado = await resultadoGuardado(client, chave);
+    if (guardado) return guardado;
+    const agenda = await agendaTravada(client, codigo);
+    let resultado;
+    if (agenda.status === 'AGENDADO') {
+      await client.query(
+        "UPDATE load_appointments SET status = 'NO_PATIO', arrived_at = NOW(), updated_at = NOW() WHERE id = $1",
+        [agenda.id],
+      );
+      resultado = permitido(`Veículo ${agenda.placa} no terminal.`);
+    } else {
+      resultado = negado('STATUS_INVALIDO', null, `O veículo já está em ${agenda.status}. Não dá para registrar a chegada.`);
+    }
+    await guardarResultado(client, chave, 'CHEGADA', ator, dispositivo, resultado);
+    return resultado;
+  });
+}
+
+export function iniciarCarregamento(codigo, ator, chave, dispositivo) {
+  return inTransaction(ator, async (client) => {
+    const guardado = await resultadoGuardado(client, chave);
+    if (guardado) return guardado;
+    const agenda = await agendaTravada(client, codigo);
+    const resultado = await validarInicio(client, agenda, ator);
+    if (resultado.resultado === 'ALLOW') {
+      await client.query(
+        `UPDATE load_appointments
+         SET status = 'CARREGANDO', loading_started_at = NOW(), loading_started_by = $2, updated_at = NOW()
+         WHERE id = $1`,
+        [agenda.id, ator.login],
+      );
+    }
+    await guardarResultado(client, chave, 'INICIO_CARREGAMENTO', ator, dispositivo, resultado);
+    return resultado;
+  });
+}
+
+async function validarInicio(client, agenda, ator) {
+  if (agenda.status === STATUS_CARREGANDO) {
+    return negado('JA_INICIADO', null, `Carregamento já iniciado por ${agenda.loading_started_by}.`);
+  }
+  if (agenda.status !== 'NO_PATIO') {
+    return negado('STATUS_INVALIDO', null, `O veículo está em ${agenda.status}. Só inicia quem já está no terminal.`);
+  }
+  const { rows } = await client.query(
+    `SELECT COUNT(*)::int AS total,
+            COUNT(*) FILTER (WHERE u.status IN ('RESERVADA_CARGA', 'CARREGADA'))::int AS separadas
+     FROM appointment_items ai JOIN inventory_units u ON u.id = ai.unit_id
+     WHERE ai.appointment_id = $1`,
+    [agenda.id],
+  );
+  if (rows[0].total === 0) return negado('SEM_ETIQUETAS', null, 'Este agendamento não tem etiquetas.');
+  if (rows[0].separadas < rows[0].total) {
+    const faltam = rows[0].total - rows[0].separadas;
+    return negado('NAO_SEPARADO', null, `Faltam ${faltam} de ${rows[0].total} etiquetas separadas. Não dá para iniciar.`);
+  }
+  return permitido(`Carregamento iniciado por ${ator.login}. Bipe as ${rows[0].total} etiquetas.`, { total: rows[0].total });
+}
+
+export function coletarEtiqueta(codigo, lpn, ator, chave, dispositivo) {
+  return inTransaction(ator, async (client) => {
+    const guardado = await resultadoGuardado(client, chave);
+    if (guardado) return guardado;
+    const agenda = await agendaTravada(client, codigo);
+    const resultado = await validarColeta(client, agenda, lpn, ator);
+    if (resultado.resultado === 'ALLOW') {
+      await registrarColeta(client, agenda, resultado.unidadeId, ator, resultado.concluido);
+    }
+    const { unidadeId, ...publico } = resultado;
+    await guardarResultado(client, chave, 'COLETA_ETIQUETA', ator, dispositivo, publico);
+    return publico;
+  });
+}
+
+async function validarColeta(client, agenda, lpn, ator) {
+  if (!lpn) return negado('CAMPOS_VAZIOS', 'lpn', 'Bipe a etiqueta.');
+  if (agenda.status !== STATUS_CARREGANDO) {
+    return negado('CARREGAMENTO_NAO_INICIADO', null, `O carregamento está em ${agenda.status}. Inicie antes de coletar.`);
+  }
+  const unidade = await unidadePorLpn(client, lpn);
+  if (!unidade) return negado('LPN_DESCONHECIDO', 'lpn', 'Etiqueta não encontrada no sistema.');
+
+  const { rows: itens } = await client.query(
+    'SELECT expected_qty, picked_qty, picked_by FROM appointment_items WHERE appointment_id = $1 AND unit_id = $2',
+    [agenda.id, unidade.id],
+  );
+  if (itens.length === 0) return negado('LPN_FORA_DO_AGENDAMENTO', 'lpn', 'Esta etiqueta não pertence a este carregamento.');
+  if (Number(itens[0].picked_qty) >= Number(itens[0].expected_qty)) {
+    return negado('ETIQUETA_JA_COLETADA', 'lpn', `Esta etiqueta já foi coletada${itens[0].picked_by ? ` por ${itens[0].picked_by}` : ''}.`);
+  }
+  if (Number(unidade.active_locks_count) > 0) return negado('UNIDADE_BLOQUEADA', 'lpn', 'Etiqueta bloqueada. Não pode ser carregada.');
+  if (unidade.status !== 'RESERVADA_CARGA') {
+    return negado('NAO_SEPARADA', 'lpn', `Esta etiqueta não está separada para o carregamento (status ${unidade.status}).`);
+  }
+
+  const { rows } = await client.query(
+    `SELECT COALESCE(SUM(expected_qty), 0) AS total, COALESCE(SUM(picked_qty), 0) AS coletado
+     FROM appointment_items WHERE appointment_id = $1`,
+    [agenda.id],
+  );
+  const total = Number(rows[0].total);
+  const coletado = Number(rows[0].coletado);
+  if (coletado >= total) return negado('CARREGAMENTO_COMPLETO', null, 'Todas as etiquetas deste carregamento já foram coletadas.');
+
+  const novoColetado = coletado + 1;
+  const concluido = novoColetado === total;
+  return {
+    ...permitido(`Etiqueta ${lpn} coletada por ${ator.login}. ${novoColetado} de ${total}.`),
+    unidadeId: unidade.id,
+    coletado: novoColetado,
+    total,
+    concluido,
+  };
+}
+
+async function registrarColeta(client, agenda, unidadeId, ator, concluido) {
+  await client.query(
+    `UPDATE appointment_items SET picked_qty = expected_qty, picked_by = $3, picked_at = NOW()
+     WHERE appointment_id = $1 AND unit_id = $2`,
+    [agenda.id, unidadeId, ator.login],
+  );
+  await client.query(
+    "UPDATE inventory_units SET status = 'CARREGADA', last_movement_at = NOW(), updated_at = NOW() WHERE id = $1",
+    [unidadeId],
+  );
+  await client.query(
+    `INSERT INTO unit_movements (unit_id, from_slot_id, to_slot_id, movement_type, actor_user)
+     SELECT id, current_slot_id, current_slot_id, 'CARGA', $2 FROM inventory_units WHERE id = $1`,
+    [unidadeId, ator.login],
+  );
+  if (concluido) {
+    await client.query(
+      `UPDATE load_appointments SET status = 'CONFERIDO', loading_finished_at = NOW(), updated_at = NOW() WHERE id = $1`,
+      [agenda.id],
+    );
+  }
+}

@@ -7,6 +7,7 @@ import { createApp } from '../src/app.js';
 import { pool } from '../src/db.js';
 
 const SENHA = 'Teste@Coletor2026';
+let login;
 const RUN = Date.now().toString(36).toUpperCase();
 const lpnsCriados = [];
 const docasCriadas = [];
@@ -100,7 +101,8 @@ async function codigoDoSlot(id) {
 before(async () => {
   await new Promise((resolve) => { server = createApp().listen(0, '127.0.0.1', resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
-  token = await entrar(await criarUsuario());
+  login = await criarUsuario();
+  token = await entrar(login);
 });
 
 after(async () => {
@@ -128,79 +130,136 @@ describe('acesso e cabeçalhos', () => {
   });
 
   test('sem login responde 401', async () => {
-    const r = await fetch(`${base}/api/v1/collector/inicio`);
+    const r = await fetch(`${base}/api/v1/collector/terminal`);
     assert.equal(r.status, 401);
   });
 });
 
-describe('carregamento 3-way (conferente)', () => {
-  test('bipagem correta nas três etapas é ALLOW e fecha o carregamento', async () => {
-    const doca = `DOC-A-${RUN}`;
-    const posicao = await codigoDoSlot((await slotLivre()));
-    const unidade = await criarUnidade(lpn('C1'), { slot: (await slotLivre()) });
-    await criarAgendamento(doca, 'EM_DOCA', [unidade]);
+describe('carregamento por etiqueta (conferente)', () => {
+  // Agenda de hoje com etiquetas separadas (RESERVADA_CARGA), no status pedido.
+  async function agendaComEtiquetas(nome, quantidade, status = 'NO_PATIO') {
+    const doca = `AGD-${nome}-${RUN}`;
+    const unidades = [];
+    for (let i = 0; i < quantidade; i += 1) {
+      unidades.push(await criarUnidade(lpn(`${nome}${i}`), { slot: null, status: 'RESERVADA_CARGA' }));
+    }
+    await criarAgendamento(doca, status, unidades);
+    return `AGD-${doca}`;
+  }
 
-    const r = await post('/collector/carregamento', { doca, lpn: lpn('C1'), endereco: posicao });
-    assert.equal(r.status, 200);
-    assert.equal(r.body.resultado, 'ALLOW');
+  test('chegada registra o veículo no terminal e não repete', async () => {
+    const doca = await agendaComEtiquetas('CH', 1, 'AGENDADO');
+    const primeira = await post('/collector/chegada', { agendamento: doca });
+    assert.equal(primeira.body.resultado, 'ALLOW');
+    const segunda = await post('/collector/chegada', { agendamento: doca });
+    assert.equal(segunda.body.motivo, 'STATUS_INVALIDO');
+    const terminal = await get('/collector/terminal');
+    assert.ok(terminal.body.some((v) => v.agendamento === doca));
+  });
 
+  test('não inicia com etiqueta não separada, e inicia quando todas estão separadas', async () => {
+    const doca = await agendaComEtiquetas('IN', 2);
+    const pendente = await criarUnidade(lpn('INX'), { slot: null, status: 'DISPONIVEL' });
+    await pool.query(
+      'INSERT INTO appointment_items (appointment_id, unit_id, expected_qty, picked_qty) SELECT id, $1, 1, 0 FROM load_appointments WHERE appointment_code = $2',
+      [pendente, doca],
+    );
+    const bloqueado = await post('/collector/iniciar', { agendamento: doca });
+    assert.equal(bloqueado.body.motivo, 'NAO_SEPARADO');
+    await pool.query("UPDATE inventory_units SET status = 'RESERVADA_CARGA' WHERE id = $1", [pendente]);
+    const ok = await post('/collector/iniciar', { agendamento: doca });
+    assert.equal(ok.body.resultado, 'ALLOW');
+    const { rows } = await pool.query('SELECT status, loading_started_by FROM load_appointments WHERE appointment_code = $1', [doca]);
+    assert.equal(rows[0].status, 'CARREGANDO');
+    assert.equal(rows[0].loading_started_by, login);
+  });
+
+  test('coletar antes de iniciar é DENY', async () => {
+    const doca = await agendaComEtiquetas('PR', 1);
+    const r = await post('/collector/coleta', { agendamento: doca, lpn: lpn('PR0') });
+    assert.equal(r.body.motivo, 'CARREGAMENTO_NAO_INICIADO');
+  });
+
+  test('coleta uma a uma, soma, registra quem coletou e fecha exatamente no total', async () => {
+    const doca = await agendaComEtiquetas('CO', 3);
+    await post('/collector/iniciar', { agendamento: doca });
+    const a = await post('/collector/coleta', { agendamento: doca, lpn: lpn('CO0') });
+    assert.equal(a.body.resultado, 'ALLOW');
+    assert.equal(a.body.coletado, 1);
+    assert.equal(a.body.total, 3);
+    await post('/collector/coleta', { agendamento: doca, lpn: lpn('CO1') });
+    const c = await post('/collector/coleta', { agendamento: doca, lpn: lpn('CO2') });
+    assert.equal(c.body.concluido, true);
     const { rows } = await pool.query(
-      `SELECT u.status AS unidade, la.status AS agenda, la.loading_finished_at IS NOT NULL AS fechou
-       FROM inventory_units u JOIN appointment_items ai ON ai.unit_id = u.id
-       JOIN load_appointments la ON la.id = ai.appointment_id WHERE u.id = $1`, [unidade]);
-    assert.equal(rows[0].unidade, 'CARREGADA');
-    assert.equal(rows[0].agenda, 'CONFERIDO');
+      `SELECT la.status, la.loading_finished_at IS NOT NULL AS fechou,
+              (SELECT COUNT(*)::int FROM appointment_items ai WHERE ai.appointment_id = la.id AND ai.picked_by = $2) AS pelo_usuario
+       FROM load_appointments la WHERE la.appointment_code = $1`,
+      [doca, login],
+    );
+    assert.equal(rows[0].status, 'CONFERIDO');
     assert.equal(rows[0].fechou, true);
+    assert.equal(rows[0].pelo_usuario, 3);
   });
 
-  test('endereço diferente do real é DENY com o endereço correto na mensagem', async () => {
-    const doca = `DOC-B-${RUN}`;
-    const unidade = await criarUnidade(lpn('C2'), { slot: (await slotLivre()) });
-    await criarAgendamento(doca, 'EM_DOCA', [unidade]);
-    const errado = await codigoDoSlot((await slotLivre()));
-    const r = await post('/collector/carregamento', { doca, lpn: lpn('C2'), endereco: errado });
-    assert.equal(r.body.resultado, 'DENY');
-    assert.equal(r.body.motivo, 'ENDERECO_DIVERGENTE');
-    assert.equal(r.body.campo, 'endereco');
+  test('não duplica: a mesma etiqueta duas vezes é DENY', async () => {
+    const doca = await agendaComEtiquetas('DU', 2);
+    await post('/collector/iniciar', { agendamento: doca });
+    await post('/collector/coleta', { agendamento: doca, lpn: lpn('DU0') });
+    const repetida = await post('/collector/coleta', { agendamento: doca, lpn: lpn('DU0') });
+    assert.equal(repetida.body.motivo, 'ETIQUETA_JA_COLETADA');
   });
 
-  test('doca sem carregamento em andamento é DENY', async () => {
-    const r = await post('/collector/carregamento', { doca: `DOC-NADA-${RUN}`, lpn: lpn('C3'), endereco: 'X' });
-    assert.equal(r.body.motivo, 'SEM_AGENDAMENTO_NA_DOCA');
-  });
-
-  test('LPN de outro agendamento é DENY', async () => {
-    const doca = `DOC-C-${RUN}`;
-    await criarAgendamento(doca, 'EM_DOCA', []);
-    const unidade = await criarUnidade(lpn('C4'), { slot: (await slotLivre()) });
-    const r = await post('/collector/carregamento', { doca, lpn: lpn('C4'), endereco: await codigoDoSlot((await slotLivre())) });
-    assert.equal(typeof unidade, 'string');
+  test('etiqueta de outro agendamento é DENY', async () => {
+    const doca = await agendaComEtiquetas('FO', 1);
+    await agendaComEtiquetas('FP', 1);
+    await post('/collector/iniciar', { agendamento: doca });
+    const r = await post('/collector/coleta', { agendamento: doca, lpn: lpn('FP0') });
     assert.equal(r.body.motivo, 'LPN_FORA_DO_AGENDAMENTO');
   });
 
-  test('LPN bloqueado não é carregado', async () => {
-    const doca = `DOC-D-${RUN}`;
-    const unidade = await criarUnidade(lpn('C5'), { slot: (await slotLivre()) });
-    await criarAgendamento(doca, 'EM_DOCA', [unidade]);
+  test('etiqueta que deixou de estar separada é DENY na coleta', async () => {
+    const doca = await agendaComEtiquetas('NS', 2);
+    await post('/collector/iniciar', { agendamento: doca });
+    await pool.query("UPDATE inventory_units SET status = 'DISPONIVEL' WHERE lpn = $1", [lpn('NS0')]);
+    const r = await post('/collector/coleta', { agendamento: doca, lpn: lpn('NS0') });
+    assert.equal(r.body.motivo, 'NAO_SEPARADA');
+  });
+
+  test('etiqueta bloqueada não é coletada', async () => {
+    const doca = await agendaComEtiquetas('BL', 2);
+    await post('/collector/iniciar', { agendamento: doca });
+    const { rows } = await pool.query('SELECT id FROM inventory_units WHERE lpn = $1', [lpn('BL0')]);
     await pool.query(
-      `INSERT INTO unit_locks (unit_id, lock_type, reason, applied_by) VALUES ($1, 'BLOQ_MAPA', 'teste de bloqueio', 'teste')`,
-      [unidade],
+      "INSERT INTO unit_locks (unit_id, lock_type, reason, applied_by) VALUES ($1, 'BLOQ_MAPA', 'teste', 'teste')",
+      [rows[0].id],
     );
-    const r = await post('/collector/carregamento', { doca, lpn: lpn('C5'), endereco: await codigoDoSlot((await slotLivre())) });
+    const r = await post('/collector/coleta', { agendamento: doca, lpn: lpn('BL0') });
     assert.equal(r.body.motivo, 'UNIDADE_BLOQUEADA');
   });
 
-  test('replay com a mesma chave devolve o mesmo resultado sem gravar de novo', async () => {
+  test('detalhe mostra cada etiqueta, se está separada e se foi coletada, e quem iniciou', async () => {
+    const doca = await agendaComEtiquetas('DE', 2);
+    await post('/collector/iniciar', { agendamento: doca });
+    await post('/collector/coleta', { agendamento: doca, lpn: lpn('DE0') });
+    const r = await get(`/collector/agendamentos/${doca}`);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.resumo.total, 2);
+    assert.equal(r.body.resumo.separadas, 2);
+    assert.equal(r.body.resumo.coletadas, 1);
+    assert.equal(r.body.iniciadoPor, login);
+    const coletada = r.body.etiquetas.find((e) => e.etiqueta === lpn('DE0'));
+    assert.equal(coletada.coletada, true);
+    assert.equal(coletada.coletadaPor, login);
+  });
+
+  test('replay da mesma coleta devolve o mesmo resultado', async () => {
+    const doca = await agendaComEtiquetas('RP', 2);
+    await post('/collector/iniciar', { agendamento: doca });
     const chave = randomUUID();
-    const doca = `DOC-E-${RUN}`;
-    const unidade = await criarUnidade(lpn('C6'), { slot: (await slotLivre()) });
-    await criarAgendamento(doca, 'EM_DOCA', [unidade]);
-    const corpo = { doca, lpn: lpn('C6'), endereco: await codigoDoSlot((await slotLivre())) };
-    const primeiro = await post('/collector/carregamento', corpo, chave);
-    const segundo = await post('/collector/carregamento', corpo, chave);
-    assert.deepEqual(segundo.body, primeiro.body);
-    const { rows } = await pool.query('SELECT COUNT(*)::int AS n FROM collector_operations WHERE idempotency_key = $1', [chave]);
-    assert.equal(rows[0].n, 1);
+    const corpo = { agendamento: doca, lpn: lpn('RP0') };
+    const primeira = await post('/collector/coleta', corpo, chave);
+    const segunda = await post('/collector/coleta', corpo, chave);
+    assert.deepEqual(segunda.body, primeira.body);
   });
 });
 
@@ -271,7 +330,7 @@ describe('busca e início', () => {
   });
 
   test('início lista os carregamentos de hoje', async () => {
-    const r = await get('/collector/inicio');
+    const r = await get('/collector/agendamentos');
     assert.equal(r.status, 200);
     assert.ok(Array.isArray(r.body));
   });

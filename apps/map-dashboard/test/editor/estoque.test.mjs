@@ -133,7 +133,9 @@ test('CSV usa ponto e vírgula, cabeçalho em português e BOM para o Excel', ()
   const linhas = csv.slice(1).trim().split('\r\n');
   assert.equal(linhas[0].split(';')[0], 'Posição');
   assert.equal(linhas[1].split(';')[0], 'A-2002');
-  assert.equal(linhas[1].split(';')[2], '271042');
+  assert.equal(linhas[0].split(';')[2], 'Etiqueta (LPN)');
+  assert.equal(linhas[1].split(';')[2], 'LPN-1');
+  assert.equal(linhas[1].split(';')[3], '271042');
 });
 
 test('campo com ponto e vírgula ou aspas é protegido', () => {
@@ -149,6 +151,6 @@ test('carga bloqueada aparece como sim no relatório', () => {
 
 test('data do agendamento sai no relatório no formato brasileiro, não em ISO', () => {
   const csv = gerarCsv([{ codigoCurto: 'A-0101', agendaEm: '2026-12-20T20:51:47.582Z' }]);
-  const coluna = csv.trim().split('\r\n')[1].split(';')[8];
+  const coluna = csv.trim().split('\r\n')[1].split(';')[9];
   assert.match(coluna, /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
 });

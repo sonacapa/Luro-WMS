@@ -4,7 +4,7 @@ import { pool } from '../db.js';
 import { DomainError } from '../http/problem.js';
 import { inTransaction } from '../layout/service.js';
 
-const RESULTADO_PERMITIDO = 'ALLOW';
+export const RESULTADO_PERMITIDO = 'ALLOW';
 // Regimes que só podem ficar em zona alfandegada (R-03). Mesma lista do trigger do banco.
 const REGIMES_ALFANDEGADOS = ['DTA', 'IMPORTACAO', 'ENTREPOSTO', 'TRANSBORDO'];
 // Status em que a unidade pode ser endereçada ou transferida.
@@ -12,11 +12,11 @@ const STATUS_PARA_ENDERECAR = ['DESOVA_PENDENTE', 'DISPONIVEL'];
 const STATUS_PARA_TRANSFERIR = ['DISPONIVEL', 'RESERVADA_CARGA'];
 const RESULTADO_NEGADO = 'DENY';
 
-function negado(motivo, campo, mensagem) {
+export function negado(motivo, campo, mensagem) {
   return { resultado: RESULTADO_NEGADO, motivo, campo, mensagem };
 }
 
-function permitido(mensagem, extra = {}) {
+export function permitido(mensagem, extra = {}) {
   return { resultado: RESULTADO_PERMITIDO, mensagem, ...extra };
 }
 
@@ -25,12 +25,12 @@ function normalizar(texto) {
 }
 
 // Operação já feita com esta chave: devolve o resultado guardado (replay seguro).
-async function resultadoGuardado(client, chave) {
+export async function resultadoGuardado(client, chave) {
   const { rows } = await client.query('SELECT result FROM collector_operations WHERE idempotency_key = $1', [chave]);
   return rows[0]?.result ?? null;
 }
 
-async function guardarResultado(client, chave, operacao, ator, dispositivo, resultado) {
+export async function guardarResultado(client, chave, operacao, ator, dispositivo, resultado) {
   await client.query(
     `INSERT INTO collector_operations (idempotency_key, operation, actor_user, device_id, result)
      VALUES ($1, $2, $3, $4, $5)`,
@@ -38,7 +38,7 @@ async function guardarResultado(client, chave, operacao, ator, dispositivo, resu
   );
 }
 
-async function unidadePorLpn(client, lpn) {
+export async function unidadePorLpn(client, lpn) {
   const { rows } = await client.query(
     `SELECT u.id, u.lpn, u.status, u.active_locks_count, u.customs_regime AS regime, u.current_slot_id,
             s.slot_code AS endereco
@@ -70,95 +70,6 @@ async function zonaAlfandegada(client, slotId) {
 async function posicaoOcupada(client, slotId) {
   const { rowCount } = await client.query('SELECT 1 FROM inventory_units WHERE current_slot_id = $1', [slotId]);
   return rowCount > 0;
-}
-
-// Carregamento 3-way: doca, LPN e endereço precisam bater, em qualquer ordem de bipagem.
-export function carregamento({ doca, lpn, endereco }, ator, chave, dispositivo) {
-  return inTransaction(ator, async (client) => {
-    const guardado = await resultadoGuardado(client, chave);
-    if (guardado) return guardado;
-
-    const resultado = await validarCarregamento(client, { doca: normalizar(doca), lpn: normalizar(lpn), endereco: normalizar(endereco) });
-    if (resultado.resultado === RESULTADO_PERMITIDO) {
-      await registrarCarregamento(client, resultado.agendamentoId, resultado.unidadeId, ator);
-    }
-    const { agendamentoId, unidadeId, ...publico } = resultado;
-    await guardarResultado(client, chave, 'CARREGAMENTO', ator, dispositivo, publico);
-    return publico;
-  });
-}
-
-async function validarCarregamento(client, { doca, lpn, endereco }) {
-  if (!doca || !lpn || !endereco) return negado('CAMPOS_VAZIOS', null, 'Bipe a doca, o LPN e o endereço.');
-
-  const { rows: agendas } = await client.query(
-    `SELECT id FROM load_appointments
-     WHERE UPPER(dock_code) = $1 AND status IN ('EM_DOCA', 'CARREGANDO')
-     FOR UPDATE`,
-    [doca],
-  );
-  if (agendas.length === 0) return negado('SEM_AGENDAMENTO_NA_DOCA', 'doca', 'Não há carregamento em andamento nesta doca.');
-  const agendamentoId = agendas[0].id;
-
-  const unidade = await unidadePorLpn(client, lpn);
-  if (!unidade) return negado('LPN_DESCONHECIDO', 'lpn', 'LPN não encontrado no sistema.');
-
-  const { rows: itens } = await client.query(
-    'SELECT expected_qty, picked_qty FROM appointment_items WHERE appointment_id = $1 AND unit_id = $2',
-    [agendamentoId, unidade.id],
-  );
-  if (itens.length === 0) return negado('LPN_FORA_DO_AGENDAMENTO', 'lpn', 'Este LPN não está neste carregamento.');
-  if (Number(itens[0].picked_qty) >= Number(itens[0].expected_qty)) {
-    return negado('JA_CARREGADO', 'lpn', 'Este LPN já foi carregado.');
-  }
-  if (Number(unidade.active_locks_count) > 0) {
-    return negado('UNIDADE_BLOQUEADA', 'lpn', 'LPN bloqueado. Não pode ser carregado.');
-  }
-  if (unidade.endereco === null) return negado('SEM_ENDERECO', 'endereco', 'LPN sem endereço no estoque.');
-  if (normalizar(unidade.endereco) !== endereco) {
-    return negado('ENDERECO_DIVERGENTE', 'endereco', `O LPN está em ${unidade.endereco}, não em ${endereco}.`);
-  }
-
-  return { ...permitido(`LPN ${lpn} carregado.`), agendamentoId, unidadeId: unidade.id };
-}
-
-async function registrarCarregamento(client, agendamentoId, unidadeId, ator) {
-  await client.query(
-    `UPDATE appointment_items SET picked_qty = expected_qty
-     WHERE appointment_id = $1 AND unit_id = $2`,
-    [agendamentoId, unidadeId],
-  );
-  await client.query(
-    `UPDATE inventory_units SET status = 'CARREGADA', last_movement_at = NOW(), updated_at = NOW()
-     WHERE id = $1`,
-    [unidadeId],
-  );
-  await client.query(
-    `UPDATE load_appointments
-     SET status = 'CARREGANDO',
-         loading_started_at = COALESCE(loading_started_at, NOW()),
-         updated_at = NOW()
-     WHERE id = $1 AND status = 'EM_DOCA'`,
-    [agendamentoId],
-  );
-  const { rows } = await client.query(
-    `SELECT COUNT(*) FILTER (WHERE picked_qty < expected_qty)::int AS faltando
-     FROM appointment_items WHERE appointment_id = $1`,
-    [agendamentoId],
-  );
-  if (rows[0].faltando === 0) {
-    await client.query(
-      `UPDATE load_appointments
-       SET status = 'CONFERIDO', loading_finished_at = NOW(), updated_at = NOW()
-       WHERE id = $1`,
-      [agendamentoId],
-    );
-  }
-  await client.query(
-    `INSERT INTO unit_movements (unit_id, from_slot_id, to_slot_id, movement_type, actor_user)
-     SELECT $1, current_slot_id, current_slot_id, 'CARGA', $2 FROM inventory_units WHERE id = $1`,
-    [unidadeId, ator.login],
-  );
 }
 
 // Sugestão de posição para endereçar: a primeira posição ativa e vazia, na ordem do código.
@@ -274,18 +185,3 @@ export async function buscar(termo) {
   return { tipo: 'ENDERECO', itens: porEndereco };
 }
 
-// Início: carregamentos de hoje que estão na doca ou ainda vão chegar.
-export async function inicio() {
-  const { rows } = await pool.query(
-    `SELECT appointment_code AS agendamento, dock_code AS doca, plate AS placa,
-            transportadora, veiculo, status, scheduled_window_at AS "agendadoPara"
-     FROM load_appointments
-     WHERE status NOT IN ('FINALIZADO', 'CANCELADO')
-       AND (scheduled_window_at AT TIME ZONE 'America/Sao_Paulo')::date
-           = (NOW() AT TIME ZONE 'America/Sao_Paulo')::date
-     ORDER BY scheduled_window_at`,
-  );
-  return rows;
-}
-
-export { RESULTADO_PERMITIDO, RESULTADO_NEGADO };
