@@ -1,16 +1,16 @@
 /* Paleta extraída do mockup luro_mapa_v2.svg (base do sistema, spec seção 18). */
 :root {
-  --navy: #2e1065;
-  --blue: #6d28d9;
-  --teal: #a78bfa;
+  --navy: #2d2753;
+  --blue: #6655b0;
+  --teal: #b8aee0;
   --ink: #1e1b4b;
   --muted: #6b6280;
   --bg: #faf8ff;
   --surface: #ffffff;
-  --border: #ddd6fe;
-  --border-soft: #ede9fe;
+  --border: #e4e0f2;
+  --border-soft: #efedf7;
   --danger: #b42318;
-  --focus: #7c3aed;
+  --focus: #7a68c4;
   font-family: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   color: var(--ink);
   background: var(--bg);
@@ -57,9 +57,9 @@ a:focus-visible {
   content: '';
   position: absolute;
   inset: 9px 8px;
-  border-left: 4px solid #ede9fe;
-  border-right: 4px solid #ede9fe;
-  border-bottom: 3px solid #ede9fe;
+  border-left: 4px solid #efedf7;
+  border-right: 4px solid #efedf7;
+  border-bottom: 3px solid #efedf7;
   border-radius: 2px;
 }
 
@@ -85,7 +85,7 @@ a:focus-visible {
   display: grid;
   place-items: center;
   padding: 1.5rem;
-  background: linear-gradient(160deg, var(--navy) 0%, var(--blue) 100%);
+  background: linear-gradient(160deg, #f6f5fb 0%, #e4e0f2 100%);
 }
 
 .login-card {
@@ -93,7 +93,8 @@ a:focus-visible {
   background: var(--surface);
   border-radius: 16px;
   padding: 2rem;
-  box-shadow: 0 20px 50px rgb(0 0 0 / 0.25);
+  box-shadow: 0 16px 40px rgba(45, 39, 83, 0.12);
+  border: 1px solid #e4e0f2;
 }
 
 .login-card__hint {
@@ -172,7 +173,7 @@ a:focus-visible {
 }
 
 .primary-button:disabled {
-  background: #c4b5fd;
+  background: #d4ccef;
   cursor: not-allowed;
 }
 
@@ -240,16 +241,16 @@ a:focus-visible {
 
 
 /* Painel inicial: cartões de módulo (tema branco e roxo) */
-.topbar { background: #fff; border-bottom: 1px solid var(--border-soft); box-shadow: 0 1px 8px rgba(46, 16, 101, 0.05); }
-.primary-button { background: linear-gradient(135deg, #7c3aed, #6d28d9); box-shadow: 0 6px 16px rgba(124, 58, 237, 0.28); }
-.ghost-button:hover { background: #f5f3ff; border-color: #c4b5fd; }
+.topbar { background: #fff; border-bottom: 1px solid var(--border-soft); box-shadow: 0 1px 8px rgba(45, 39, 83, 0.05); }
+.primary-button { background: linear-gradient(135deg, #7a68c4, #6655b0); box-shadow: 0 6px 16px rgba(122, 104, 196, 0.28); }
+.ghost-button:hover { background: #f6f5fb; border-color: #d4ccef; }
 .painel-home { max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem; }
-.painel-home__boas-vindas { padding: 1.75rem 2rem; border-radius: 18px; color: #fff; background: linear-gradient(135deg, #5b21b6, #7c3aed 60%, #a78bfa); box-shadow: 0 12px 30px rgba(109, 40, 217, 0.25); margin-bottom: 1.5rem; }
-.painel-home__boas-vindas h1 { margin: 0 0 0.3rem; font-size: 1.8rem; color: #fff; }
-.painel-home__boas-vindas p { margin: 0; color: #ede9fe; }
+.painel-home__boas-vindas { padding: 1.5rem 1.75rem; border-radius: 16px; background: #fff; border: 1px solid #e4e0f2; border-left: 5px solid #7a68c4; box-shadow: 0 2px 10px rgba(45, 39, 83, 0.05); margin-bottom: 1.5rem; }
+.painel-home__boas-vindas h1 { margin: 0 0 0.3rem; font-size: 1.6rem; color: #2d2753; }
+.painel-home__boas-vindas p { margin: 0; color: var(--muted); }
 .painel-home__grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; }
-.modulo { display: grid; gap: 0.4rem; text-align: left; padding: 1.25rem; border-radius: 16px; border: 1px solid var(--border-soft); background: #fff; color: var(--ink); font: inherit; cursor: pointer; box-shadow: 0 2px 8px rgba(46, 16, 101, 0.05); transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s; }
-.modulo:hover { transform: translateY(-2px); border-color: #c4b5fd; box-shadow: 0 10px 24px rgba(109, 40, 217, 0.14); }
-.modulo strong { font-size: 1.05rem; color: #2e1065; }
+.modulo { display: grid; gap: 0.4rem; text-align: left; padding: 1.25rem; border-radius: 16px; border: 1px solid var(--border-soft); background: #fff; color: var(--ink); font: inherit; cursor: pointer; box-shadow: 0 2px 8px rgba(45, 39, 83, 0.05); transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s; }
+.modulo:hover { transform: translateY(-2px); border-color: #d4ccef; box-shadow: 0 10px 24px rgba(102, 85, 176, 0.14); }
+.modulo strong { font-size: 1.05rem; color: #2d2753; }
 .modulo span:last-child { color: var(--muted); font-size: 0.9rem; }
-.modulo__icone { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #f5f3ff; color: #7c3aed; font-size: 1.4rem; }
+.modulo__icone { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #f6f5fb; color: #7a68c4; font-size: 1.4rem; }

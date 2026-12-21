@@ -2,7 +2,7 @@
 // O ✓ de um campo só aparece quando o servidor confirma o valor; campo errado fica com ✗ e o motivo.
 import { useEffect, useRef, useState } from 'react';
 import {
-  buscarColetor, consultarPosicao, enderecarLpn, separarEtiqueta, sugestoesPosicao, sugestoesSeparacao, transferirLpn,
+  buscarColetor, consultarPosicao, enderecarLpn, listarQuadras, separarEtiqueta, sugestoesPosicao, sugestoesSeparacao, transferirLpn,
 } from '../api/coletor.js';
 import { VisaoCarregar, VisaoInicio, mensagemDe } from './ColetorCarregamento.jsx';
 import '../styles/coletor.css';
@@ -159,13 +159,21 @@ function VisaoEnderecar({ token, onResultado }) {
   const [destino, setDestino] = useState('');
   const [checks, setChecks] = useState({});
   const [sugestoes, setSugestoes] = useState([]);
+  const [quadras, setQuadras] = useState([]);
+  const [quadra, setQuadra] = useState(null);
   const refLpn = useRef(null);
   const refDestino = useRef(null);
 
   useEffect(() => {
     focar(refLpn);
-    sugestoesPosicao(token).then((r) => setSugestoes(r.enderecos)).catch(() => setSugestoes([]));
+    listarQuadras(token).then(setQuadras).catch(() => setQuadras([]));
   }, [token]);
+
+  // Sugestões partem da quadra escolhida (primeiras posições livres dela).
+  useEffect(() => {
+    if (!quadra) { setSugestoes([]); return; }
+    sugestoesPosicao(token, quadra).then((r) => setSugestoes(r.enderecos)).catch(() => setSugestoes([]));
+  }, [token, quadra]);
 
   async function checarLpn() {
     const r = await conferirLpn(token, lpn);
@@ -205,6 +213,18 @@ function VisaoEnderecar({ token, onResultado }) {
       <Campo rotulo="Posição de destino" valor={destino} refCampo={refDestino} status={checks.destino}
         onChange={(v) => { setDestino(v.trim().toUpperCase()); setChecks((c) => ({ ...c, destino: null })); }}
         onEnter={() => { checarDestino(); enviar(); }} onSair={checarDestino} />
+      <div className="col-campo">
+        <span>Quadra inicial</span>
+        <div className="col-chips">
+          {quadras.map((q) => (
+            <button key={q.quadra} type="button" className={`col-chip${quadra === q.quadra ? ' col-chip--ativa' : ''}`}
+              onClick={() => setQuadra(q.quadra)} disabled={q.livres === 0}>
+              {q.quadra} <small>{q.livres} livres</small>
+            </button>
+          ))}
+        </div>
+      </div>
+      {quadra && sugestoes.length === 0 && <p className="col-ajuda">Sem posição livre na quadra {quadra}.</p>}
       <Sugestoes enderecos={sugestoes} onEscolher={(e) => { setDestino(e); setChecks((c) => ({ ...c, destino: 'ok' })); }} />
       <div className="col-acoes">
         <button type="button" className="col-botao" disabled={!lpn || !destino} onClick={enviar}>Confirmar endereçamento</button>

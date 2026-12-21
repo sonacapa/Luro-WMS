@@ -92,7 +92,7 @@ export async function posicaoOcupada(client, slotId) {
 
 // Sugestões de posição: até `limite` posições livres do tipo pedido, na ordem do código.
 // Zona sem limite (ex.: Heap) aparece sempre, porque recebe quantos itens forem preciso.
-export async function sugerirPosicoes(tipo = 'RACK', limite = 5) {
+export async function sugerirPosicoes(tipo = 'RACK', limite = 5, rack = null) {
   const { rows } = await pool.query(
     `SELECT ${CODIGO_CURTO_SQL} AS endereco
      FROM warehouse_slots s
@@ -100,9 +100,10 @@ export async function sugerirPosicoes(tipo = 'RACK', limite = 5) {
      LEFT JOIN warehouse_racks r ON r.id = s.rack_id
      WHERE s.is_active AND s.slot_type = $1
        AND (z.sem_limite_posicao OR NOT EXISTS (SELECT 1 FROM inventory_units u WHERE u.current_slot_id = s.id))
-     ORDER BY s.slot_code
+       AND ($3::text IS NULL OR r.rack_code = $3)
+     ORDER BY s.level_no, s.position_no, s.slot_code
      LIMIT $2`,
-    [tipo, limite],
+    [tipo, limite, rack],
   );
   return rows.map((r) => r.endereco);
 }
@@ -223,3 +224,15 @@ export async function buscar(termo) {
   return { tipo: 'ENDERECO', itens: porEndereco };
 }
 
+
+// Quadras (prateleiras) com quantas posições livres cada uma tem, para o coletor escolher onde começar.
+export async function listarQuadras() {
+  const { rows } = await pool.query(
+    `SELECT r.rack_code AS quadra,
+            COUNT(s.id) FILTER (WHERE NOT EXISTS (SELECT 1 FROM inventory_units u WHERE u.current_slot_id = s.id))::int AS livres
+     FROM warehouse_racks r JOIN warehouse_slots s ON s.rack_id = r.id
+     WHERE r.is_active AND s.is_active
+     GROUP BY r.rack_code ORDER BY r.rack_code`,
+  );
+  return rows;
+}

@@ -484,3 +484,15 @@ describe('lotes do agendamento (início do coletor)', () => {
     assert.equal(pendentes.body[0].etiqueta, lpn('LTB'));
   });
 });
+
+describe('sugestão por quadra', () => {
+  test('sugere posições livres só da quadra escolhida', async () => {
+    const quadras = await get('/collector/quadras');
+    assert.equal(quadras.status, 200);
+    const q = quadras.body.find((x) => x.quadra === 'A' && x.livres > 0);
+    if (!q) return;
+    const r = await get('/collector/sugestao?quadra=A');
+    assert.ok(r.body.enderecos.length > 0);
+    assert.ok(r.body.enderecos.every((e) => e.startsWith('A-')), r.body.enderecos.join(','));
+  });
+});

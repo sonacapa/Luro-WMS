@@ -62,26 +62,6 @@ function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, on
         <div className="topbar__user">
           <span>{session.user.fullName}</span>
           <span className="topbar__role">{roleLabel(role)}</span>
-          {LAYOUT_VIEWERS.includes(role) && (
-            <button type="button" className="ghost-button" onClick={onOpenLayout}>
-              Layout
-            </button>
-          )}
-          {TV_OPENERS.includes(role) && (
-            <button type="button" className="ghost-button" onClick={onOpenTv}>
-              Modo TV
-            </button>
-          )}
-          {COLETOR_USERS.includes(role) && (
-            <button type="button" className="ghost-button" onClick={onOpenColetor}>
-              Coletor
-            </button>
-          )}
-          {role === 'ADMIN' && (
-            <button type="button" className="ghost-button" onClick={onOpenUsers}>
-              Usuários
-            </button>
-          )}
           <button type="button" className="ghost-button" onClick={onOpenPassword}>
             Trocar senha
           </button>

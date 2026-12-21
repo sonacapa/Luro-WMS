@@ -20,7 +20,9 @@ export const iniciarCarregamento = (token, agendamento) => escrita(token, '/coll
 export const coletarEtiqueta = (token, { agendamento, lpn }) => escrita(token, '/collector/coleta', { agendamento, lpn });
 
 // Sugestões: lista de até 5 posições livres, para escolher com um clique.
-export const sugestoesPosicao = (token) => request('/collector/sugestao', { token });
+export const sugestoesPosicao = (token, quadra) =>
+  request(`/collector/sugestao${quadra ? `?quadra=${encodeURIComponent(quadra)}` : ''}`, { token });
+export const listarQuadras = (token) => request('/collector/quadras', { token });
 export const sugestoesSeparacao = (token) => request('/collector/sugestao?area=SEPARACAO', { token });
 // Consultas usadas para o ✓ do campo (só marca quando o servidor confirma).
 export const consultarPosicao = (token, codigo) =>

@@ -149,12 +149,12 @@
 
 .rack-map__rack {
   fill: #5b8def;
-  stroke: #3b0764;
+  stroke: #3a3266;
   stroke-width: 0.06;
 }
 
 .rack-map__rack--bonded {
-  fill: #a78bfa;
+  fill: #b8aee0;
 }
 
 .rack-map__label {
@@ -162,7 +162,7 @@
   font-weight: 700;
   fill: #ffffff;
   paint-order: stroke;
-  stroke: #3b0764;
+  stroke: #3a3266;
   stroke-width: 0.08;
 }
 
