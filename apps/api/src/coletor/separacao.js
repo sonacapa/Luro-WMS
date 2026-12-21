@@ -2,7 +2,7 @@
 // "Separada" é a localização real: a unidade está numa posição de zona do tipo SEPARACAO.
 import { inTransaction } from '../layout/service.js';
 import {
-  REGIMES_ALFANDEGADOS, guardarResultado, negado, permitido, posicaoOcupada, posicaoPorCodigo,
+  REGIMES_ALFANDEGADOS, auditar, guardarResultado, negado, permitido, posicaoOcupada, posicaoPorCodigo,
   resultadoGuardado, unidadePorLpn, zonaAlfandegada,
 } from './service.js';
 
@@ -31,6 +31,9 @@ export function separarEtiqueta({ lpn, destino }, ator, chave, dispositivo) {
          VALUES ($1, $2, $3, 'TRANSFERENCIA', $4, $5)`,
         [resultado.unidadeId, resultado.origemId, resultado.destinoId, ator.login, dispositivo],
       );
+    }
+    if (resultado.resultado === 'ALLOW') {
+      await auditar(client, 'inventory_units', lpn, 'ETIQUETA_SEPARADA', ator, dispositivo, { destino: destino });
     }
     const { unidadeId, origemId, destinoId, ...publico } = resultado;
     await guardarResultado(client, chave, 'SEPARACAO', ator, dispositivo, publico);

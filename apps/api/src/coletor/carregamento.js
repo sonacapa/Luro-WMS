@@ -4,8 +4,9 @@
 import { pool } from '../db.js';
 import { DomainError } from '../http/problem.js';
 import { inTransaction } from '../layout/service.js';
-import { CODIGO_CURTO_SQL, guardarResultado, negado, permitido, resultadoGuardado, unidadePorLpn } from './service.js';
-import { estaNaSeparacao } from './separacao.js';
+import {
+  CODIGO_CURTO_SQL, auditar, guardarResultado, negado, permitido, resultadoGuardado, unidadePorLpn,
+} from './service.js';
 
 const STATUS_NO_TERMINAL = ['NO_PATIO', 'CARREGANDO'];
 const STATUS_CARREGANDO = 'CARREGANDO';
@@ -32,7 +33,7 @@ export async function veiculosNoTerminal() {
             arrived_at AS chegada, loading_started_by AS "iniciadoPor"
      FROM load_appointments
      WHERE status = ANY($1)
-     ORDER BY arrived_at NULLS LAST, appointment_code`,
+     ORDER BY scheduled_window_at, appointment_code`,
     [STATUS_NO_TERMINAL],
   );
   return rows;
@@ -112,6 +113,9 @@ export function registrarChegada(codigo, ator, chave, dispositivo) {
     } else {
       resultado = negado('STATUS_INVALIDO', null, `O veículo já está em ${agenda.status}. Não dá para registrar a chegada.`);
     }
+    if (resultado.resultado === 'ALLOW') {
+      await auditar(client, 'load_appointments', codigo, 'VEICULO_CHEGOU', ator, dispositivo, { placa: agenda.placa });
+    }
     await guardarResultado(client, chave, 'CHEGADA', ator, dispositivo, resultado);
     return resultado;
   });
@@ -130,6 +134,9 @@ export function iniciarCarregamento(codigo, ator, chave, dispositivo) {
          WHERE id = $1`,
         [agenda.id, ator.login],
       );
+    }
+    if (resultado.resultado === 'ALLOW') {
+      await auditar(client, 'load_appointments', codigo, 'CARREGAMENTO_INICIADO', ator, dispositivo, { total: resultado.total });
     }
     await guardarResultado(client, chave, 'INICIO_CARREGAMENTO', ator, dispositivo, resultado);
     return resultado;
@@ -154,10 +161,6 @@ async function validarInicio(client, agenda, ator) {
     [agenda.id],
   );
   if (rows[0].total === 0) return negado('SEM_ETIQUETAS', null, 'Este agendamento não tem etiquetas.');
-  if (rows[0].separadas < rows[0].total) {
-    const faltam = rows[0].total - rows[0].separadas;
-    return negado('NAO_SEPARADO', null, `Faltam ${faltam} de ${rows[0].total} etiquetas separadas. Não dá para iniciar.`);
-  }
   return permitido(`Carregamento iniciado por ${ator.login}. Bipe as ${rows[0].total} etiquetas.`, { total: rows[0].total });
 }
 
@@ -169,6 +172,12 @@ export function coletarEtiqueta(codigo, lpn, ator, chave, dispositivo) {
     const resultado = await validarColeta(client, agenda, lpn, ator);
     if (resultado.resultado === 'ALLOW') {
       await registrarColeta(client, agenda, resultado.unidadeId, ator, resultado.concluido);
+      await auditar(client, 'inventory_units', lpn, 'ETIQUETA_COLETADA', ator, dispositivo, {
+        agendamento: codigo, coletado: resultado.coletado, total: resultado.total,
+      });
+      if (resultado.concluido) {
+        await auditar(client, 'load_appointments', codigo, 'CARREGAMENTO_CONCLUIDO', ator, dispositivo, { total: resultado.total });
+      }
     }
     const { unidadeId, ...publico } = resultado;
     await guardarResultado(client, chave, 'COLETA_ETIQUETA', ator, dispositivo, publico);
@@ -193,9 +202,6 @@ async function validarColeta(client, agenda, lpn, ator) {
     return negado('ETIQUETA_JA_COLETADA', 'lpn', `Esta etiqueta já foi coletada${itens[0].picked_by ? ` por ${itens[0].picked_by}` : ''}.`);
   }
   if (Number(unidade.active_locks_count) > 0) return negado('UNIDADE_BLOQUEADA', 'lpn', 'Etiqueta bloqueada. Não pode ser carregada.');
-  if (!(await estaNaSeparacao(client, unidade.current_slot_id))) {
-    return negado('NAO_SEPARADA', 'lpn', 'Esta etiqueta ainda não está na área de separação.');
-  }
 
   const { rows } = await client.query(
     `SELECT COALESCE(SUM(expected_qty), 0) AS total, COALESCE(SUM(picked_qty), 0) AS coletado
@@ -286,4 +292,25 @@ export async function etiquetasPendentesDoLote(codigo, lote) {
     [codigo, lote, semLote],
   );
   return rows.map((r) => ({ ...r, volumes: r.volumes === null ? null : Number(r.volumes) }));
+}
+
+// Registro do agendamento: cada ação (chegada, início, coleta, separação, endereçamento) com data, hora e quem fez.
+export async function registroDoAgendamento(codigo) {
+  const { rows: existe } = await pool.query('SELECT 1 FROM load_appointments WHERE appointment_code = $1', [codigo]);
+  if (existe.length === 0) throw naoEncontrado(codigo);
+  const { rows } = await pool.query(
+    `SELECT a.occurred_at AS quando, a.actor_user AS quem, a.action AS acao, a.entity AS entidade,
+            a.entity_id AS alvo, a.device_id AS dispositivo, a.details
+     FROM audit_logs a
+     WHERE (a.entity = 'load_appointments' AND a.entity_id = $1)
+        OR (a.entity = 'inventory_units' AND a.entity_id IN (
+              SELECT u.lpn FROM appointment_items ai
+              JOIN load_appointments la ON la.id = ai.appointment_id
+              JOIN inventory_units u ON u.id = ai.unit_id
+              WHERE la.appointment_code = $1))
+     ORDER BY a.occurred_at DESC, a.id DESC
+     LIMIT 300`,
+    [codigo],
+  );
+  return rows;
 }

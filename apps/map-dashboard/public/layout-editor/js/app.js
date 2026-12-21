@@ -357,6 +357,30 @@ function desenharCargasDaPrateleira(shelf) {
   }
 }
 
+// Área (ex.: Heap, onde a carga é separada). Retângulo com nome; sem prateleiras dentro.
+function desenharArea(area) {
+  const cantos = [[area.x, area.y], [area.x + area.largura, area.y], [area.x + area.largura, area.y + area.profundidade], [area.x, area.y + area.profundidade]]
+    .map(([x, y]) => paraTela(x, y));
+  ctx.save();
+  ctx.beginPath();
+  cantos.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(124, 58, 237, 0.12)';
+  ctx.fill();
+  ctx.strokeStyle = '#7c3aed';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 4]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const [cx, cy] = paraTela(area.x + area.largura / 2, area.y + area.profundidade / 2);
+  ctx.fillStyle = '#5b21b6';
+  ctx.font = '600 13px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(area.nome, cx, cy);
+  ctx.restore();
+}
+
 function desenharPrateleira(shelf) {
   const selecionada = estado.selecao?.tipo === 'prateleira' && estado.selecao.id === shelf.id;
   const cantos = shelfCorners(shelf).map(([x, y]) => paraTela(x, y));
@@ -424,6 +448,7 @@ function desenhar() {
   ctx.fillRect(0, 0, largura, altura);
   desenharGrade();
   estado.layout.ruas.forEach(desenharRua);
+  (estado.layout.areas ?? []).forEach(desenharArea);
   estado.layout.prateleiras.forEach(desenharPrateleira);
   if (estado.operacao?.tipo === 'desenhar-rua') {
     const r = estado.operacao.rascunho;

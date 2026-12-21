@@ -71,7 +71,21 @@ export async function zonaAlfandegada(client, slotId) {
   return rows[0]?.is_bonded === true;
 }
 
+// Registro de auditoria da operação: quem, quando (data e hora), o quê e de qual dispositivo.
+export async function auditar(client, entidade, entidadeId, acao, ator, dispositivo, detalhes = {}) {
+  await client.query(
+    `INSERT INTO audit_logs (entity, entity_id, action, actor_user, actor_name, device_id, details)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [entidade, entidadeId, acao, ator.login, ator.name, dispositivo, JSON.stringify(detalhes)],
+  );
+}
+
 export async function posicaoOcupada(client, slotId) {
+  const { rows: zona } = await client.query(
+    'SELECT z.sem_limite_posicao FROM warehouse_slots s JOIN warehouse_zones z ON z.id = s.zone_id WHERE s.id = $1',
+    [slotId],
+  );
+  if (zona[0]?.sem_limite_posicao) return false;
   const { rowCount } = await client.query('SELECT 1 FROM inventory_units WHERE current_slot_id = $1', [slotId]);
   return rowCount > 0;
 }
@@ -126,6 +140,7 @@ async function moverUnidade(operacao, entrada, ator, chave, dispositivo, { orige
          VALUES ($1, $2, $3, $4, $5, $6, $7)`,
         [resultado.unidadeId, resultado.origemId, resultado.destinoId, movimento, chave, ator.login, dispositivo],
       );
+      await auditar(client, 'inventory_units', entrada.lpn, movimento === 'PUTAWAY' ? 'ENDERECADA' : 'TRANSFERIDA', ator, dispositivo, { destino: entrada.destino });
     }
     const { unidadeId, origemId, destinoId, ...publico } = resultado;
     await guardarResultado(client, chave, operacao, ator, dispositivo, publico);

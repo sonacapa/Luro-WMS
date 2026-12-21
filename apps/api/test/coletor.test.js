@@ -191,6 +191,15 @@ describe('separação (conferente)', () => {
     assert.equal(r.body.motivo, 'DESTINO_OCUPADO');
   });
 
+  test('Heap aceita quantas etiquetas forem preciso (sem limite no local)', async () => {
+    await criarUnidade(lpn('HP1'), { slot: null, status: 'DISPONIVEL' });
+    await criarUnidade(lpn('HP2'), { slot: null, status: 'DISPONIVEL' });
+    const a1 = await post('/collector/separacao', { lpn: lpn('HP1'), destino: 'HEAP' });
+    const a2 = await post('/collector/separacao', { lpn: lpn('HP2'), destino: 'HEAP' });
+    assert.equal(a1.body.resultado, 'ALLOW', a1.body.mensagem);
+    assert.equal(a2.body.resultado, 'ALLOW', a2.body.mensagem);
+  });
+
   test('sugestão para separação devolve uma posição da área de separação', async () => {
     const r = await get('/collector/sugestao?area=SEPARACAO');
     assert.equal(r.status, 200);
@@ -220,16 +229,13 @@ describe('carregamento por etiqueta (conferente)', () => {
     assert.ok(terminal.body.some((v) => v.agendamento === doca));
   });
 
-  test('não inicia com etiqueta não separada, e inicia quando todas estão separadas', async () => {
+  test('inicia mesmo com etiquetas ainda não separadas (o conferente pode carregar sem separar tudo)', async () => {
     const doca = await agendaComEtiquetas('IN', 2);
     const pendente = await criarUnidade(lpn('INX'), { slot: null, status: 'DISPONIVEL' });
     await pool.query(
       'INSERT INTO appointment_items (appointment_id, unit_id, expected_qty, picked_qty) SELECT id, $1, 1, 0 FROM load_appointments WHERE appointment_code = $2',
       [pendente, doca],
     );
-    const bloqueado = await post('/collector/iniciar', { agendamento: doca });
-    assert.equal(bloqueado.body.motivo, 'NAO_SEPARADO');
-    await pool.query('UPDATE inventory_units SET current_slot_id = $2 WHERE id = $1', [pendente, await slotSeparacaoLivre()]);
     const ok = await post('/collector/iniciar', { agendamento: doca });
     assert.equal(ok.body.resultado, 'ALLOW');
     const { rows } = await pool.query('SELECT status, loading_started_by FROM load_appointments WHERE appointment_code = $1', [doca]);
@@ -280,12 +286,24 @@ describe('carregamento por etiqueta (conferente)', () => {
     assert.equal(r.body.motivo, 'LPN_FORA_DO_AGENDAMENTO');
   });
 
-  test('etiqueta que deixou de estar separada é DENY na coleta', async () => {
+  test('coleta etiqueta mesmo fora da área de separação (não exige separação)', async () => {
     const doca = await agendaComEtiquetas('NS', 2);
     await post('/collector/iniciar', { agendamento: doca });
     await pool.query('UPDATE inventory_units SET current_slot_id = NULL WHERE lpn = $1', [lpn('NS0')]);
     const r = await post('/collector/coleta', { agendamento: doca, lpn: lpn('NS0') });
-    assert.equal(r.body.motivo, 'NAO_SEPARADA');
+    assert.equal(r.body.resultado, 'ALLOW');
+  });
+
+  test('registro guarda data e hora, quem iniciou e quem coletou', async () => {
+    const doca = await agendaComEtiquetas('RG', 2);
+    await post('/collector/iniciar', { agendamento: doca });
+    await post('/collector/coleta', { agendamento: doca, lpn: lpn('RG0') });
+    const r = await get(`/collector/agendamentos/${doca}/registro`);
+    assert.equal(r.status, 200);
+    const acoes = r.body.map((e) => e.acao);
+    assert.ok(acoes.includes('CARREGAMENTO_INICIADO'));
+    assert.ok(acoes.includes('ETIQUETA_COLETADA'));
+    assert.ok(r.body.every((e) => e.quando && e.quem));
   });
 
   test('etiqueta bloqueada não é coletada', async () => {

@@ -25,3 +25,5 @@ export const listarLotes = (token, codigo) =>
   request(`/collector/agendamentos/${encodeURIComponent(codigo)}/lotes`, { token });
 export const etiquetasPendentesLote = (token, codigo, lote) =>
   request(`/collector/agendamentos/${encodeURIComponent(codigo)}/lotes/${encodeURIComponent(lote)}/pendentes`, { token });
+export const registroAgendamento = (token, codigo) =>
+  request(`/collector/agendamentos/${encodeURIComponent(codigo)}/registro`, { token });

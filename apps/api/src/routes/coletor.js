@@ -7,7 +7,7 @@ import { buscar, enderecamento, sugerirPosicao, transferencia } from '../coletor
 import { separarEtiqueta } from '../coletor/separacao.js';
 import {
   agendamentosDoDia, coletarEtiqueta, detalheAgendamento, etiquetasPendentesDoLote, iniciarCarregamento, lotesDoAgendamento,
-  registrarChegada, veiculosNoTerminal,
+  registrarChegada, registroDoAgendamento, veiculosNoTerminal,
 } from '../coletor/carregamento.js';
 
 const PAPEIS_COLETOR = ['COLETOR', 'OPERADOR', 'COORDENADOR', 'ADMIN'];
@@ -54,6 +54,10 @@ export function coletorRouter() {
 
   router.get('/collector/agendamentos/:codigo', ...proteger, async (req, res) => {
     res.json(await detalheAgendamento(codigoAgendamento(req.params.codigo)));
+  });
+
+  router.get('/collector/agendamentos/:codigo/registro', ...proteger, async (req, res) => {
+    res.json(await registroDoAgendamento(codigoAgendamento(req.params.codigo)));
   });
 
   router.get('/collector/agendamentos/:codigo/lotes', ...proteger, async (req, res) => {

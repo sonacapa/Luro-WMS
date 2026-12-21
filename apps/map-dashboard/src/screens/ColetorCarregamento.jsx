@@ -4,12 +4,22 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../api/client.js';
 import {
   coletarEtiqueta, detalharAgendamento, etiquetasPendentesLote, iniciarCarregamento, listarAgendamentos, listarLotes,
-  registrarChegada, veiculosNoTerminal,
+  registrarChegada, registroAgendamento, veiculosNoTerminal,
 } from '../api/coletor.js';
 
 export const STATUS_LABEL = {
   AGENDADO: 'agendado', NO_PATIO: 'no terminal', EM_DOCA: 'em doca', CARREGANDO: 'carregando',
   CONFERIDO: 'conferido', FINALIZADO: 'finalizado', RETIDO_BLOQUEIO: 'retido', NO_SHOW: 'não compareceu',
+};
+
+const ROTULO_ACAO = {
+  VEICULO_CHEGOU: 'veículo chegou ao terminal',
+  CARREGAMENTO_INICIADO: 'carregamento iniciado',
+  ETIQUETA_COLETADA: 'etiqueta coletada',
+  CARREGAMENTO_CONCLUIDO: 'carregamento concluído',
+  ETIQUETA_SEPARADA: 'etiqueta separada (Heap)',
+  ENDERECADA: 'etiqueta endereçada',
+  TRANSFERIDA: 'etiqueta transferida',
 };
 
 export function mensagemDe(error) {
@@ -25,11 +35,13 @@ export function VisaoDetalhe({ token, codigo, onVoltar, onErro }) {
   const [dados, setDados] = useState(null);
   const [lotes, setLotes] = useState(null);
   const [lote, setLote] = useState(null);
+  const [registro, setRegistro] = useState([]);
 
   async function carregar() {
     try {
       setDados(await detalharAgendamento(token, codigo));
       setLotes(await listarLotes(token, codigo));
+      setRegistro(await registroAgendamento(token, codigo));
     } catch (error) { onErro(mensagemDe(error)); }
   }
   useEffect(() => { carregar(); }, [codigo]);
@@ -68,6 +80,16 @@ export function VisaoDetalhe({ token, codigo, onVoltar, onErro }) {
           </li>
         ))}
       </ul>
+      <h2 className="col-subtitulo">Registro</h2>
+      {registro.length === 0 && <p className="col-ajuda">Nenhuma ação registrada ainda.</p>}
+      <ul className="col-lista">
+        {registro.map((e, i) => (
+          <li key={`${e.quando}-${i}`}>
+            <strong>{new Date(e.quando).toLocaleString('pt-BR')}</strong>
+            <span>{ROTULO_ACAO[e.acao] ?? e.acao} · por {e.quem}{e.alvo ? ` · ${e.alvo}` : ''}</span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -101,29 +123,44 @@ export function VisaoLote({ token, codigo, lote, onVoltar, onErro }) {
   );
 }
 
+// Início: veículos em aberto, do mais cedo ao mais tarde. Para cada um: ver lotes (olho) e liberar chegada.
 export function VisaoInicio({ token, onErro }) {
   const [lista, setLista] = useState(null);
   const [aberto, setAberto] = useState(null);
 
-  useEffect(() => {
+  function recarregar() {
     listarAgendamentos(token).then(setLista).catch((error) => onErro(mensagemDe(error)));
-  }, [token, onErro]);
+  }
+  useEffect(() => { recarregar(); }, [token]);
 
-  if (aberto) return <VisaoDetalhe token={token} codigo={aberto} onVoltar={() => setAberto(null)} onErro={onErro} />;
+  async function liberarChegada(codigo) {
+    try {
+      const r = await registrarChegada(token, codigo);
+      onErro(r.resultado === 'ALLOW' ? '' : r.mensagem);
+      recarregar();
+    } catch (error) { onErro(mensagemDe(error)); }
+  }
+
+  if (aberto) return <VisaoDetalhe token={token} codigo={aberto} onVoltar={() => { setAberto(null); recarregar(); }} onErro={onErro} />;
   return (
     <section className="col-conteudo" aria-label="Início">
-      <h1 className="col-titulo">Hoje</h1>
-      <p className="col-ajuda">Toque em um agendamento para ver o que vai ser carregado.</p>
+      <h1 className="col-titulo">Veículos agendados</h1>
+      <p className="col-ajuda">Por ordem de agendamento. Use o olho para ver lotes e etiquetas que faltam separar.</p>
       {lista === null && <p className="col-ajuda">Carregando…</p>}
-      {lista && lista.length === 0 && <p className="col-ajuda">Nenhum agendamento para hoje.</p>}
+      {lista && lista.length === 0 && <p className="col-ajuda">Nenhum veículo em aberto.</p>}
       {lista && lista.length > 0 && (
         <ul className="col-lista">
           {lista.map((a) => (
             <li key={a.agendamento}>
-              <button type="button" className="col-botao col-botao--secundario" onClick={() => setAberto(a.agendamento)}>
-                {a.placa} · {a.transportadora ?? '—'}
-              </button>
+              <strong>{a.placa} · {a.transportadora ?? '—'}</strong>
               <span>{STATUS_LABEL[a.status] ?? a.status} · {a.etiquetasSeparadas} de {a.etiquetasTotal} etiquetas separadas · {Math.round(Number(a.volumes))} volumes</span>
+              <div className="col-acoes-linha">
+                <button type="button" className="col-botao col-botao--secundario" aria-label={`Ver lotes e etiquetas de ${a.placa}`}
+                  onClick={() => setAberto(a.agendamento)}>👁 Lotes</button>
+                {a.status === 'AGENDADO' && (
+                  <button type="button" className="col-botao" onClick={() => liberarChegada(a.agendamento)}>Liberar chegada</button>
+                )}
+              </div>
             </li>
           ))}
         </ul>

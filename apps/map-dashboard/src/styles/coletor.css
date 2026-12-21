@@ -31,3 +31,6 @@
 .col-resultado button { min-height: 64px; min-width: 220px; border-radius: 14px; border: 0; background: #f8fafc; color: #0f172a; font: inherit; font-weight: 800; font-size: 1.2rem; }
 .col-aviso { padding: 0.7rem 0.9rem; border-radius: 10px; background: #7f1d1d; color: #fee2e2; }
 @media (min-width: 900px) { .col-conteudo { max-width: 620px; margin: 0 auto; } }
+.col-acoes-linha { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.col-acoes-linha .col-botao { flex: 1 1 140px; }
+.col-subtitulo { margin: 0.5rem 0 0; font-size: 1.1rem; }
