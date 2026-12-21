@@ -5,6 +5,7 @@ import { pool } from '../db.js';
 import { DomainError } from '../http/problem.js';
 import { inTransaction } from '../layout/service.js';
 import { guardarResultado, negado, permitido, resultadoGuardado, unidadePorLpn } from './service.js';
+import { estaNaSeparacao } from './separacao.js';
 
 const STATUS_NO_TERMINAL = ['NO_PATIO', 'CARREGANDO'];
 const STATUS_CARREGANDO = 'CARREGANDO';
@@ -68,13 +69,14 @@ export async function detalheAgendamento(codigo) {
   const { rows: etiquetas } = await pool.query(
     `SELECT u.lpn AS etiqueta, u.lote_codigo AS lote, u.volumes, u.embalagem, s.slot_code AS endereco,
             u.status AS "statusUnidade",
-            (u.status IN ('RESERVADA_CARGA', 'CARREGADA')) AS separada,
+            (z.zone_type = 'SEPARACAO') AS separada,
             (ai.picked_qty >= ai.expected_qty) AS coletada,
             ai.picked_by AS "coletadaPor", ai.picked_at AS "coletadaEm"
      FROM appointment_items ai
      JOIN load_appointments la ON la.id = ai.appointment_id
      JOIN inventory_units u ON u.id = ai.unit_id
      LEFT JOIN warehouse_slots s ON s.id = u.current_slot_id
+     LEFT JOIN warehouse_zones z ON z.id = s.zone_id
      WHERE la.appointment_code = $1
      ORDER BY u.lote_codigo NULLS LAST, u.lpn`,
     [codigo],
@@ -139,8 +141,11 @@ async function validarInicio(client, agenda, ator) {
   }
   const { rows } = await client.query(
     `SELECT COUNT(*)::int AS total,
-            COUNT(*) FILTER (WHERE u.status IN ('RESERVADA_CARGA', 'CARREGADA'))::int AS separadas
-     FROM appointment_items ai JOIN inventory_units u ON u.id = ai.unit_id
+            COUNT(*) FILTER (WHERE z.zone_type = 'SEPARACAO')::int AS separadas
+     FROM appointment_items ai
+     JOIN inventory_units u ON u.id = ai.unit_id
+     LEFT JOIN warehouse_slots s ON s.id = u.current_slot_id
+     LEFT JOIN warehouse_zones z ON z.id = s.zone_id
      WHERE ai.appointment_id = $1`,
     [agenda.id],
   );
@@ -184,8 +189,8 @@ async function validarColeta(client, agenda, lpn, ator) {
     return negado('ETIQUETA_JA_COLETADA', 'lpn', `Esta etiqueta já foi coletada${itens[0].picked_by ? ` por ${itens[0].picked_by}` : ''}.`);
   }
   if (Number(unidade.active_locks_count) > 0) return negado('UNIDADE_BLOQUEADA', 'lpn', 'Etiqueta bloqueada. Não pode ser carregada.');
-  if (unidade.status !== 'RESERVADA_CARGA') {
-    return negado('NAO_SEPARADA', 'lpn', `Esta etiqueta não está separada para o carregamento (status ${unidade.status}).`);
+  if (!(await estaNaSeparacao(client, unidade.current_slot_id))) {
+    return negado('NAO_SEPARADA', 'lpn', 'Esta etiqueta ainda não está na área de separação.');
   }
 
   const { rows } = await client.query(

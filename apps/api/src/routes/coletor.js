@@ -4,6 +4,7 @@ import { DomainError } from '../http/problem.js';
 import { requireAuth } from '../auth/middleware.js';
 import { requireRole } from '../auth/roles.js';
 import { buscar, enderecamento, sugerirPosicao, transferencia } from '../coletor/service.js';
+import { separarEtiqueta } from '../coletor/separacao.js';
 import {
   agendamentosDoDia, coletarEtiqueta, detalheAgendamento, iniciarCarregamento, registrarChegada, veiculosNoTerminal,
 } from '../coletor/carregamento.js';
@@ -59,7 +60,8 @@ export function coletorRouter() {
   });
 
   router.get('/collector/sugestao', ...proteger, async (req, res) => {
-    res.json({ endereco: await sugerirPosicao() });
+    const tipo = req.query.area === 'SEPARACAO' ? 'SEPARACAO' : 'RACK';
+    res.json({ endereco: await sugerirPosicao(tipo) });
   });
 
   router.get('/collector/busca', ...proteger, async (req, res) => {
@@ -80,6 +82,12 @@ export function coletorRouter() {
     const chave = chaveDeIdempotencia(req);
     const lpn = texto(req.body?.lpn).toUpperCase();
     res.json(await coletarEtiqueta(codigoAgendamento(req.body?.agendamento), lpn, atorDe(req), chave, dispositivoDe(req)));
+  });
+
+  router.post('/collector/separacao', ...proteger, async (req, res) => {
+    const chave = chaveDeIdempotencia(req);
+    const { lpn, destino } = req.body ?? {};
+    res.json(await separarEtiqueta({ lpn: texto(lpn), destino: texto(destino) }, atorDe(req), chave, dispositivoDe(req)));
   });
 
   router.post('/collector/enderecamento', ...proteger, async (req, res) => {

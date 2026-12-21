@@ -18,8 +18,8 @@
 .col-botao--secundario { background: #1e293b; color: #f8fafc; border: 2px solid #475569; }
 .col-botao:disabled { opacity: 0.5; cursor: default; }
 .col-acoes { display: grid; gap: 0.6rem; }
-.col-nav { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); background: #1e293b; border-top: 1px solid #334155; }
-.col-nav button { min-height: 60px; border: 0; background: transparent; color: #94a3b8; font: inherit; font-size: 0.8rem; font-weight: 600; }
+.col-nav { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(6, 1fr); background: #1e293b; border-top: 1px solid #334155; }
+.col-nav button { min-height: 60px; border: 0; background: transparent; color: #94a3b8; font: inherit; font-size: 0.72rem; padding: 0 2px; font-weight: 600; }
 .col-nav button[aria-current="page"] { color: #38bdf8; background: #0f172a; }
 .col-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
 .col-lista li { background: #1e293b; border-radius: 12px; padding: 0.8rem 0.9rem; display: grid; gap: 0.2rem; }

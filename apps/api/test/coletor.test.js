@@ -14,6 +14,7 @@ const docasCriadas = [];
 let server;
 let base;
 let token;
+const ZONA_SEP = `SEP-${RUN}`;
 
 async function criarUsuario() {
   const login = `col${RUN.toLowerCase()}`.slice(0, 40);
@@ -93,6 +94,18 @@ async function slotLivre(alfandegada = true) {
   return rows[0].id;
 }
 
+// Posição da área de separação de teste, vazia agora.
+async function slotSeparacaoLivre() {
+  const { rows } = await pool.query(
+    `SELECT s.id FROM warehouse_slots s JOIN warehouse_zones z ON z.id = s.zone_id
+     WHERE z.zone_code = $1 AND s.is_active
+       AND NOT EXISTS (SELECT 1 FROM inventory_units u WHERE u.current_slot_id = s.id)
+     ORDER BY s.slot_code LIMIT 1`,
+    [ZONA_SEP],
+  );
+  return rows[0].id;
+}
+
 async function codigoDoSlot(id) {
   const { rows } = await pool.query('SELECT slot_code FROM warehouse_slots WHERE id = $1', [id]);
   return rows[0].slot_code;
@@ -103,6 +116,16 @@ before(async () => {
   base = `http://127.0.0.1:${server.address().port}`;
   login = await criarUsuario();
   token = await entrar(login);
+  await pool.query(
+    "INSERT INTO warehouse_zones (zone_code, name, zone_type, is_bonded) VALUES ($1, 'Separação de teste', 'SEPARACAO', TRUE)",
+    [ZONA_SEP],
+  );
+  for (let i = 1; i <= 40; i += 1) {
+    await pool.query(
+      "INSERT INTO warehouse_slots (slot_code, zone_code, street_code, zone_id, slot_type) SELECT $1::text, $2::text, 'SEP', id, 'SEPARACAO'::slot_type FROM warehouse_zones WHERE zone_code = $2::text",
+      [`${ZONA_SEP}-${String(i).padStart(2, '0')}`, ZONA_SEP],
+    );
+  }
 });
 
 after(async () => {
@@ -114,6 +137,8 @@ after(async () => {
   await pool.query('DELETE FROM appointment_items WHERE unit_id = ANY($1)', [ids]);
   await pool.query('DELETE FROM load_appointments WHERE dock_code = ANY($1)', [docasCriadas]);
   await pool.query('DELETE FROM inventory_units WHERE id = ANY($1)', [ids]);
+  await pool.query('DELETE FROM warehouse_slots WHERE zone_code = $1', [ZONA_SEP]);
+  await pool.query('DELETE FROM warehouse_zones WHERE zone_code = $1', [ZONA_SEP]);
   await pool.query('DELETE FROM app_sessions WHERE user_id IN (SELECT id FROM app_users WHERE login LIKE $1)', [`col${RUN.toLowerCase()}%`]);
   await pool.query('DELETE FROM app_users WHERE login LIKE $1', [`col${RUN.toLowerCase()}%`]);
   await pool.end();
@@ -135,13 +160,51 @@ describe('acesso e cabeçalhos', () => {
   });
 });
 
+describe('separação (conferente)', () => {
+  test('tira a etiqueta da prateleira e leva para a área de separação', async () => {
+    const unidade = await criarUnidade(lpn('SP1'), { slot: null, status: 'DISPONIVEL' });
+    const destino = await slotSeparacaoLivre();
+    const r = await post('/collector/separacao', { lpn: lpn('SP1'), destino: await codigoDoSlot(destino) });
+    assert.equal(r.body.resultado, 'ALLOW');
+    const { rows } = await pool.query('SELECT status, current_slot_id FROM inventory_units WHERE id = $1', [unidade]);
+    assert.equal(rows[0].current_slot_id, destino);
+    assert.equal(rows[0].status, 'RESERVADA_CARGA');
+  });
+
+  test('separar para posição de prateleira é DENY', async () => {
+    await criarUnidade(lpn('SP2'), { slot: null, status: 'DISPONIVEL' });
+    const r = await post('/collector/separacao', { lpn: lpn('SP2'), destino: await codigoDoSlot(await slotLivre()) });
+    assert.equal(r.body.motivo, 'DESTINO_NAO_E_SEPARACAO');
+  });
+
+  test('etiqueta já separada não separa de novo', async () => {
+    await criarUnidade(lpn('SP3'), { slot: await slotSeparacaoLivre(), status: 'RESERVADA_CARGA' });
+    const r = await post('/collector/separacao', { lpn: lpn('SP3'), destino: await codigoDoSlot(await slotSeparacaoLivre()) });
+    assert.equal(r.body.motivo, 'JA_SEPARADA');
+  });
+
+  test('posição de separação ocupada é DENY', async () => {
+    const ocupada = await slotSeparacaoLivre();
+    await criarUnidade(lpn('SP4a'), { slot: ocupada, status: 'RESERVADA_CARGA' });
+    await criarUnidade(lpn('SP4'), { slot: null, status: 'DISPONIVEL' });
+    const r = await post('/collector/separacao', { lpn: lpn('SP4'), destino: await codigoDoSlot(ocupada) });
+    assert.equal(r.body.motivo, 'DESTINO_OCUPADO');
+  });
+
+  test('sugestão para separação devolve uma posição da área de separação', async () => {
+    const r = await get('/collector/sugestao?area=SEPARACAO');
+    assert.equal(r.status, 200);
+    assert.equal(typeof r.body.endereco, 'string');
+  });
+});
+
 describe('carregamento por etiqueta (conferente)', () => {
   // Agenda de hoje com etiquetas separadas (RESERVADA_CARGA), no status pedido.
   async function agendaComEtiquetas(nome, quantidade, status = 'NO_PATIO') {
     const doca = `AGD-${nome}-${RUN}`;
     const unidades = [];
     for (let i = 0; i < quantidade; i += 1) {
-      unidades.push(await criarUnidade(lpn(`${nome}${i}`), { slot: null, status: 'RESERVADA_CARGA' }));
+      unidades.push(await criarUnidade(lpn(`${nome}${i}`), { slot: await slotSeparacaoLivre(), status: 'RESERVADA_CARGA' }));
     }
     await criarAgendamento(doca, status, unidades);
     return `AGD-${doca}`;
@@ -166,7 +229,7 @@ describe('carregamento por etiqueta (conferente)', () => {
     );
     const bloqueado = await post('/collector/iniciar', { agendamento: doca });
     assert.equal(bloqueado.body.motivo, 'NAO_SEPARADO');
-    await pool.query("UPDATE inventory_units SET status = 'RESERVADA_CARGA' WHERE id = $1", [pendente]);
+    await pool.query('UPDATE inventory_units SET current_slot_id = $2 WHERE id = $1', [pendente, await slotSeparacaoLivre()]);
     const ok = await post('/collector/iniciar', { agendamento: doca });
     assert.equal(ok.body.resultado, 'ALLOW');
     const { rows } = await pool.query('SELECT status, loading_started_by FROM load_appointments WHERE appointment_code = $1', [doca]);
@@ -220,7 +283,7 @@ describe('carregamento por etiqueta (conferente)', () => {
   test('etiqueta que deixou de estar separada é DENY na coleta', async () => {
     const doca = await agendaComEtiquetas('NS', 2);
     await post('/collector/iniciar', { agendamento: doca });
-    await pool.query("UPDATE inventory_units SET status = 'DISPONIVEL' WHERE lpn = $1", [lpn('NS0')]);
+    await pool.query('UPDATE inventory_units SET current_slot_id = NULL WHERE lpn = $1', [lpn('NS0')]);
     const r = await post('/collector/coleta', { agendamento: doca, lpn: lpn('NS0') });
     assert.equal(r.body.motivo, 'NAO_SEPARADA');
   });

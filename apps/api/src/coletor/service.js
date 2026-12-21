@@ -6,8 +6,7 @@ import { inTransaction } from '../layout/service.js';
 
 export const RESULTADO_PERMITIDO = 'ALLOW';
 // Regimes que só podem ficar em zona alfandegada (R-03). Mesma lista do trigger do banco.
-const REGIMES_ALFANDEGADOS = ['DTA', 'IMPORTACAO', 'ENTREPOSTO', 'TRANSBORDO'];
-// Status em que a unidade pode ser endereçada ou transferida.
+export const REGIMES_ALFANDEGADOS = ['DTA', 'IMPORTACAO', 'ENTREPOSTO', 'TRANSBORDO'];
 const STATUS_PARA_ENDERECAR = ['DESOVA_PENDENTE', 'DISPONIVEL'];
 const STATUS_PARA_TRANSFERIR = ['DISPONIVEL', 'RESERVADA_CARGA'];
 const RESULTADO_NEGADO = 'DENY';
@@ -51,7 +50,7 @@ export async function unidadePorLpn(client, lpn) {
   return rows[0] ?? null;
 }
 
-async function posicaoPorCodigo(client, endereco) {
+export async function posicaoPorCodigo(client, endereco) {
   const { rows } = await client.query(
     'SELECT id, slot_code, is_active FROM warehouse_slots WHERE slot_code = $1',
     [endereco],
@@ -59,7 +58,7 @@ async function posicaoPorCodigo(client, endereco) {
   return rows[0] ?? null;
 }
 
-async function zonaAlfandegada(client, slotId) {
+export async function zonaAlfandegada(client, slotId) {
   const { rows } = await client.query(
     'SELECT z.is_bonded FROM warehouse_slots s JOIN warehouse_zones z ON z.id = s.zone_id WHERE s.id = $1',
     [slotId],
@@ -67,20 +66,21 @@ async function zonaAlfandegada(client, slotId) {
   return rows[0]?.is_bonded === true;
 }
 
-async function posicaoOcupada(client, slotId) {
+export async function posicaoOcupada(client, slotId) {
   const { rowCount } = await client.query('SELECT 1 FROM inventory_units WHERE current_slot_id = $1', [slotId]);
   return rowCount > 0;
 }
 
 // Sugestão de posição para endereçar: a primeira posição ativa e vazia, na ordem do código.
-export async function sugerirPosicao() {
+export async function sugerirPosicao(tipo = 'RACK') {
   const { rows } = await pool.query(
     `SELECT s.slot_code AS endereco
      FROM warehouse_slots s
-     WHERE s.is_active AND s.slot_type = 'RACK'
+     WHERE s.is_active AND s.slot_type = $1
        AND NOT EXISTS (SELECT 1 FROM inventory_units u WHERE u.current_slot_id = s.id)
      ORDER BY s.slot_code
      LIMIT 1`,
+    [tipo],
   );
   return rows[0]?.endereco ?? null;
 }

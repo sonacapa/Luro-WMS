@@ -18,3 +18,6 @@ export const buscarColetor = (token, termo) =>
 export const enderecarLpn = (token, { lpn, destino }) => escrita(token, '/collector/enderecamento', { lpn, destino });
 export const transferirLpn = (token, { lpn, origem, destino }) =>
   escrita(token, '/collector/transferencia', { lpn, origem, destino });
+
+export const separarEtiqueta = (token, { lpn, destino }) => escrita(token, '/collector/separacao', { lpn, destino });
+export const sugestaoSeparacao = (token) => request('/collector/sugestao?area=SEPARACAO', { token });

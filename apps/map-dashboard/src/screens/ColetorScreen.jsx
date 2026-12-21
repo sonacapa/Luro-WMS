@@ -1,12 +1,14 @@
 // Tela do coletor: conferente (carregamento 3-way) e operador (endereçamento, transferência e busca).
 // Pensada para celular e leitor de código de barras: o campo tem foco, o Enter avança, o resultado ocupa a tela.
 import { useEffect, useRef, useState } from 'react';
-import { buscarColetor, enderecarLpn, sugestaoPosicao, transferirLpn } from '../api/coletor.js';
+import {
+  buscarColetor, enderecarLpn, separarEtiqueta, sugestaoPosicao, sugestaoSeparacao, transferirLpn,
+} from '../api/coletor.js';
 import { VisaoCarregar, VisaoInicio, mensagemDe } from './ColetorCarregamento.jsx';
 import '../styles/coletor.css';
 
 const ABAS = [
-  ['inicio', 'Início'], ['carregar', 'Carregar'], ['enderecar', 'Endereçar'], ['transferir', 'Transferir'], ['buscar', 'Buscar'],
+  ['inicio', 'Início'], ['carregar', 'Carregar'], ['separar', 'Separar'], ['enderecar', 'Endereçar'], ['transferir', 'Transferir'], ['buscar', 'Buscar'],
 ];
 
 // Resultado em tela cheia: verde com "Próximo", vermelho com o motivo. Fica até o operador confirmar.
@@ -44,6 +46,58 @@ function Campo({ rotulo, valor, onChange, onEnter, refCampo, erro = false, ok = 
 
 function focar(ref) {
   ref.current?.focus();
+}
+
+function VisaoSeparar({ token, onResultado }) {
+  const [lpn, setLpn] = useState('');
+  const [destino, setDestino] = useState('');
+  const [erroCampo, setErroCampo] = useState(null);
+  const refLpn = useRef(null);
+  const refDestino = useRef(null);
+
+  useEffect(() => focar(refLpn), []);
+
+  async function sugerir() {
+    try {
+      const { endereco } = await sugestaoSeparacao(token);
+      if (endereco) setDestino(endereco);
+      else onResultado({ ok: false, texto: 'Não há posição livre na área de separação.' });
+    } catch (error) {
+      onResultado({ ok: false, texto: mensagemDe(error) });
+    }
+  }
+
+  async function enviar() {
+    if (!lpn || !destino) return;
+    try {
+      const r = await separarEtiqueta(token, { lpn, destino });
+      if (r.resultado === 'ALLOW') {
+        setLpn(''); setDestino(''); setErroCampo(null);
+        onResultado({ ok: true, texto: r.mensagem });
+        focar(refLpn);
+      } else {
+        setErroCampo(r.campo);
+        onResultado({ ok: false, texto: r.mensagem });
+      }
+    } catch (error) {
+      onResultado({ ok: false, texto: mensagemDe(error) });
+    }
+  }
+
+  return (
+    <section className="col-conteudo" aria-label="Separação">
+      <h1 className="col-titulo">Separar</h1>
+      <p className="col-ajuda">Bipe a etiqueta que está na prateleira e a posição da área de separação onde ela vai ficar.</p>
+      <Campo rotulo="Etiqueta (LPN)" valor={lpn} refCampo={refLpn} erro={erroCampo === 'lpn'}
+        onChange={(v) => setLpn(v.trim().toUpperCase())} onEnter={() => focar(refDestino)} />
+      <Campo rotulo="Posição na área de separação" valor={destino} refCampo={refDestino} erro={erroCampo === 'destino'}
+        onChange={(v) => setDestino(v.trim().toUpperCase())} onEnter={enviar} />
+      <div className="col-acoes">
+        <button type="button" className="col-botao col-botao--secundario" onClick={sugerir}>Usar posição sugerida</button>
+        <button type="button" className="col-botao" disabled={!lpn || !destino} onClick={enviar}>Confirmar separação</button>
+      </div>
+    </section>
+  );
 }
 
 function VisaoEnderecar({ token, onResultado }) {
@@ -190,6 +244,7 @@ export function ColetorScreen({ session, onExit }) {
   const visoes = {
     inicio: <VisaoInicio token={token} onErro={aoErro} />,
     carregar: <VisaoCarregar token={token} session={session} onResultado={setResultado} onErro={aoErro} />,
+    separar: <VisaoSeparar token={token} onResultado={setResultado} />,
     enderecar: <VisaoEnderecar token={token} onResultado={setResultado} />,
     transferir: <VisaoTransferir token={token} onResultado={setResultado} />,
     buscar: <VisaoBuscar token={token} onResultado={setResultado} />,
