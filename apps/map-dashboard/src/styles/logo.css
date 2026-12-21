@@ -3,7 +3,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: #14122b;
+  color: #1B1D3A;
 }
 
 .luro-logo--login {
@@ -20,14 +20,14 @@
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1;
-  color: #14122b;
+  color: #1B1D3A;
 }
 
 .luro-logo__sub {
   font-family: "Inter", "Plus Jakarta Sans", system-ui, sans-serif;
   font-weight: 600;
   letter-spacing: 0.08em;
-  color: #14122b;
+  color: #1B1D3A;
 }
 
 .luro-logo--header .luro-logo__name { font-size: 18px; }
