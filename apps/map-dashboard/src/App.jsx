@@ -9,6 +9,7 @@ import { UsuariosScreen } from './screens/UsuariosScreen.jsx';
 import { ColetorScreen } from './screens/ColetorScreen.jsx';
 import { TravasScreen } from './screens/TravasScreen.jsx';
 import { AgendamentosScreen } from './screens/AgendamentosScreen.jsx';
+import { RastreioScreen } from './screens/RastreioScreen.jsx';
 
 const ROLE_LABELS = {
   ADMIN: 'Administrador',
@@ -35,6 +36,7 @@ const VIEW_SENHA = 'senha';
 const VIEW_COLETOR = 'coletor';
 const VIEW_TRAVAS = 'travas';
 const VIEW_AGENDAMENTOS = 'agendamentos';
+const VIEW_RASTREIO = 'rastreio';
 const AGENDA_USERS = ['COORDENADOR', 'ADMIN', 'GESTOR', 'OPERADOR', 'AUDITOR'];
 const TRAVAS_USERS = ['OPERADOR', 'COORDENADOR', 'ADMIN', 'AUDITOR', 'GESTOR'];
 // Perfis que usam o coletor (spec, seção 12).
@@ -44,7 +46,7 @@ function roleLabel(role) {
   return ROLE_LABELS[role] ?? role;
 }
 
-function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, onOpenPassword, onOpenColetor, onOpenTravas, onOpenAgendamentos }) {
+function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, onOpenPassword, onOpenColetor, onOpenTravas, onOpenAgendamentos, onOpenRastreio }) {
   const role = session.user.role;
 
   async function handleLogout() {
@@ -118,6 +120,13 @@ function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, on
               <span>Aplicar e baixar bloqueios (RFB, ANVISA, MAPA, DTA, avaria).</span>
             </button>
           )}
+          {TRAVAS_USERS.includes(role) && (
+            <button type="button" className="modulo" onClick={onOpenRastreio}>
+              <span className="modulo__icone" aria-hidden="true">⌕</span>
+              <strong>Rastreio de etiqueta</strong>
+              <span>Trilha completa: movimentos, separação, carga e travas, com data e hora.</span>
+            </button>
+          )}
           {role === 'ADMIN' && (
             <button type="button" className="modulo" onClick={onOpenUsers}>
               <span className="modulo__icone" aria-hidden="true">◉</span>
@@ -155,6 +164,7 @@ export default function App() {
   const openColetor = useCallback(() => setView(VIEW_COLETOR), []);
   const openTravas = useCallback(() => setView(VIEW_TRAVAS), []);
   const openAgendamentos = useCallback(() => setView(VIEW_AGENDAMENTOS), []);
+  const openRastreio = useCallback(() => setView(VIEW_RASTREIO), []);
   const passwordChanged = useCallback(() => {
     setSession((atual) => (atual ? { ...atual, mustChangePassword: false } : atual));
     setView(VIEW_HOME);
@@ -191,6 +201,10 @@ export default function App() {
     return <ColetorScreen session={session} onExit={goHome} />;
   }
 
+  if (view === VIEW_RASTREIO && TRAVAS_USERS.includes(session.user.role)) {
+    return <RastreioScreen session={session} onBack={goHome} />;
+  }
+
   if (view === VIEW_AGENDAMENTOS && AGENDA_USERS.includes(session.user.role)) {
     return <AgendamentosScreen session={session} onBack={goHome} onSessionExpired={endSession} />;
   }
@@ -214,6 +228,7 @@ export default function App() {
       onOpenColetor={openColetor}
       onOpenTravas={openTravas}
       onOpenAgendamentos={openAgendamentos}
+      onOpenRastreio={openRastreio}
     />
   );
 }

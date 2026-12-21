@@ -1,0 +1,32 @@
+// Trilha de uma etiqueta (LPN): auditoria, travas e movimentações em ordem de data e hora (spec, R-10 e §8.1 /audit).
+import { pool } from '../db.js';
+import { DomainError } from '../http/problem.js';
+
+export async function trilhaDaEtiqueta(lpn) {
+  const { rows: unidade } = await pool.query(
+    `SELECT u.id, u.lpn, u.status, u.customs_regime AS regime, u.lote_codigo AS lote, u.active_locks_count AS travas,
+            s.slot_code AS endereco
+     FROM inventory_units u LEFT JOIN warehouse_slots s ON s.id = u.current_slot_id WHERE u.lpn = $1`,
+    [lpn],
+  );
+  if (unidade.length === 0) throw new DomainError({ status: 404, code: 'LPN_DESCONHECIDO', title: 'Etiqueta não encontrada' });
+  const u = unidade[0];
+  const { rows: eventos } = await pool.query(
+    `SELECT occurred_at AS quando, actor_user AS quem, action AS acao, details AS detalhes, 'auditoria' AS origem
+     FROM audit_logs
+     WHERE (entity = 'inventory_units' AND (entity_id = $1 OR entity_id = $3))
+        OR (entity = 'unit_locks' AND details->>'unit_id' = $3)
+     UNION ALL
+     SELECT m.occurred_at, m.actor_user, 'MOVIMENTO_' || m.movement_type,
+            jsonb_build_object('de', so.slot_code, 'para', sd.slot_code), 'movimento'
+     FROM unit_movements m
+     LEFT JOIN warehouse_slots so ON so.id = m.from_slot_id
+     LEFT JOIN warehouse_slots sd ON sd.id = m.to_slot_id
+     WHERE m.unit_id = $2
+     ORDER BY quando DESC
+     LIMIT 500`,
+    [lpn, u.id, String(u.id)],
+  );
+  const { id, ...dados } = u;
+  return { ...dados, eventos };
+}

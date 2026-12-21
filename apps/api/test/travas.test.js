@@ -112,3 +112,22 @@ describe('baixar trava (R-05)', () => {
     assert.ok(lista.body.some((t) => t.lpn === lpn && t.tipo === 'BLOQ_COMERCIAL'));
   });
 });
+
+describe('rastreio da etiqueta', () => {
+  test('trilha mostra a trava aplicada e baixada, em ordem de data', async () => {
+    const lpn = await unidade('G');
+    const { body } = await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_AVARIA', motivo: 'amassado' });
+    await chamar(operador, 'POST', `/locks/${body.id}/release`, { motivo: 'ok' });
+    const r = await chamar(operador, 'GET', `/audit/units/${lpn}`);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.lpn, lpn);
+    assert.ok(r.body.eventos.length >= 2);
+    const datas = r.body.eventos.map((e) => new Date(e.quando).getTime());
+    assert.deepEqual(datas, [...datas].sort((a, b) => b - a));
+  });
+
+  test('coletor não consulta a trilha (403) e etiqueta inexistente é 404', async () => {
+    assert.equal((await chamar(coletor, 'GET', '/audit/units/QUALQUER')).status, 403);
+    assert.equal((await chamar(operador, 'GET', '/audit/units/NAO-EXISTE-XYZ')).status, 404);
+  });
+});

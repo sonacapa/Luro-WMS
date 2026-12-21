@@ -207,9 +207,12 @@ export async function buscar(termo) {
   const t = normalizar(termo);
   if (!t) throw new DomainError({ status: 400, code: 'DADOS_INVALIDOS', title: 'Dados inválidos', detail: 'Informe um LPN ou endereço.' });
   const { rows: porLpn } = await pool.query(
-    `SELECT u.lpn, u.status, u.customs_regime AS regime, u.lote_codigo AS lote, ${CODIGO_CURTO_SQL} AS endereco
+    `SELECT u.lpn, u.status, u.customs_regime AS regime, u.lote_codigo AS lote, ${CODIGO_CURTO_SQL} AS endereco,
+            u.active_locks_count AS travas, ds.dta_expires_at AS "dtaVence",
+            (ds.dta_expires_at IS NOT NULL AND ds.dta_expires_at < (NOW() AT TIME ZONE 'America/Sao_Paulo')::date) AS "dtaVencida"
      FROM inventory_units u LEFT JOIN warehouse_slots s ON s.id = u.current_slot_id
      LEFT JOIN warehouse_racks r ON r.id = s.rack_id
+     LEFT JOIN devanning_sessions ds ON ds.id = u.devanning_session_id
      WHERE u.lpn = $1`,
     [t],
   );

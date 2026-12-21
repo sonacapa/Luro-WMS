@@ -341,6 +341,8 @@ function VisaoBuscar({ token, podeTravar, onResultado }) {
               <strong>{item.lpn}</strong>
               <span>Posição: {item.endereco ?? 'sem posição'}</span>
               <span>Regime: {item.regime} · Status: {item.status}{item.lote ? ` · Lote ${item.lote}` : ''}</span>
+              {item.dtaVencida && <span className="col-alerta">⚠ DTA vencida em {new Date(item.dtaVence).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}</span>}
+              {item.travas > 0 && <span className="col-alerta">⛔ Etiqueta com {item.travas} trava(s) ativa(s)</span>}
               {podeTravar && bloqueando !== item.lpn && (
                 <button type="button" className="col-botao col-botao--secundario" onClick={() => setBloqueando(item.lpn)}>Bloquear</button>
               )}

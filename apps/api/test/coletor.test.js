@@ -517,3 +517,29 @@ describe('início: hoje e futuros', () => {
     assert.deepEqual(datas, [...datas].sort((x, y) => x - y), 'futuros em ordem de data e hora');
   });
 });
+
+describe('R-07 e R-09', () => {
+  test('busca avisa DTA vencida (modo alerta)', async () => {
+    const codigo = lpn('DTV');
+    const { rows } = await pool.query(
+      `INSERT INTO devanning_sessions (container_no, customs_regime, dta_number, dta_expires_at, opened_by)
+       VALUES ('CONT-TST', 'DTA', 'DTA-VENCIDA', CURRENT_DATE - 2, 'teste') RETURNING id`);
+    await pool.query("INSERT INTO inventory_units (lpn, customs_regime, status, devanning_session_id) VALUES ($1, 'DTA', 'DISPONIVEL', $2)", [codigo, rows[0].id]);
+    const r = await get(`/collector/busca?q=${codigo}`);
+    assert.equal(r.body.itens[0].dtaVencida, true);
+    await pool.query('DELETE FROM inventory_units WHERE lpn = $1', [codigo]);
+    await pool.query('DELETE FROM devanning_sessions WHERE id = $1', [rows[0].id]);
+  });
+
+  test('posição inativa não recebe carga (R-09)', async () => {
+    const posicao = await slotLivre();
+    await pool.query('UPDATE warehouse_slots SET is_active = FALSE WHERE id = $1', [posicao]);
+    try {
+      await criarUnidade(lpn('INA'), { slot: null, status: 'DESOVA_PENDENTE' });
+      const r = await post('/collector/enderecamento', { lpn: lpn('INA'), destino: await codigoDoSlot(posicao) });
+      assert.equal(r.body.motivo, 'DESTINO_INVALIDO');
+    } finally {
+      await pool.query('UPDATE warehouse_slots SET is_active = TRUE WHERE id = $1', [posicao]);
+    }
+  });
+});

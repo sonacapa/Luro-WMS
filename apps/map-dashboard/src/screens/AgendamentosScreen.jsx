@@ -58,7 +58,7 @@ function Linha({ a, token, podeConduzir, onFeito, onErro }) {
       <td data-rotulo="Placa"><span className="usr-login">{a.placa}</span><br /><small>{a.agendamento}</small></td>
       <td data-rotulo="Transportadora">{a.transportadora ?? '—'}</td>
       <td data-rotulo="Doca">{a.doca ?? '—'}</td>
-      <td data-rotulo="Status"><span className={`usr-badge ${a.status === 'RETIDO_BLOQUEIO' ? 'usr-badge--pendente' : 'usr-badge--ativo'}`}>{STATUS[a.status] ?? a.status}</span></td>
+      <td data-rotulo="Status"><span className={`usr-badge ${['RETIDO_BLOQUEIO', 'NO_SHOW'].includes(a.status) ? 'usr-badge--pendente' : 'usr-badge--ativo'}`}>{STATUS[a.status] ?? a.status}</span></td>
       <td data-rotulo="Etiquetas">{a.coletadas}/{a.etiquetas}{a.travadas > 0 && <span className="usr-badge usr-badge--pendente">{a.travadas} travada(s)</span>}</td>
       <td data-rotulo="Ações">
         {podeConduzir && (
