@@ -64,7 +64,7 @@ function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, on
     <div className="shell">
       <header className="topbar">
         <div className="brand">
-          <LuRoLogo size={32} variant="header" />
+          <LuRoLogo variant="header" />
         </div>
         <div className="topbar__user">
           <span>{session.user.fullName}</span>

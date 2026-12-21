@@ -1,36 +1,15 @@
-/* Logo LuRo WMS (Opção 03). Tela de login: ícone 48px, gap 12px. Cabeçalho: ícone 32px, gap 8px. */
+/* Logo LuRo WMS (arte aprovada). Login: largura 220px. Cabeçalho: largura 150px. */
 .luro-logo {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: #1B1D3A;
+  display: block;
+  height: auto;
+  max-width: 100%;
 }
 
 .luro-logo--login {
-  gap: 12px;
+  width: 220px;
+  margin: 0 auto 0.5rem;
 }
 
-.luro-logo__text {
-  display: inline-flex;
-  flex-direction: column;
+.luro-logo--header {
+  width: 150px;
 }
-
-.luro-logo__name {
-  font-family: "Inter", "Plus Jakarta Sans", system-ui, sans-serif;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1;
-  color: #1B1D3A;
-}
-
-.luro-logo__sub {
-  font-family: "Inter", "Plus Jakarta Sans", system-ui, sans-serif;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  color: #1B1D3A;
-}
-
-.luro-logo--header .luro-logo__name { font-size: 18px; }
-.luro-logo--header .luro-logo__sub { font-size: 10px; }
-.luro-logo--login .luro-logo__name { font-size: 26px; }
-.luro-logo--login .luro-logo__sub { font-size: 13px; }

@@ -36,7 +36,7 @@ export function LoginScreen({ onSignedIn }) {
     <main className="login-page">
       <section className="login-card" aria-labelledby="login-title">
         <header className="brand brand--login">
-          <LuRoLogo size={48} variant="login" />
+          <LuRoLogo variant="login" />
         </header>
 
         <h1 id="login-title">Entrar no sistema</h1>
