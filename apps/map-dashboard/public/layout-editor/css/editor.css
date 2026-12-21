@@ -1,17 +1,17 @@
 /* Editor de layout: fundo branco, prateleiras azuis (paleta do LuRo WMS, spec seção 18). */
 :root {
-  --azul: #2563eb;
-  --azul-escuro: #1e40af;
-  --azul-claro: #dbeafe;
+  --azul: #7c3aed;
+  --azul-escuro: #5b21b6;
+  --azul-claro: #ede9fe;
   --texto: #0f172a;
   --texto-suave: #475569;
-  --borda: #e2e8f0;
-  --borda-forte: #cbd5e1;
-  --fundo: #f8fafc;
+  --borda: #ede9fe;
+  --borda-forte: #ddd6fe;
+  --fundo: #faf8ff;
   --branco: #ffffff;
-  --foco: #1e40af;
+  --foco: #5b21b6;
   --perigo: #b91c1c;
-  font-family: Helvetica, Arial, sans-serif;
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   color: var(--texto);
   background: var(--branco);
 }
@@ -300,7 +300,7 @@ body.desenhando .corpo { grid-template-columns: 290px 1fr 300px; }
 [hidden] { display: none !important; }
 
 /* Responsivo: em telas estreitas, o painel de desenho fica em cima e o mapa embaixo */
-.primario { font-weight: 700; min-height: 40px; border: 1px solid #2563eb; border-radius: 8px; background: #2563eb; color: #fff; padding: 0 0.8rem; cursor: pointer; }
+.primario { font-weight: 700; min-height: 40px; border: 1px solid #7c3aed; border-radius: 8px; background: #7c3aed; color: #fff; padding: 0 0.8rem; cursor: pointer; }
 .status { flex-wrap: wrap; }
 #coordenadas, #salvo { white-space: nowrap; }
 @media (max-width: 1100px) {
@@ -317,7 +317,7 @@ body.desenhando .corpo { grid-template-columns: 290px 1fr 300px; }
 
 .barra__filtros { display: flex; gap: 0.35rem; flex-wrap: wrap; }
 .barra .filtro { font: inherit; font-size: 0.85rem; min-height: 36px; padding: 0 0.7rem; border: 1px solid var(--borda-forte); border-radius: 999px; background: var(--branco); color: var(--texto); cursor: pointer; }
-.barra .filtro.ativa { background: var(--texto); border-color: var(--texto); color: #fff; font-weight: 700; }
+.barra .filtro.ativa { background: var(--azul); border-color: var(--azul); color: #fff; font-weight: 700; box-shadow: 0 4px 10px rgba(124, 58, 237, 0.25); }
 /* Barra de status com altura fixa: texto que cresce não pode mudar a altura do mapa (causava tremor). */
 .status { height: 32px; min-height: 32px; flex-wrap: nowrap; overflow: hidden; }
 #dica { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -345,5 +345,5 @@ body.desenhando .corpo { grid-template-columns: 290px 1fr 300px; }
 .cartao--ocupacao h2 { margin: 0 0 0.25rem; font-size: 0.85rem; color: var(--texto-suave); font-weight: 600; }
 .ocupacao__numero { margin: 0 0 0.4rem; font-size: 1.25rem; font-weight: 600; }
 .ocupacao__barra { height: 6px; border-radius: 3px; background: var(--borda); overflow: hidden; }
-.ocupacao__preenchido { height: 100%; background: var(--destaque, #2563eb); transition: width 0.3s; }
+.ocupacao__preenchido { height: 100%; background: var(--destaque, #7c3aed); transition: width 0.3s; }
 .cartao--ocupacao .ajuda { margin: 0.4rem 0 0; }

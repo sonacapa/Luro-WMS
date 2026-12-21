@@ -30,6 +30,7 @@ SELECT st.id, 'R01', 2, 2, 4.00, 1.20, 4.00
 FROM warehouse_streets st
 JOIN warehouse_zones z ON z.id = st.zone_id
 WHERE z.zone_code = 'ALF_A' AND st.street_code = 'RUA1'
+  AND NOT EXISTS (SELECT 1 FROM warehouse_racks rx WHERE rx.street_id = st.id AND rx.rack_code = 'R01')
 ON CONFLICT (street_id, rack_code) DO NOTHING;
 
 -- Posições do rack R01 (2 níveis x 2 posições), com o mesmo formato de endereço da spec: RUA-RACK-Nxx-Pxx.

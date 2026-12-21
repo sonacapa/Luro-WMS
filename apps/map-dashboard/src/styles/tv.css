@@ -69,7 +69,7 @@
   font-size: 52px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  color: #2ec4b6;
+  color: #a78bfa;
 }
 
 /* Veículos */
@@ -82,7 +82,7 @@
 .tv-tile {
   border-radius: 20px;
   padding: 24px 28px;
-  background: #14213d;
+  background: #2e1065;
   border-left: 12px solid #5b8def;
 }
 
@@ -103,7 +103,7 @@
 
 .tv-tile--total { border-left-color: #5b8def; }
 .tv-tile--ok { border-left-color: #34b27b; }
-.tv-tile--active { border-left-color: #2ec4b6; }
+.tv-tile--active { border-left-color: #a78bfa; }
 .tv-tile--pending { border-left-color: #f2b94b; }
 .tv-tile--alert { border-left-color: #e5534b; }
 .tv-tile--alert .tv-tile__label { color: #ffb4ad; }
@@ -126,7 +126,7 @@
 .tv-card {
   border-radius: 20px;
   padding: 24px 28px;
-  background: #14213d;
+  background: #2e1065;
 }
 
 .tv-card__label {
@@ -148,7 +148,7 @@
   height: 100%;
   border-radius: 20px;
   padding: 24px 28px;
-  background: #14213d;
+  background: #2e1065;
   box-sizing: border-box;
 }
 
@@ -177,7 +177,7 @@
 .tv-volume__fill {
   height: 100%;
   border-radius: 28px;
-  background: linear-gradient(90deg, #2ec4b6, #34b27b);
+  background: linear-gradient(90deg, #a78bfa, #34b27b);
   transition: width 600ms ease;
 }
 
@@ -211,7 +211,7 @@
   font-size: 22px;
   min-height: 48px;
   padding: 0 20px;
-  border: 1px solid #2a5c7f;
+  border: 1px solid #6d28d9;
   border-radius: 10px;
   background: transparent;
   color: #cfe3f5;

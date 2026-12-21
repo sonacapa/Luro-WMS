@@ -20,7 +20,7 @@ const ZOOM_MIN = 0.5; // permite ver o armazém inteiro (10 mil posições)
 const ZOOM_MAX = 200;
 const STREET_HIT_PAD_M = 0.3;
 const SAVE_DELAY_MS = 300;
-const COR_PRATELEIRA = '#2563eb';
+const COR_PRATELEIRA = '#7c3aed';
 const TOOL_KEYS = { v: 'selecionar', u: 'rua', p: 'prateleira' };
 
 const $ = (id) => document.getElementById(id);
@@ -247,10 +247,10 @@ function desenharRua(rua) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const largura = ctx.measureText(rua.nome).width + 12;
-  ctx.fillStyle = 'rgba(255,255,255,0.92)';
-  ctx.fillRect(-largura / 2, -10, largura, 20);
   if (larguraPx >= 14) {
-    ctx.fillStyle = '#111827';
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.fillRect(-largura / 2, -10, largura, 20);
+    ctx.fillStyle = '#2e1065';
     ctx.fillText(rua.nome, 0, 0);
   }
   ctx.restore();
@@ -312,16 +312,16 @@ function desenharMarcaHover() {
     ctx.beginPath();
     cantos.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
     ctx.closePath();
-    ctx.fillStyle = 'rgba(14, 165, 233, 0.35)';
+    ctx.fillStyle = 'rgba(139, 92, 246, 0.35)';
     ctx.fill();
-    ctx.strokeStyle = '#0369a1';
+    ctx.strokeStyle = '#6d28d9';
     ctx.lineWidth = 2.5;
     ctx.stroke();
   } else {
     const [ax, ay] = paraTela(h.rua.x1, h.rua.y1);
     const [bx, by] = paraTela(h.rua.x2, h.rua.y2);
     ctx.lineCap = 'butt';
-    ctx.strokeStyle = 'rgba(14, 165, 233, 0.35)';
+    ctx.strokeStyle = 'rgba(139, 92, 246, 0.35)';
     ctx.lineWidth = h.rua.largura * estado.camera.zoom + 4;
     ctx.beginPath();
     ctx.moveTo(ax, ay);
@@ -393,7 +393,7 @@ function desenharPrateleira(shelf) {
   ctx.fillStyle = COR_PRATELEIRA;
   ctx.fill();
   ctx.globalAlpha = 1;
-  ctx.strokeStyle = selecionada ? '#f59e0b' : '#1e40af';
+  ctx.strokeStyle = selecionada ? '#f59e0b' : '#5b21b6';
   ctx.lineWidth = selecionada ? 3 : 1;
   ctx.stroke();
 
@@ -455,7 +455,7 @@ function desenhar() {
     const [ax, ay] = paraTela(r.x1, r.y1);
     const [bx, by] = paraTela(r.x2, r.y2);
     ctx.setLineDash([6, 5]);
-    ctx.strokeStyle = '#5fa8e8';
+    ctx.strokeStyle = '#a78bfa';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(ax, ay);
@@ -466,7 +466,7 @@ function desenhar() {
   desenharMarcaHover();
   if (estado.cursor && estado.ferramenta !== 'selecionar') {
     const [cx, cy] = paraTela(estado.cursor.x, estado.cursor.y);
-    ctx.strokeStyle = '#5fa8e8';
+    ctx.strokeStyle = '#a78bfa';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(cx - 10, cy);

@@ -91,9 +91,41 @@ function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, on
         </div>
       </header>
 
-      <main className="welcome">
-        <h1>Olá, {session.user.fullName.split(' ')[0]}</h1>
-        <p>O painel do armazém será montado nas próximas etapas: visão geral, mapa e docas.</p>
+      <main className="painel-home">
+        <section className="painel-home__boas-vindas">
+          <h1>Olá, {session.user.fullName.split(' ')[0]}</h1>
+          <p>Escolha um módulo para começar.</p>
+        </section>
+        <div className="painel-home__grade">
+          {LAYOUT_VIEWERS.includes(role) && (
+            <button type="button" className="modulo" onClick={onOpenLayout}>
+              <span className="modulo__icone" aria-hidden="true">▦</span>
+              <strong>Layout do armazém</strong>
+              <span>Mapa 2D e 3D, ocupação, busca de lotes e relatório.</span>
+            </button>
+          )}
+          {COLETOR_USERS.includes(role) && (
+            <button type="button" className="modulo" onClick={onOpenColetor}>
+              <span className="modulo__icone" aria-hidden="true">⌁</span>
+              <strong>Coletor</strong>
+              <span>Separação, carregamento por etiqueta, endereçamento e busca.</span>
+            </button>
+          )}
+          {TV_OPENERS.includes(role) && (
+            <button type="button" className="modulo" onClick={onOpenTv}>
+              <span className="modulo__icone" aria-hidden="true">▣</span>
+              <strong>Modo TV</strong>
+              <span>Indicadores dos carregamentos do dia para o galpão.</span>
+            </button>
+          )}
+          {role === 'ADMIN' && (
+            <button type="button" className="modulo" onClick={onOpenUsers}>
+              <span className="modulo__icone" aria-hidden="true">◉</span>
+              <strong>Usuários</strong>
+              <span>Cadastro, papéis, redefinição de senha e desativação.</span>
+            </button>
+          )}
+        </div>
       </main>
     </div>
   );

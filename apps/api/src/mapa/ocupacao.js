@@ -33,6 +33,15 @@ const OCUPACAO_SQL = `
 
 export async function listarOcupacao() {
   const { rows } = await pool.query(OCUPACAO_SQL);
+  // Código curto só quando o nome do rack é único no armazém; senão, o endereço completo (evita código repetido).
+  const ruasPorRack = new Map();
+  for (const row of rows) {
+    if (!ruasPorRack.has(row.rack)) ruasPorRack.set(row.rack, new Set());
+    ruasPorRack.get(row.rack).add(row.rua);
+  }
+  const codigoCurto = (row) => (ruasPorRack.get(row.rack).size > 1
+    ? row.endereco
+    : `${row.rack}-${String(row.posicao).padStart(2, '0')}${String(row.nivel).padStart(2, '0')}`);
   return {
     slots: rows.map((row) => ({
       zona: row.zona,
@@ -41,7 +50,7 @@ export async function listarOcupacao() {
       nivel: row.nivel,
       posicao: row.posicao,
       endereco: row.endereco,
-      codigoCurto: `${row.rack}-${String(row.posicao).padStart(2, '0')}${String(row.nivel).padStart(2, '0')}`,
+      codigoCurto: codigoCurto(row),
       lpn: row.lpn,
       status: row.status,
       regime: row.regime,

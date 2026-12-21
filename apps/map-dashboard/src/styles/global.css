@@ -1,17 +1,17 @@
 /* Paleta extraída do mockup luro_mapa_v2.svg (base do sistema, spec seção 18). */
 :root {
-  --navy: #14213d;
-  --blue: #2a5c7f;
-  --teal: #2ec4b6;
-  --ink: #1b3556;
-  --muted: #5a6b7f;
-  --bg: #f4f7fa;
+  --navy: #2e1065;
+  --blue: #6d28d9;
+  --teal: #a78bfa;
+  --ink: #1e1b4b;
+  --muted: #6b6280;
+  --bg: #faf8ff;
   --surface: #ffffff;
-  --border: #c9d3df;
-  --border-soft: #e1e7ef;
+  --border: #ddd6fe;
+  --border-soft: #ede9fe;
   --danger: #b42318;
-  --focus: #1b3556;
-  font-family: Helvetica, Arial, sans-serif;
+  --focus: #7c3aed;
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   color: var(--ink);
   background: var(--bg);
 }
@@ -57,9 +57,9 @@ a:focus-visible {
   content: '';
   position: absolute;
   inset: 9px 8px;
-  border-left: 4px solid #cfe3f5;
-  border-right: 4px solid #cfe3f5;
-  border-bottom: 3px solid #cfe3f5;
+  border-left: 4px solid #ede9fe;
+  border-right: 4px solid #ede9fe;
+  border-bottom: 3px solid #ede9fe;
   border-radius: 2px;
 }
 
@@ -172,7 +172,7 @@ a:focus-visible {
 }
 
 .primary-button:disabled {
-  background: #9fb3c4;
+  background: #c4b5fd;
   cursor: not-allowed;
 }
 
@@ -238,3 +238,18 @@ a:focus-visible {
   font-weight: 700;
 }
 
+
+/* Painel inicial: cartões de módulo (tema branco e roxo) */
+.topbar { background: #fff; border-bottom: 1px solid var(--border-soft); box-shadow: 0 1px 8px rgba(46, 16, 101, 0.05); }
+.primary-button { background: linear-gradient(135deg, #7c3aed, #6d28d9); box-shadow: 0 6px 16px rgba(124, 58, 237, 0.28); }
+.ghost-button:hover { background: #f5f3ff; border-color: #c4b5fd; }
+.painel-home { max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem; }
+.painel-home__boas-vindas { padding: 1.75rem 2rem; border-radius: 18px; color: #fff; background: linear-gradient(135deg, #5b21b6, #7c3aed 60%, #a78bfa); box-shadow: 0 12px 30px rgba(109, 40, 217, 0.25); margin-bottom: 1.5rem; }
+.painel-home__boas-vindas h1 { margin: 0 0 0.3rem; font-size: 1.8rem; color: #fff; }
+.painel-home__boas-vindas p { margin: 0; color: #ede9fe; }
+.painel-home__grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; }
+.modulo { display: grid; gap: 0.4rem; text-align: left; padding: 1.25rem; border-radius: 16px; border: 1px solid var(--border-soft); background: #fff; color: var(--ink); font: inherit; cursor: pointer; box-shadow: 0 2px 8px rgba(46, 16, 101, 0.05); transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s; }
+.modulo:hover { transform: translateY(-2px); border-color: #c4b5fd; box-shadow: 0 10px 24px rgba(109, 40, 217, 0.14); }
+.modulo strong { font-size: 1.05rem; color: #2e1065; }
+.modulo span:last-child { color: var(--muted); font-size: 0.9rem; }
+.modulo__icone { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #f5f3ff; color: #7c3aed; font-size: 1.4rem; }
