@@ -41,3 +41,5 @@
 .col-chip small { display: block; font-weight: 500; font-size: 0.7rem; color: #8a83a3; }
 .col-chip--ativa { border-color: #7a68c4; background: #f3f1fa; color: #3d3270; }
 .col-chip:disabled { opacity: 0.4; }
+.col-horario { font-size: 0.85rem; font-weight: 700; color: #6655b0; }
+.col-dia { display: block; margin: -0.2rem 0 0.2rem; padding-bottom: 0.35rem; border-bottom: 1px dashed #e4e0f2; font-size: 0.8rem; font-weight: 700; color: #8a83a3; text-transform: uppercase; letter-spacing: 0.04em; }

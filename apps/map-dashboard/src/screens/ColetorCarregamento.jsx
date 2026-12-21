@@ -22,6 +22,10 @@ const ROTULO_ACAO = {
   TRANSFERIDA: 'etiqueta transferida',
 };
 
+// Data e hora do agendamento no horário de Brasília (ex.: 21/12 e 14:30).
+const dia = (iso) => new Date(iso).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
+const horaDe = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+
 export function mensagemDe(error) {
   return error instanceof ApiError ? error.message : 'Sem conexão com o servidor. Tente de novo.';
 }
@@ -127,11 +131,13 @@ export function VisaoLote({ token, codigo, lote, onVoltar, onErro }) {
 export function VisaoInicio({ token, onErro }) {
   const [lista, setLista] = useState(null);
   const [aberto, setAberto] = useState(null);
+  const [periodo, setPeriodo] = useState('hoje');
 
   function recarregar() {
-    listarAgendamentos(token).then(setLista).catch((error) => onErro(mensagemDe(error)));
+    setLista(null);
+    listarAgendamentos(token, periodo).then(setLista).catch((error) => onErro(mensagemDe(error)));
   }
-  useEffect(() => { recarregar(); }, [token]);
+  useEffect(() => { recarregar(); }, [token, periodo]);
 
   async function liberarChegada(codigo) {
     try {
@@ -145,13 +151,21 @@ export function VisaoInicio({ token, onErro }) {
   return (
     <section className="col-conteudo" aria-label="Início">
       <h1 className="col-titulo">Veículos agendados</h1>
-      <p className="col-ajuda">Por ordem de agendamento. Use o olho para ver lotes e etiquetas que faltam separar.</p>
+      <div className="col-chips" role="tablist" aria-label="Período">
+        <button type="button" role="tab" aria-selected={periodo === 'hoje'} className={`col-chip${periodo === 'hoje' ? ' col-chip--ativa' : ''}`} onClick={() => setPeriodo('hoje')}>Hoje</button>
+        <button type="button" role="tab" aria-selected={periodo === 'futuros'} className={`col-chip${periodo === 'futuros' ? ' col-chip--ativa' : ''}`} onClick={() => setPeriodo('futuros')}>Futuros</button>
+      </div>
+      <p className="col-ajuda">Por data e hora do agendamento. Use o olho para ver lotes e etiquetas que faltam separar.</p>
       {lista === null && <p className="col-ajuda">Carregando…</p>}
-      {lista && lista.length === 0 && <p className="col-ajuda">Nenhum veículo em aberto.</p>}
+      {lista && lista.length === 0 && <p className="col-ajuda">{periodo === 'hoje' ? 'Nenhum veículo agendado para hoje.' : 'Nenhum agendamento futuro.'}</p>}
       {lista && lista.length > 0 && (
         <ul className="col-lista">
-          {lista.map((a) => (
+          {lista.map((a, i) => (
             <li key={a.agendamento}>
+              {periodo === 'futuros' && (i === 0 || dia(lista[i - 1].agendadoPara) !== dia(a.agendadoPara)) && (
+                <span className="col-dia">{dia(a.agendadoPara)}</span>
+              )}
+              <span className="col-horario">{dia(a.agendadoPara)} às {horaDe(a.agendadoPara)}</span>
               <strong>{a.placa} · {a.transportadora ?? '—'}</strong>
               <span>{STATUS_LABEL[a.status] ?? a.status} · {a.etiquetasSeparadas} de {a.etiquetasTotal} etiquetas separadas · {Math.round(Number(a.volumes))} volumes</span>
               <div className="col-acoes-linha">

@@ -496,3 +496,24 @@ describe('sugestão por quadra', () => {
     assert.ok(r.body.enderecos.every((e) => e.startsWith('A-')), r.body.enderecos.join(','));
   });
 });
+
+describe('início: hoje e futuros', () => {
+  test('agendamento de outro dia aparece em futuros e não em hoje; hoje aparece em hoje', async () => {
+    const futuro = `AGD-FUT-${RUN}`;
+    const hoje = `AGD-HOJ-${RUN}`;
+    docasCriadas.push(futuro, hoje);
+    await pool.query(
+      `INSERT INTO load_appointments (appointment_code, plate, dock_code, status, scheduled_window_at)
+       VALUES ($1, 'FUT0001', $1, 'AGENDADO', NOW() + INTERVAL '2 days'),
+              ($2, 'HOJ0001', $2, 'AGENDADO', date_trunc('day', NOW() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo' + INTERVAL '12 hours')`,
+      [futuro, hoje],
+    );
+    const listaHoje = (await get('/collector/agendamentos?periodo=hoje')).body.map((a) => a.agendamento);
+    const listaFutura = (await get('/collector/agendamentos?periodo=futuros')).body;
+    assert.ok(listaHoje.includes(hoje));
+    assert.ok(!listaHoje.includes(futuro));
+    assert.ok(listaFutura.some((a) => a.agendamento === futuro));
+    const datas = listaFutura.map((a) => new Date(a.agendadoPara).getTime());
+    assert.deepEqual(datas, [...datas].sort((x, y) => x - y), 'futuros em ordem de data e hora');
+  });
+});

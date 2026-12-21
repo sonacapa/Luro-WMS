@@ -40,7 +40,9 @@ export async function veiculosNoTerminal() {
 }
 
 // Agendamentos em aberto (início do coletor), do mais cedo ao mais tarde, com o progresso de separação.
-export async function agendamentosDoDia() {
+// periodo: 'hoje' (data de hoje em Brasília) ou 'futuros' (depois de hoje). Ordem: data e hora do agendamento.
+export async function agendamentosDoDia(periodo = 'hoje') {
+  const comparacao = periodo === 'futuros' ? '>' : '=';
   const { rows } = await pool.query(
     `SELECT la.appointment_code AS agendamento, la.plate AS placa, la.transportadora, la.veiculo,
             la.dock_code AS doca, la.status, la.scheduled_window_at AS "agendadoPara",
@@ -54,6 +56,7 @@ export async function agendamentosDoDia() {
      LEFT JOIN warehouse_slots s ON s.id = u.current_slot_id
      LEFT JOIN warehouse_zones z ON z.id = s.zone_id
      WHERE la.status = 'AGENDADO'
+       AND (la.scheduled_window_at AT TIME ZONE 'America/Sao_Paulo')::date ${comparacao} (NOW() AT TIME ZONE 'America/Sao_Paulo')::date
      GROUP BY la.id
      ORDER BY la.scheduled_window_at, la.appointment_code`,
   );

@@ -49,7 +49,7 @@ export function coletorRouter() {
   const proteger = [requireAuth, requireRole(...PAPEIS_COLETOR)];
 
   router.get('/collector/agendamentos', ...proteger, async (req, res) => {
-    res.json(await agendamentosDoDia());
+    res.json(await agendamentosDoDia(req.query.periodo === 'futuros' ? 'futuros' : 'hoje'));
   });
 
   router.get('/collector/agendamentos/:codigo', ...proteger, async (req, res) => {

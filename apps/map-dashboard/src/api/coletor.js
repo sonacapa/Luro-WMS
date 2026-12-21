@@ -5,7 +5,8 @@ const novaChave = () => globalThis.crypto.randomUUID();
 const escrita = (token, caminho, corpo) =>
   request(caminho, { method: 'POST', token, body: corpo, headers: { 'Idempotency-Key': novaChave() } });
 
-export const listarAgendamentos = (token) => request('/collector/agendamentos', { token });
+export const listarAgendamentos = (token, periodo = 'hoje') =>
+  request(`/collector/agendamentos?periodo=${periodo}`, { token });
 export const detalharAgendamento = (token, codigo) =>
   request(`/collector/agendamentos/${encodeURIComponent(codigo)}`, { token });
 export const listarLotes = (token, codigo) =>
