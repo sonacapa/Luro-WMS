@@ -1,0 +1,114 @@
+// Travas: aplicar, listar e baixar, com a regra R-05 para travas de órgão.
+import argon2 from 'argon2';
+import assert from 'node:assert/strict';
+import { after, before, describe, test } from 'node:test';
+import { createApp } from '../src/app.js';
+import { pool } from '../src/db.js';
+
+const SENHA = 'Teste@Travas2026';
+const RUN = Date.now().toString(36);
+const logins = [];
+const lpns = [];
+let server;
+let base;
+
+async function usuario(papel) {
+  const login = `trv${papel.toLowerCase()}${RUN}`.slice(0, 40);
+  const hash = await argon2.hash(SENHA, { type: argon2.argon2id });
+  await pool.query(
+    `INSERT INTO app_users (login, full_name, role, password_hash, must_change_password, password_expires_at)
+     VALUES ($1, 'Teste de travas', $2, $3, FALSE, NOW() + INTERVAL '90 days')`, [login, papel, hash]);
+  logins.push(login);
+  const r = await fetch(`${base}/api/v1/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login, password: SENHA }) });
+  return (await r.json()).token;
+}
+
+async function unidade(nome) {
+  const lpn = `LPN-TRV-${RUN}-${nome}`.toUpperCase();
+  await pool.query("INSERT INTO inventory_units (lpn, customs_regime, status) VALUES ($1, 'NACIONAL', 'DISPONIVEL')", [lpn]);
+  lpns.push(lpn);
+  return lpn;
+}
+
+async function chamar(token, metodo, caminho, corpo) {
+  const r = await fetch(`${base}/api/v1${caminho}`, {
+    method: metodo, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: corpo ? JSON.stringify(corpo) : undefined,
+  });
+  return { status: r.status, body: await r.json().catch(() => null) };
+}
+
+async function contador(lpn) {
+  const { rows } = await pool.query('SELECT active_locks_count FROM inventory_units WHERE lpn = $1', [lpn]);
+  return rows[0].active_locks_count;
+}
+
+let operador; let coordenador; let coletor;
+before(async () => {
+  await new Promise((resolve) => { server = createApp().listen(0, '127.0.0.1', resolve); });
+  base = `http://127.0.0.1:${server.address().port}`;
+  operador = await usuario('OPERADOR');
+  coordenador = await usuario('COORDENADOR');
+  coletor = await usuario('COLETOR');
+});
+
+after(async () => {
+  await new Promise((resolve) => server.close(resolve));
+  await pool.query('DELETE FROM unit_locks WHERE unit_id IN (SELECT id FROM inventory_units WHERE lpn = ANY($1))', [lpns]);
+  await pool.query('DELETE FROM inventory_units WHERE lpn = ANY($1)', [lpns]);
+  await pool.query('DELETE FROM app_sessions WHERE user_id IN (SELECT id FROM app_users WHERE login = ANY($1))', [logins]);
+  await pool.query('DELETE FROM app_users WHERE login = ANY($1)', [logins]);
+  await pool.end();
+});
+
+describe('aplicar trava', () => {
+  test('operador aplica trava e o contador sobe', async () => {
+    const lpn = await unidade('A');
+    const r = await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_AVARIA', motivo: 'caixa amassada' });
+    assert.equal(r.status, 201);
+    assert.equal(await contador(lpn), 1);
+  });
+
+  test('mesmo tipo e mesma referência é recusado; referência diferente é aceita', async () => {
+    const lpn = await unidade('B');
+    await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_DTA', referencia: 'DTA-1', motivo: 'aguardando' });
+    const dup = await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_DTA', referencia: 'DTA-1', motivo: 'de novo' });
+    const outra = await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_DTA', referencia: 'DTA-2', motivo: 'outra DTA' });
+    assert.equal(dup.status, 409);
+    assert.equal(outra.status, 201);
+    assert.equal(await contador(lpn), 2);
+  });
+
+  test('coletor não aplica trava (403) e motivo é obrigatório (400)', async () => {
+    const lpn = await unidade('C');
+    assert.equal((await chamar(coletor, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_AVARIA', motivo: 'x' })).status, 403);
+    assert.equal((await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_AVARIA' })).status, 400);
+  });
+});
+
+describe('baixar trava (R-05)', () => {
+  test('operador baixa trava comum e o contador desce', async () => {
+    const lpn = await unidade('D');
+    const { body } = await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_AVARIA', motivo: 'avaria' });
+    const r = await chamar(operador, 'POST', `/locks/${body.id}/release`, { motivo: 'reembalado' });
+    assert.equal(r.status, 200);
+    assert.equal(await contador(lpn), 0);
+  });
+
+  test('trava de órgão: operador não baixa; coordenador precisa de evidência', async () => {
+    const lpn = await unidade('E');
+    const { body } = await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_RFB', referencia: 'RFB-9', motivo: 'retenção' });
+    assert.equal((await chamar(operador, 'POST', `/locks/${body.id}/release`, { motivo: 'liberado' })).status, 403);
+    assert.equal((await chamar(coordenador, 'POST', `/locks/${body.id}/release`, { motivo: 'liberado' })).status, 400);
+    const ok = await chamar(coordenador, 'POST', `/locks/${body.id}/release`, { motivo: 'liberado', evidencia: 'Ofício RFB 123/2026' });
+    assert.equal(ok.status, 200);
+    assert.equal(await contador(lpn), 0);
+  });
+
+  test('lista mostra só travas ativas', async () => {
+    const lpn = await unidade('F');
+    await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_COMERCIAL', motivo: 'inadimplência' });
+    const lista = await chamar(operador, 'GET', '/locks');
+    assert.ok(lista.body.some((t) => t.lpn === lpn && t.tipo === 'BLOQ_COMERCIAL'));
+  });
+});

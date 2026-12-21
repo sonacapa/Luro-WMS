@@ -5,6 +5,7 @@ import {
   buscarColetor, consultarPosicao, enderecarLpn, listarQuadras, separarEtiqueta, sugestoesPosicao, sugestoesSeparacao, transferirLpn,
 } from '../api/coletor.js';
 import { VisaoCarregar, VisaoInicio, mensagemDe } from './ColetorCarregamento.jsx';
+import { aplicarTrava } from '../api/travas.js';
 import '../styles/coletor.css';
 
 const ABAS = [
@@ -283,7 +284,33 @@ function VisaoTransferir({ token, onResultado }) {
   );
 }
 
-function VisaoBuscar({ token, onResultado }) {
+const TIPOS_TRAVA = [['BLOQ_AVARIA', 'Avaria'], ['BLOQ_RFB', 'Receita Federal'], ['BLOQ_ANVISA', 'ANVISA'], ['BLOQ_MAPA', 'MAPA'], ['BLOQ_DTA', 'DTA'], ['BLOQ_LACRE', 'Lacre'], ['BLOQ_COMERCIAL', 'Comercial']];
+
+// Bloqueio rápido de uma etiqueta pelo coletor (a baixa é feita no painel, módulo Travas).
+function BloquearEtiqueta({ token, lpn, onResultado, onFeito }) {
+  const [tipo, setTipo] = useState('BLOQ_AVARIA');
+  const [motivo, setMotivo] = useState('');
+  async function enviar() {
+    if (!motivo.trim()) return onResultado({ ok: false, texto: 'Informe o motivo do bloqueio.' });
+    try {
+      await aplicarTrava(token, lpn, { tipo, motivo });
+      onResultado({ ok: true, texto: `Etiqueta ${lpn} bloqueada.` });
+      onFeito();
+    } catch (error) { onResultado({ ok: false, texto: mensagemDe(error) }); }
+  }
+  return (
+    <div className="col-acoes">
+      <select className="col-input" value={tipo} onChange={(e) => setTipo(e.target.value)} aria-label="Tipo de bloqueio">
+        {TIPOS_TRAVA.map(([v, r]) => <option key={v} value={v}>{r}</option>)}
+      </select>
+      <input className="col-input" placeholder="Motivo do bloqueio" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+      <button type="button" className="col-botao" onClick={enviar}>Bloquear etiqueta</button>
+    </div>
+  );
+}
+
+function VisaoBuscar({ token, podeTravar, onResultado }) {
+  const [bloqueando, setBloqueando] = useState(null);
   const [termo, setTermo] = useState('');
   const [itens, setItens] = useState(null);
   const ref = useRef(null);
@@ -314,6 +341,12 @@ function VisaoBuscar({ token, onResultado }) {
               <strong>{item.lpn}</strong>
               <span>Posição: {item.endereco ?? 'sem posição'}</span>
               <span>Regime: {item.regime} · Status: {item.status}{item.lote ? ` · Lote ${item.lote}` : ''}</span>
+              {podeTravar && bloqueando !== item.lpn && (
+                <button type="button" className="col-botao col-botao--secundario" onClick={() => setBloqueando(item.lpn)}>Bloquear</button>
+              )}
+              {podeTravar && bloqueando === item.lpn && (
+                <BloquearEtiqueta token={token} lpn={item.lpn} onResultado={onResultado} onFeito={() => setBloqueando(null)} />
+              )}
             </li>
           ))}
         </ul>
@@ -335,7 +368,7 @@ export function ColetorScreen({ session, onExit }) {
     separar: <VisaoSeparar token={token} onResultado={setResultado} />,
     enderecar: <VisaoEnderecar token={token} onResultado={setResultado} />,
     transferir: <VisaoTransferir token={token} onResultado={setResultado} />,
-    buscar: <VisaoBuscar token={token} onResultado={setResultado} />,
+    buscar: <VisaoBuscar token={token} podeTravar={['OPERADOR', 'COORDENADOR', 'ADMIN'].includes(session.user.role)} onResultado={setResultado} />,
   };
 
   return (

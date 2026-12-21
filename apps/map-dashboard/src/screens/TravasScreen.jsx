@@ -1,0 +1,116 @@
+// Travas (bloqueios): aplicar por etiqueta e baixar com motivo. Trava de órgão (RFB, ANVISA, MAPA)
+// só é baixada por coordenador ou administrador, com evidência (regra R-05).
+import { useCallback, useEffect, useState } from 'react';
+import { ApiError } from '../api/client.js';
+import { aplicarTrava, baixarTrava, listarTravas } from '../api/travas.js';
+import '../styles/usuarios.css';
+
+const TIPOS = [
+  ['BLOQ_RFB', 'Receita Federal'], ['BLOQ_ANVISA', 'ANVISA'], ['BLOQ_MAPA', 'MAPA'], ['BLOQ_DTA', 'DTA'],
+  ['BLOQ_AVARIA', 'Avaria'], ['BLOQ_LACRE', 'Lacre'], ['BLOQ_COMERCIAL', 'Comercial'],
+];
+const DE_ORGAO = ['BLOQ_RFB', 'BLOQ_ANVISA', 'BLOQ_MAPA'];
+const rotulo = (tipo) => TIPOS.find(([t]) => t === tipo)?.[1] ?? tipo;
+const mensagem = (e) => (e instanceof ApiError ? e.message : 'Não foi possível concluir a operação.');
+
+function NovaTrava({ token, onFeito, onErro }) {
+  const [dados, setDados] = useState({ lpn: '', tipo: 'BLOQ_AVARIA', referencia: '', motivo: '', evidencia: '' });
+  const alterar = (c) => (e) => setDados((d) => ({ ...d, [c]: e.target.value }));
+  async function enviar(e) {
+    e.preventDefault();
+    try {
+      await aplicarTrava(token, dados.lpn.trim().toUpperCase(), {
+        tipo: dados.tipo, referencia: dados.referencia, motivo: dados.motivo, evidencia: dados.evidencia,
+      });
+      setDados((d) => ({ ...d, lpn: '', referencia: '', motivo: '', evidencia: '' }));
+      onFeito();
+    } catch (error) { onErro(mensagem(error)); }
+  }
+  return (
+    <section className="usr-card">
+      <h2>Aplicar trava</h2>
+      <form className="usr-form-grid" onSubmit={enviar} autoComplete="off">
+        <label className="usr-field">Etiqueta (LPN)<input className="usr-input" value={dados.lpn} onChange={alterar('lpn')} required /></label>
+        <label className="usr-field">Tipo
+          <select className="usr-input" value={dados.tipo} onChange={alterar('tipo')}>
+            {TIPOS.map(([v, r]) => <option key={v} value={v}>{r}</option>)}
+          </select>
+        </label>
+        <label className="usr-field">Referência (nº do processo)<input className="usr-input" value={dados.referencia} onChange={alterar('referencia')} /></label>
+        <label className="usr-field">Motivo<input className="usr-input" value={dados.motivo} onChange={alterar('motivo')} required /></label>
+        <button type="submit" className="usr-btn usr-btn--primario">Aplicar</button>
+      </form>
+    </section>
+  );
+}
+
+function LinhaTrava({ trava, token, podeOrgao, onFeito, onErro }) {
+  const [abrir, setAbrir] = useState(false);
+  const [motivo, setMotivo] = useState('');
+  const [evidencia, setEvidencia] = useState('');
+  const orgao = DE_ORGAO.includes(trava.tipo);
+  async function baixar(e) {
+    e.preventDefault();
+    try { await baixarTrava(token, trava.id, { motivo, evidencia }); onFeito(); } catch (error) { onErro(mensagem(error)); }
+  }
+  return (
+    <tr>
+      <td data-rotulo="Etiqueta"><span className="usr-login">{trava.lpn}</span></td>
+      <td data-rotulo="Tipo"><span className={`usr-badge ${orgao ? 'usr-badge--pendente' : 'usr-badge--inativo'}`}>{rotulo(trava.tipo)}</span></td>
+      <td data-rotulo="Referência">{trava.referencia ?? '—'}</td>
+      <td data-rotulo="Motivo">{trava.motivo}</td>
+      <td data-rotulo="Aplicada">{trava.aplicadaPor} · {new Date(trava.aplicadaEm).toLocaleString('pt-BR')}</td>
+      <td data-rotulo="Ações">
+        {!abrir && (orgao && !podeOrgao
+          ? <span className="usr-badge usr-badge--inativo">só coordenador baixa</span>
+          : <button type="button" className="usr-btn usr-btn--secundario" onClick={() => setAbrir(true)}>Baixar</button>)}
+        {abrir && (
+          <form className="usr-acoes" onSubmit={baixar}>
+            <input className="usr-input" placeholder="Motivo da baixa" value={motivo} onChange={(e) => setMotivo(e.target.value)} required />
+            <input className="usr-input" placeholder={orgao ? 'Evidência (obrigatória)' : 'Evidência (opcional)'} value={evidencia}
+              onChange={(e) => setEvidencia(e.target.value)} required={orgao} />
+            <button type="submit" className="usr-btn usr-btn--primario">Confirmar</button>
+            <button type="button" className="usr-btn usr-btn--secundario" onClick={() => setAbrir(false)}>Cancelar</button>
+          </form>
+        )}
+      </td>
+    </tr>
+  );
+}
+
+export function TravasScreen({ session, onBack, onSessionExpired }) {
+  const [travas, setTravas] = useState([]);
+  const [erro, setErro] = useState('');
+  const podeOrgao = ['COORDENADOR', 'ADMIN'].includes(session.user.role);
+  const podeAplicar = ['OPERADOR', 'COORDENADOR', 'ADMIN'].includes(session.user.role);
+
+  const carregar = useCallback(async () => {
+    try { setTravas(await listarTravas(session.token)); setErro(''); } catch (error) {
+      if (error instanceof ApiError && error.status === 401) return onSessionExpired();
+      setErro(mensagem(error));
+    }
+  }, [session.token, onSessionExpired]);
+  useEffect(() => { carregar(); }, [carregar]);
+
+  return (
+    <main className="usr-page">
+      <header className="usr-header">
+        <h1>Travas</h1>
+        <button type="button" className="usr-btn usr-btn--secundario" onClick={onBack}>Voltar</button>
+      </header>
+      {podeAplicar && <NovaTrava token={session.token} onFeito={carregar} onErro={setErro} />}
+      {erro && <p className="usr-aviso usr-aviso--erro" role="alert">{erro}</p>}
+      <section className="usr-card" style={{ padding: 0, overflow: 'hidden' }}>
+        <table className="usr-tabela">
+          <thead><tr><th>Etiqueta</th><th>Tipo</th><th>Referência</th><th>Motivo</th><th>Aplicada</th><th>Ações</th></tr></thead>
+          <tbody>
+            {travas.length === 0 && <tr><td colSpan={6} className="usr-aviso">Nenhuma trava ativa.</td></tr>}
+            {travas.map((t) => (
+              <LinhaTrava key={t.id} trava={t} token={session.token} podeOrgao={podeOrgao} onFeito={carregar} onErro={setErro} />
+            ))}
+          </tbody>
+        </table>
+      </section>
+    </main>
+  );
+}
