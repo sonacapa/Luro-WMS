@@ -143,7 +143,7 @@ export async function login({ login: loginName, password, deviceId = null }) {
 // Devolve o usuário dono do token, ou null se o token for inválido, expirado, revogado ou o usuário estiver inativo.
 export async function findSessionUser(token) {
   const { rows } = await pool.query(
-    `SELECT u.login, u.full_name, u.role, s.id AS session_id
+    `SELECT u.id AS user_id, u.login, u.full_name, u.role, s.id AS session_id
      FROM app_sessions s
      JOIN app_users u ON u.id = s.user_id
      WHERE s.token_hash = $1

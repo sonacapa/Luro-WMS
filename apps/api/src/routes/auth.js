@@ -3,6 +3,8 @@ import { Router } from 'express';
 import { DomainError } from '../http/problem.js';
 import { requireAuth } from '../auth/middleware.js';
 import { deviceIsRegistered, login, publicUser, revokeSession } from '../auth/service.js';
+import { parseSenhaPropria } from '../usuarios/input.js';
+import { trocarSenhaPropria } from '../usuarios/service.js';
 
 const LOGIN_PATTERN = /^[a-z0-9._-]{3,40}$/;
 const MAX_PASSWORD_LENGTH = 256;
@@ -55,6 +57,13 @@ export function authRouter() {
 
   router.post('/auth/logout', requireAuth, async (req, res) => {
     await revokeSession(req.auth.session_id);
+    res.status(204).end();
+  });
+
+  // Troca a própria senha. Usada no primeiro acesso (senha temporária) e quando o usuário quiser.
+  router.post('/auth/trocar-senha', requireAuth, async (req, res) => {
+    const dados = parseSenhaPropria(req.body);
+    await trocarSenhaPropria(req.auth.user_id, dados, { id: req.auth.user_id, login: req.auth.login, name: req.auth.full_name });
     res.status(204).end();
   });
 

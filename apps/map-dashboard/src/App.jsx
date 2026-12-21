@@ -4,6 +4,8 @@ import { logout as requestLogout } from './api/client.js';
 import { LayoutScreen } from './screens/LayoutScreen.jsx';
 import { LoginScreen } from './screens/LoginScreen.jsx';
 import { TvScreen } from './screens/TvScreen.jsx';
+import { TrocarSenhaScreen } from './screens/TrocarSenhaScreen.jsx';
+import { UsuariosScreen } from './screens/UsuariosScreen.jsx';
 
 const ROLE_LABELS = {
   ADMIN: 'Administrador',
@@ -25,12 +27,14 @@ const TV_ACCOUNT = 'GESTOR_TV';
 const VIEW_HOME = 'home';
 const VIEW_TV = 'tv';
 const VIEW_LAYOUT = 'layout';
+const VIEW_USUARIOS = 'usuarios';
+const VIEW_SENHA = 'senha';
 
 function roleLabel(role) {
   return ROLE_LABELS[role] ?? role;
 }
 
-function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout }) {
+function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, onOpenPassword }) {
   const role = session.user.role;
 
   async function handleLogout() {
@@ -64,6 +68,14 @@ function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout }) {
               Modo TV
             </button>
           )}
+          {role === 'ADMIN' && (
+            <button type="button" className="ghost-button" onClick={onOpenUsers}>
+              Usuários
+            </button>
+          )}
+          <button type="button" className="ghost-button" onClick={onOpenPassword}>
+            Trocar senha
+          </button>
           <button type="button" className="ghost-button" onClick={handleLogout}>
             Sair
           </button>
@@ -71,11 +83,6 @@ function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout }) {
       </header>
 
       <main className="welcome">
-        {session.mustChangePassword && (
-          <p className="notice" role="status">
-            Troca de senha obrigatória. A tela de troca ainda está em construção.
-          </p>
-        )}
         <h1>Olá, {session.user.fullName.split(' ')[0]}</h1>
         <p>O painel do armazém será montado nas próximas etapas: visão geral, mapa e docas.</p>
       </main>
@@ -100,9 +107,19 @@ export default function App() {
   const openTv = useCallback(() => setView(VIEW_TV), []);
   const openLayout = useCallback(() => setView(VIEW_LAYOUT), []);
   const goHome = useCallback(() => setView(VIEW_HOME), []);
+  const openUsers = useCallback(() => setView(VIEW_USUARIOS), []);
+  const openPassword = useCallback(() => setView(VIEW_SENHA), []);
+  const passwordChanged = useCallback(() => {
+    setSession((atual) => (atual ? { ...atual, mustChangePassword: false } : atual));
+    setView(VIEW_HOME);
+  }, []);
 
   if (!session) {
     return <LoginScreen onSignedIn={handleSignedIn} />;
+  }
+
+  if (session.mustChangePassword) {
+    return <TrocarSenhaScreen token={session.token} obrigatoria onDone={passwordChanged} />;
   }
 
   if (view === VIEW_TV) {
@@ -120,12 +137,22 @@ export default function App() {
     return <LayoutScreen session={session} onBack={goHome} />;
   }
 
+  if (view === VIEW_USUARIOS && session.user.role === 'ADMIN') {
+    return <UsuariosScreen session={session} onBack={goHome} onSessionExpired={endSession} />;
+  }
+
+  if (view === VIEW_SENHA) {
+    return <TrocarSenhaScreen token={session.token} onDone={goHome} onCancel={goHome} />;
+  }
+
   return (
     <HomeScreen
       session={session}
       onLogout={endSession}
       onOpenTv={openTv}
       onOpenLayout={openLayout}
+      onOpenUsers={openUsers}
+      onOpenPassword={openPassword}
     />
   );
 }
