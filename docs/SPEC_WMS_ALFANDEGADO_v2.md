@@ -1,7 +1,8 @@
-# LuRo WMS (armazém alfandegado 3PL): Especificação v2
+# LuRo WMS (armazém alfandegado 3PL): Especificação v3.1
 
 Evolução da especificação inicial (v1). Inclui as correções de integridade, a modelagem dinâmica de prateleiras (ruas, racks, níveis e posições), o painel desktop com mapa 2D e 3D, e o coletor PWA para Zebra.
 
+Versão 3.1: integra o fluxo aduaneiro completo (anexo A, `docs/fluxo-wms-alfandegado.md`) à especificação. Entram a fronteira com o YARD por 6 eventos (seção 3.4), a vistoria de 7 pontos, a câmera RFB por doca, a retificação `tipoOperacao = R`, a Outbox para a API-Recintos e os estados propostos (seção 7.3). Pontos que dependem de decisão ficam marcados como `[DECISÃO]` e listados na seção 16 (itens 16 a 20). A integração aduaneira deixa de estar fora de escopo.
 Versão 3.0: seção 9.2 com busca unificada por LPN, endereço ou lote, filtro por agendamento, metas para 10.000 posições e operação com empilhadeiras; nova decisão em aberto sobre equipamentos (item 15).
 
 Versão 2.9: nome do sistema definido como LuRo WMS, com logo na pasta `branding/` (verificação de marca pendente).
@@ -64,7 +65,7 @@ Sistema de WMS para armazém alfandegado operado em modelo 3PL, com:
 - **Bloqueios múltiplos simultâneos** por unidade (DTA, RFB, MAPA, ANVISA, avaria, lacre, comercial).
 - **Trilha de auditoria** imutável para a aplicação.
 
-Fora de escopo nesta versão: faturamento completo (apenas os dados base), integração automática com sistemas aduaneiros (ver seção 16) e roteirização de empilhadeiras.
+Fora de escopo nesta versão: faturamento completo (apenas os dados base), roteirização de empilhadeiras. A integração aduaneira (YARD e API-Recintos) entra nesta versão como requisito (seção 3.4), com os pontos em aberto na seção 16.
 
 ---
 
@@ -141,6 +142,35 @@ Regras do layout:
 - Prateleiras são modeladas com **níveis** (N01 a Nxx) e **posições** (P01 a Pxx). Cada posição tem `capacity_kg`, `width_m`, `depth_m`, `height_m`.
 - Posição pode ser **bloqueada de forma permanente** (manutenção, rack danificado) sem usar a trava de unidade. Usar `is_active = false` na posição.
 - Um rack pode ter **posições alfandegadas e não alfandegadas** apenas se a zona for diferente. A alfandegagem é atributo da **zona**, não da posição (ver regra R-03).
+
+---
+
+### 3.4 Integração aduaneira e fronteira com o YARD
+
+O WMS não gerencia portaria, balança rodoviária nem pilha de contêineres no pátio. A troca com o YARD acontece somente por 6 eventos:
+
+| # | Direção | Evento | Papel no ciclo |
+|---|---------|--------|----------------|
+| 1 | YARD → WMS | `unidade_liberada_doca` | Contêiner cheio ou caminhão DTA de entrada encostado na doca. |
+| 2 | WMS → YARD | `unidade_desovada_vazia` | Contêiner mudou de cheio para vazio após a vistoria de 7 pontos, ou caminhão DTA descarregado. |
+| 3 | YARD → WMS | `veiculo_chegou_terminal` | Veículo agendado fez check-in na portaria (`NO_TERMINAL`). |
+| 4 | WMS → YARD | `veiculo_liberado_gate_out` | Carregamento 100% na doca, NF-e e lacre DTA validados, carregamento-lotes enfileirado. |
+| 5 | YARD → WMS | `veiculo_gateout_rejeitado` | Exceção: balança ou portaria acusou divergência ou bloqueio. O caminhão volta à doca. |
+| 6 | YARD → WMS | `veiculo_gateout_confirmado` | Caminhão cruzou a cancela. Baixa definitiva do estoque ativo para o histórico imutável. |
+
+Regras de integração (todas gravadas na mesma transação quando o WMS for a origem):
+
+- **Câmera RFB por doca:** o coletor bloqueia o início da desova se a câmera vinculada à doca estiver offline. `[DECISÃO]` item 17.
+- **Anti-mistura:** 1 LPN = 1 lote = 1 BL. Nunca dois BLs ou dois lotes na mesma etiqueta.
+- **Vistoria de 7 pontos:** contêiner só muda de cheio para vazio após 100% dos BLs desovados e registro fotográfico dos 7 pontos. Caminhão DTA exige foto da carroceria vazia.
+- **Bloqueios em duas etapas:** o agendamento só é criado sem bloqueio aduaneiro ou financeiro, e a cada LPN bipada no carregamento a regra é validada de novo (hard-stop com putaway reverso).
+- **Lacre:** obrigatório somente em saída sob regime DTA. Saídas por DI/DUIMP não exigem lacre RFB. `[DECISÃO]` item 16.
+- **Carregamento 100%:** o coletor não encerra enquanto a quantidade bipada for menor que a prevista.
+- **API-Recintos:** transmissão assíncrona por fila persistente (Outbox), com contingência offline e sincronismo NTP. Proibido DELETE: correções só com `tipoOperacao = "R"` (retificação). A baixa do estoque ativo só acontece após `veiculo_gateout_confirmado`.
+- **Retenção do histórico:** o registro baixado fica no histórico imutável por no mínimo 5 anos (seção 12.4).
+- **Relógio de abandono:** 60, 75, 85 e 90 dias por unidade, com alerta ao gestor. Prazos a validar pelo jurídico. `[DECISÃO]` item 18.
+
+O detalhamento etapa a etapa (recebimento, desova, armazenagem, agendamento, separação, carregamento e gate-out) está no anexo A.
 
 ---
 
@@ -695,6 +725,18 @@ AGENDADO → NO_PATIO → EM_DOCA → CARREGANDO → CONFERIDO → FINALIZADO
 - Regra de ouro (R-04) mantida.
 - Timestamps: `loading_started_at` é gravado na primeira bipagem que muda o agendamento para `CARREGANDO`. `loading_finished_at` é gravado ao entrar em `CONFERIDO` (ou em `FINALIZADO`, se não passar por `CONFERIDO`). Esses campos alimentam os indicadores de tempo do painel TV (seção 9.5).
 
+### 7.3 Estados propostos pelo fluxo aduaneiro (`[DECISÃO]` item 19)
+
+O anexo A usa estados que não existem nas seções 7.1 e 7.2. Proposta de mapeamento, a confirmar antes de implementar:
+
+| Fluxo aduaneiro (anexo A) | Proposta nesta spec | Observação |
+|---|---|---|
+| `NO_TERMINAL` (ordem) | `NO_PATIO` do agendamento | O check-in vem do YARD (evento 3). |
+| `AGENDADA` / `NAO_SEPARADA` | `AGENDADO` e separação `NAO_SEPARADA / PARCIAL / SEPARADA` | Separação vira atributo do agendamento, não estado novo. |
+| `DESOVA_PAUSADA` (unidade) | Atributo `pausa_lacre_provisorio` da sessão de desova | Não é estado da unidade. |
+| `CARREGADA_EM_TRANSITO_SAIDA` | `CARREGADA` da unidade, com `FINALIZADO` do agendamento após `veiculo_gateout_confirmado` | Evita um estado a mais. |
+| `RETIDO_BLOQUEIO` (fechamento) | Já existe na seção 7.2 | Sem mudança. |
+
 ---
 
 ## 8. API (REST e WebSocket)
@@ -1195,6 +1237,12 @@ Confirmar com a operação e a área de compliance antes de implementar:
 13. **Lote e volume (seções 5.7.1 e 9.5):** qual a unidade da quantidade do lote (UN, caixa, kg)? O volume de cada unidade vem do cliente, do cadastro do produto ou de medição na entrada?
 14. **Encarregado de dados (DPO, art. 41 da LGPD):** definir quem exerce a função na empresa. Os prazos de retenção e o de comunicação à ANPD já estão conferidos na seção 12.4.
 15. **Empilhadeiras como equipamento:** decidir se cada empilhadeira elétrica será cadastrada como entidade própria (`equipments`), com operador atribuído, coletor fixo no veículo e rastreio de tarefas. Isso muda o modelo de dados e precisa ser decidido antes da sprint 3.
+
+16. **Lacre por regime:** o lacre DTA vale só para regime DTA, como diz o anexo A? Ou também para `IMPORTACAO`, `ENTREPOSTO` e `TRANSBORDO`? Impacta R-03 e o bloqueio por lacre.
+17. **Câmera RFB por doca:** a câmera offline bloqueia o início da desova como trava do sistema (com a API marcando o status), ou fica como controle operacional do coletor? Quem responde por essa integração?
+18. **Relógio de abandono:** os prazos de 60, 75, 85 e 90 dias e a ação em cada marco precisam de validação do jurídico antes de implementar.
+19. **Estados do fluxo aduaneiro:** aprovar o mapeamento da seção 7.3 ou manter estados separados.
+20. **Dono do YARD:** o pátio é controlado por sistema próprio da empresa, por fornecedor externo ou por planilha no piloto? Define o contrato dos 6 eventos e a sua prioridade.
 
 ---
 
