@@ -169,3 +169,17 @@ describe('GET /api/v1/tv/carregamentos/today', () => {
     assert.equal(typeof body.loadingTime.inProgressSeconds, 'number');
   });
 });
+
+describe('GET /api/v1/tv/desovas/today', () => {
+  test('gestor recebe o resumo e a lista de desovas, sem as desovas fictícias de origem', async () => {
+    const login = await createUser('GESTOR');
+    const token = await signIn(login);
+    const r = await fetch(`${baseUrl}/api/v1/tv/desovas/today`, { headers: { Authorization: `Bearer ${token}` } });
+    assert.equal(r.status, 200);
+    const body = await r.json();
+    for (const k of ['aguardandoLacre', 'emAndamento', 'lacreDivergente', 'fechadasHoje', 'volumesDeclarados', 'volumesContados']) {
+      assert.equal(typeof body.resumo[k], 'number', k);
+    }
+    assert.ok(body.desovas.every((d) => !d.masterBl.startsWith('MBL-EX-')));
+  });
+});

@@ -37,3 +37,13 @@ export async function fetchTodayLoads(token) {
   }
   return payload;
 }
+
+// Desovas de hoje (aba Desovas do modo TV).
+export async function fetchTodayDevanning(token) {
+  const response = await fetch(`${API_BASE}/tv/desovas/today`, { headers: { Authorization: `Bearer ${token}` } });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError({ status: response.status, code: payload?.code ?? 'ERRO_DESCONHECIDO', message: payload?.title ?? 'Não foi possível carregar as desovas.' });
+  }
+  return payload;
+}

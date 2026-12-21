@@ -141,3 +141,19 @@ describe('doca, não comparecimento e fechamento (R-04)', () => {
     assert.equal(rows[0].status, 'RETIDO_BLOQUEIO');
   });
 });
+
+describe('voltar status do agendamento (admin)', () => {
+  test('finalizado volta etapa por etapa até agendado, desfazendo coleta e expedição', async () => {
+    const admin = await usuario('ADMIN');
+    const lt = await lote('RV', 1);
+    const { body } = await novo(lt);
+    await carregarTudo(body.agendamento, lt, 1);
+    await chamar(coord, 'POST', `/appointments/${body.agendamento}/close`);
+    assert.equal((await chamar(coord, 'POST', `/appointments/${body.agendamento}/revert`)).status, 403);
+    const passos = [];
+    for (let i = 0; i < 4; i += 1) passos.push((await chamar(admin, 'POST', `/appointments/${body.agendamento}/revert`)).body.status);
+    assert.deepEqual(passos, ['CONFERIDO', 'CARREGANDO', 'NO_PATIO', 'AGENDADO']);
+    const { rows } = await pool.query("SELECT status FROM inventory_units WHERE lote_codigo = $1", [lt]);
+    assert.equal(rows[0].status, 'RESERVADA_CARGA');
+  });
+});

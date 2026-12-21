@@ -4,7 +4,7 @@ import { Router } from 'express';
 import { requireAuth } from '../auth/middleware.js';
 import { requireRole } from '../auth/roles.js';
 import {
-  chamarParaDoca, criarAgendamento, fecharAgendamento, listarAgendamentos, marcarNoShow, parseNovoAgendamento,
+  chamarParaDoca, criarAgendamento, fecharAgendamento, listarAgendamentos, marcarNoShow, parseNovoAgendamento, reverterAgendamento,
 } from '../agendamentos/service.js';
 
 const PAPEIS = ['COORDENADOR', 'ADMIN'];
@@ -24,5 +24,6 @@ export function agendamentosRouter() {
   });
   router.post('/appointments/:codigo/no-show', requireAuth, requireRole(...PAPEIS), async (req, res) => res.json(await marcarNoShow(codigo(req), ator(req))));
   router.post('/appointments/:codigo/close', requireAuth, requireRole(...PAPEIS), async (req, res) => res.json(await fecharAgendamento(codigo(req), ator(req))));
+  router.post('/appointments/:codigo/revert', requireAuth, requireRole('ADMIN'), async (req, res) => res.json(await reverterAgendamento(codigo(req), ator(req))));
   return router;
 }

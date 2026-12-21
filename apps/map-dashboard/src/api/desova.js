@@ -3,7 +3,8 @@ import { request } from './client.js';
 
 const chave = () => ({ 'Idempotency-Key': globalThis.crypto.randomUUID() });
 
-export const listarDesovas = (token, abertas = false) => request(`/devanning${abertas ? '?abertas=1' : ''}`, { token });
+export const listarDesovas = (token, filtro = 'todas') => request(`/devanning${filtro && filtro !== 'todas' ? `?filtro=${filtro}` : ''}`, { token });
+export const reverterDesova = (token, id) => request(`/devanning/${id}/revert`, { method: 'POST', token, body: {} });
 export const criarDesova = (token, dados) => request('/devanning', { method: 'POST', token, body: dados });
 export const detalheDesova = (token, id) => request(`/devanning/${id}`, { token });
 export const liberarLacre = (token, id, dados) => request(`/devanning/${id}/release-seal`, { method: 'POST', token, body: dados });

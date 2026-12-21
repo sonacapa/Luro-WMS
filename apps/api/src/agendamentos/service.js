@@ -79,7 +79,8 @@ export async function listarAgendamentos() {
      FROM load_appointments la
      LEFT JOIN appointment_items ai ON ai.appointment_id = la.id
      LEFT JOIN inventory_units u ON u.id = ai.unit_id
-     WHERE la.status NOT IN ('FINALIZADO', 'CANCELADO')
+     WHERE la.status <> 'CANCELADO'
+       AND (la.status <> 'FINALIZADO' OR (la.loading_finished_at AT TIME ZONE 'America/Sao_Paulo')::date = (NOW() AT TIME ZONE 'America/Sao_Paulo')::date)
      GROUP BY la.id ORDER BY la.scheduled_window_at`,
   );
   return rows;
@@ -155,5 +156,55 @@ export function fecharAgendamento(codigo, ator) {
     );
     await auditar(client, 'load_appointments', codigo, 'AGENDAMENTO_FECHADO', ator, null, { expedidas: rowCount });
     return { agendamento: codigo, resultado: 'ALLOW', mensagem: `Agendamento fechado. ${rowCount} etiqueta(s) expedida(s).` };
+  });
+}
+
+// Voltar ao status anterior (teste e correção; só administrador). Uma etapa por vez, tudo registrado na auditoria.
+export function reverterAgendamento(codigo, ator) {
+  return inTransaction(ator, async (client) => {
+    const { rows } = await client.query(
+      'SELECT id, status, called_to_dock_at FROM load_appointments WHERE appointment_code = $1 FOR UPDATE', [codigo]);
+    if (rows.length === 0) throw naoEncontrado(codigo);
+    const a = rows[0];
+    const itens = 'SELECT unit_id FROM appointment_items WHERE appointment_id = $1';
+    let para;
+    switch (a.status) {
+      case 'FINALIZADO':
+        para = 'CONFERIDO';
+        await client.query(`UPDATE inventory_units SET status = 'CARREGADA', updated_at = NOW() WHERE status = 'EXPEDIDA' AND id IN (${itens})`, [a.id]);
+        break;
+      case 'CONFERIDO':
+        para = 'CARREGANDO';
+        await client.query('UPDATE load_appointments SET loading_finished_at = NULL WHERE id = $1', [a.id]);
+        break;
+      case 'CARREGANDO':
+        para = a.called_to_dock_at ? 'EM_DOCA' : 'NO_PATIO';
+        await client.query('UPDATE appointment_items SET picked_qty = 0, picked_by = NULL, picked_at = NULL WHERE appointment_id = $1', [a.id]);
+        await client.query(`UPDATE inventory_units SET status = 'RESERVADA_CARGA', updated_at = NOW() WHERE status = 'CARREGADA' AND id IN (${itens})`, [a.id]);
+        await client.query('UPDATE load_appointments SET loading_started_at = NULL, loading_started_by = NULL, loading_finished_at = NULL WHERE id = $1', [a.id]);
+        break;
+      case 'EM_DOCA':
+        para = 'NO_PATIO';
+        await client.query('UPDATE load_appointments SET called_to_dock_at = NULL WHERE id = $1', [a.id]);
+        break;
+      case 'NO_PATIO':
+        para = 'AGENDADO';
+        await client.query('UPDATE load_appointments SET arrived_at = NULL WHERE id = $1', [a.id]);
+        break;
+      case 'NO_SHOW':
+        para = 'AGENDADO';
+        await client.query(`UPDATE inventory_units SET status = 'RESERVADA_CARGA', updated_at = NOW() WHERE status = 'DISPONIVEL' AND id IN (${itens})`, [a.id]);
+        break;
+      case 'RETIDO_BLOQUEIO': {
+        const { rows: p } = await client.query('SELECT COUNT(*) FILTER (WHERE picked_qty < expected_qty)::int AS n FROM appointment_items WHERE appointment_id = $1', [a.id]);
+        para = p[0].n > 0 ? 'CARREGANDO' : 'CONFERIDO';
+        break;
+      }
+      default:
+        throw new DomainError({ status: 409, code: 'SEM_STATUS_ANTERIOR', title: `O agendamento está ${a.status} e não tem status anterior.` });
+    }
+    await client.query('UPDATE load_appointments SET status = $2, updated_at = NOW() WHERE id = $1', [a.id, para]);
+    await auditar(client, 'load_appointments', codigo, 'AGENDAMENTO_STATUS_REVERTIDO', ator, null, { de: a.status, para });
+    return { agendamento: codigo, status: para, mensagem: `Agendamento voltou de ${a.status} para ${para}.` };
   });
 }

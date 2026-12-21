@@ -84,3 +84,40 @@ export async function getTodayLoads() {
   );
   return rows;
 }
+
+// Desovas para o modo TV: pendentes e fechadas hoje (as desovas fictícias de origem do estoque, MBL-EX-*, ficam de fora).
+export async function getTodayDevanning() {
+  const { rows } = await pool.query(
+    `SELECT s.id, s.container_no AS conteiner, s.master_bl AS "masterBl", s.dock_code AS doca, s.scheduled_at AS previsto,
+            CASE s.status WHEN 'ABERTA' THEN 'AGUARDANDO_LACRE' WHEN 'DIVERGENCIA' THEN 'LACRE_DIVERGENTE'
+                          WHEN 'EM_ANDAMENTO' THEN 'EM_ANDAMENTO' WHEN 'CONCLUIDA' THEN 'FECHADA' ELSE s.status::text END AS status,
+            s.closed_at AS "fechadaEm",
+            (SELECT COUNT(*) FROM devanning_lots l WHERE l.session_id = s.id)::int AS lotes,
+            COALESCE((SELECT SUM(qty_declared) FROM devanning_lots l WHERE l.session_id = s.id), 0)::float AS declarado,
+            COALESCE((SELECT SUM(u.volumes) FROM inventory_units u WHERE u.devanning_session_id = s.id AND u.status <> 'CANCELADA'), 0)::float AS contado,
+            (SELECT COUNT(*) FROM devanning_scans d WHERE d.session_id = s.id AND NOT d.cancelada AND d.divergence_type = 'FALTA')::int AS faltas,
+            (SELECT COUNT(*) FROM devanning_scans d WHERE d.session_id = s.id AND NOT d.cancelada AND d.divergence_type = 'SOBRA')::int AS sobras,
+            (SELECT COUNT(*) FROM devanning_scans d WHERE d.session_id = s.id AND NOT d.cancelada AND d.divergence_type = 'AVARIA')::int AS avarias
+     FROM devanning_sessions s
+     WHERE s.master_bl IS NOT NULL AND s.master_bl NOT LIKE 'MBL-EX-%'
+       AND (s.status IN ('ABERTA', 'EM_ANDAMENTO', 'DIVERGENCIA')
+            OR (s.status = 'CONCLUIDA' AND (s.closed_at AT TIME ZONE 'America/Sao_Paulo')::date = (NOW() AT TIME ZONE 'America/Sao_Paulo')::date))
+     ORDER BY COALESCE(s.scheduled_at, s.opened_at)`,
+  );
+  const conta = (st) => rows.filter((r) => r.status === st).length;
+  const abertas = rows.filter((r) => r.status !== 'FECHADA');
+  return {
+    resumo: {
+      aguardandoLacre: conta('AGUARDANDO_LACRE'),
+      emAndamento: conta('EM_ANDAMENTO'),
+      lacreDivergente: conta('LACRE_DIVERGENTE'),
+      fechadasHoje: conta('FECHADA'),
+      volumesDeclarados: abertas.reduce((a, r) => a + r.declarado, 0),
+      volumesContados: abertas.reduce((a, r) => a + r.contado, 0),
+      faltas: rows.reduce((a, r) => a + r.faltas, 0),
+      sobras: rows.reduce((a, r) => a + r.sobras, 0),
+      avarias: rows.reduce((a, r) => a + r.avarias, 0),
+    },
+    desovas: rows,
+  };
+}

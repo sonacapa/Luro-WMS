@@ -6,7 +6,7 @@ import { requireRole } from '../auth/roles.js';
 import { DomainError } from '../http/problem.js';
 import {
   cancelarEtiqueta, conferirLacre, criarDesova, detalheDesova, fecharDesova, gerarEtiqueta, liberarLacre,
-  listarDesovas, parseNovaDesova, registrarDivergencia,
+  listarDesovas, parseNovaDesova, registrarDivergencia, reverterDesova,
 } from '../desova/service.js';
 
 const COORD = ['COORDENADOR', 'ADMIN'];
@@ -28,7 +28,8 @@ function chave(req) {
 
 export function desovaRouter() {
   const r = Router();
-  r.get('/devanning', requireAuth, requireRole(...LEITURA), async (req, res) => res.json(await listarDesovas({ abertas: req.query.abertas === '1' })));
+  r.get('/devanning', requireAuth, requireRole(...LEITURA), async (req, res) => res.json(await listarDesovas({ abertas: req.query.abertas === '1', filtro: req.query.filtro ?? null })));
+  r.post('/devanning/:id/revert', requireAuth, requireRole('ADMIN'), async (req, res) => res.json(await reverterDesova(idDe(req), ator(req))));
   r.post('/devanning', requireAuth, requireRole(...COORD), async (req, res) => res.status(201).json(await criarDesova(parseNovaDesova(req.body), ator(req))));
   r.get('/devanning/:id', requireAuth, requireRole(...LEITURA), async (req, res) => res.json(await detalheDesova(idDe(req))));
   r.post('/devanning/:id/release-seal', requireAuth, requireRole(...COORD), async (req, res) => res.json(await liberarLacre(idDe(req), req.body ?? {}, ator(req))));

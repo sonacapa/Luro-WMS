@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../api/client.js';
 import {
-  chamarParaDoca, criarAgendamento, fecharAgendamento, listarAgendamentosPainel, marcarNaoCompareceu,
+  chamarParaDoca, criarAgendamento, fecharAgendamento, listarAgendamentosPainel, marcarNaoCompareceu, reverterAgendamento,
 } from '../api/agendamentos.js';
 import '../styles/usuarios.css';
 
@@ -45,7 +45,7 @@ function NovoAgendamento({ token, onCriado, onErro }) {
   );
 }
 
-function Linha({ a, token, podeConduzir, onFeito, onErro }) {
+function Linha({ a, token, podeConduzir, podeReverter, onFeito, onErro }) {
   async function executar(fn, corpo) {
     try {
       const r = await fn(token, a.agendamento, corpo);
@@ -65,6 +65,9 @@ function Linha({ a, token, podeConduzir, onFeito, onErro }) {
           <div className="usr-acoes">
             {a.status === 'AGENDADO' && <button type="button" className="usr-btn usr-btn--perigo" onClick={() => executar(marcarNaoCompareceu)}>Não compareceu</button>}
             {a.status === 'NO_PATIO' && <button type="button" className="usr-btn usr-btn--secundario" onClick={() => executar(chamarParaDoca, { doca: a.doca })}>Chamar para doca</button>}
+            {podeReverter && a.status !== 'AGENDADO' && (
+              <button type="button" className="usr-btn usr-btn--secundario" onClick={() => window.confirm(`Voltar ${a.agendamento} ao status anterior?`) && executar(reverterAgendamento)}>Voltar status</button>
+            )}
             {['CARREGANDO', 'CONFERIDO', 'RETIDO_BLOQUEIO'].includes(a.status) && (
               <button type="button" className="usr-btn usr-btn--primario" onClick={() => executar(fecharAgendamento)}>Fechar e expedir</button>
             )}
@@ -79,6 +82,7 @@ export function AgendamentosScreen({ session, onBack, onSessionExpired }) {
   const [lista, setLista] = useState([]);
   const [aviso, setAviso] = useState({ tipo: '', texto: '' });
   const podeConduzir = ['COORDENADOR', 'ADMIN'].includes(session.user.role);
+  const podeReverter = session.user.role === 'ADMIN';
 
   const carregar = useCallback(async () => {
     try { setLista(await listarAgendamentosPainel(session.token)); } catch (error) {
@@ -104,7 +108,7 @@ export function AgendamentosScreen({ session, onBack, onSessionExpired }) {
           <thead><tr><th>Agendado</th><th>Placa</th><th>Transportadora</th><th>Doca</th><th>Status</th><th>Etiquetas</th><th>Ações</th></tr></thead>
           <tbody>
             {lista.length === 0 && <tr><td colSpan={7} className="usr-aviso">Nenhum agendamento aberto.</td></tr>}
-            {lista.map((a) => <Linha key={a.agendamento} a={a} token={session.token} podeConduzir={podeConduzir} onFeito={ok} onErro={erro} />)}
+            {lista.map((a) => <Linha key={a.agendamento} a={a} token={session.token} podeConduzir={podeConduzir} podeReverter={podeReverter} onFeito={ok} onErro={erro} />)}
           </tbody>
         </table>
       </section>

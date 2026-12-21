@@ -101,9 +101,9 @@ async function lotesComProgresso(executor, sessionId) {
             l.qty_declared::float AS declarado, l.especie, l.dta_number AS dta,
             COALESCE((SELECT SUM(u.volumes) FROM inventory_units u WHERE u.devanning_lot_id = l.id AND u.status <> 'CANCELADA'), 0)::float AS contado,
             COALESCE((SELECT COUNT(*) FROM inventory_units u WHERE u.devanning_lot_id = l.id AND u.status <> 'CANCELADA'), 0)::int AS etiquetas,
-            COALESCE((SELECT SUM(qty_counted) FROM devanning_scans d WHERE d.lot_id = l.id AND d.divergence_type = 'FALTA'), 0)::float AS faltas,
-            COALESCE((SELECT SUM(qty_counted) FROM devanning_scans d WHERE d.lot_id = l.id AND d.divergence_type = 'SOBRA'), 0)::float AS sobras,
-            COALESCE((SELECT SUM(qty_counted) FROM devanning_scans d WHERE d.lot_id = l.id AND d.divergence_type = 'AVARIA'), 0)::float AS avarias
+            COALESCE((SELECT SUM(qty_counted) FROM devanning_scans d WHERE d.lot_id = l.id AND NOT d.cancelada AND d.divergence_type = 'FALTA'), 0)::float AS faltas,
+            COALESCE((SELECT SUM(qty_counted) FROM devanning_scans d WHERE d.lot_id = l.id AND NOT d.cancelada AND d.divergence_type = 'SOBRA'), 0)::float AS sobras,
+            COALESCE((SELECT SUM(qty_counted) FROM devanning_scans d WHERE d.lot_id = l.id AND NOT d.cancelada AND d.divergence_type = 'AVARIA'), 0)::float AS avarias
      FROM devanning_lots l WHERE l.session_id = $1 ORDER BY l.house_bl`,
     [sessionId],
   );
@@ -117,16 +117,19 @@ async function lotesComProgresso(executor, sessionId) {
 const STATUS_SESSAO = `CASE s.status WHEN 'ABERTA' THEN 'AGUARDANDO_LACRE' WHEN 'DIVERGENCIA' THEN 'LACRE_DIVERGENTE'
                          WHEN 'EM_ANDAMENTO' THEN 'EM_ANDAMENTO' WHEN 'CONCLUIDA' THEN 'FECHADA' ELSE s.status::text END`;
 
-export async function listarDesovas({ abertas = false } = {}) {
+export async function listarDesovas({ abertas = false, filtro = null } = {}) {
+  const situacao = abertas || filtro === 'pendentes'
+    ? "AND s.status IN ('ABERTA', 'EM_ANDAMENTO', 'DIVERGENCIA')"
+    : filtro === 'fechadas' ? "AND s.status = 'CONCLUIDA'" : '';
   const { rows } = await pool.query(
     `SELECT s.id, s.container_no AS conteiner, s.master_bl AS "masterBl", s.dock_code AS doca, s.scheduled_at AS previsto,
             s.opened_at AS "criadaEm", ${STATUS_SESSAO} AS status, s.seal_condition AS "condicaoLacre",
             (SELECT COUNT(*) FROM devanning_lots l WHERE l.session_id = s.id)::int AS lotes,
             COALESCE((SELECT SUM(qty_declared) FROM devanning_lots l WHERE l.session_id = s.id), 0)::float AS declarado,
             COALESCE((SELECT SUM(u.volumes) FROM inventory_units u WHERE u.devanning_session_id = s.id AND u.devanning_lot_id IS NOT NULL AND u.status <> 'CANCELADA'), 0)::float AS contado,
-            (SELECT COUNT(*) FROM devanning_scans d WHERE d.session_id = s.id)::int AS divergencias
+            (SELECT COUNT(*) FROM devanning_scans d WHERE d.session_id = s.id AND NOT d.cancelada)::int AS divergencias
      FROM devanning_sessions s
-     WHERE s.master_bl IS NOT NULL ${abertas ? "AND s.status IN ('ABERTA', 'EM_ANDAMENTO', 'DIVERGENCIA')" : ''}
+     WHERE s.master_bl IS NOT NULL ${situacao}
      ORDER BY COALESCE(s.scheduled_at, s.opened_at) DESC
      LIMIT 200`,
   );
@@ -148,7 +151,7 @@ export async function detalheDesova(id) {
   const { rows: divergencias } = await pool.query(
     `SELECT d.id, l.house_bl AS "houseBl", d.divergence_type AS tipo, d.qty_counted::float AS quantidade, d.notes AS observacao,
             NULLIF(d.lpn, '-') AS etiqueta, d.scanned_by AS "registradaPor", d.scanned_at AS "registradaEm"
-     FROM devanning_scans d LEFT JOIN devanning_lots l ON l.id = d.lot_id WHERE d.session_id = $1 ORDER BY d.scanned_at DESC`,
+     FROM devanning_scans d LEFT JOIN devanning_lots l ON l.id = d.lot_id WHERE d.session_id = $1 AND NOT d.cancelada ORDER BY d.scanned_at DESC`,
     [id],
   );
   const { rows: etiquetas } = await pool.query(
@@ -351,5 +354,45 @@ export function fecharDesova(id, { justificativa }, ator) {
     await auditar(client, 'devanning_sessions', s.container_no, 'DESOVA_FECHADA', ator, null, { justificativa: just });
     const total = lotes.reduce((a, l) => a + l.contado, 0);
     return permitido(`Desova do contêiner ${s.container_no} fechada: ${total} volume(s). As etiquetas seguem para o endereçamento.`);
+  });
+}
+
+// Voltar ao status anterior (para teste e correção, só administrador). Nada é apagado:
+// - fechada -> em andamento (reabre);
+// - em andamento ou lacre divergente -> aguardando lacre: etiquetas ainda não endereçadas ficam CANCELADAS,
+//   divergências ficam canceladas e a conferência do lacre é desfeita.
+export function reverterDesova(id, ator) {
+  return inTransaction(ator, async (client) => {
+    const s = await sessaoTravada(client, id);
+    if (s.status === 'CONCLUIDA') {
+      await client.query("UPDATE devanning_sessions SET status = 'EM_ANDAMENTO', closed_at = NULL, closed_by = NULL, close_justification = NULL WHERE id = $1", [id]);
+      await auditar(client, 'devanning_sessions', s.container_no, 'DESOVA_STATUS_REVERTIDO', ator, null, { de: 'FECHADA', para: 'EM_ANDAMENTO' });
+      return { id, status: 'EM_ANDAMENTO', mensagem: 'Desova reaberta (em andamento).' };
+    }
+    if (s.status === 'EM_ANDAMENTO' || s.status === 'DIVERGENCIA') {
+      const { rows: enderecadas } = await client.query(
+        `SELECT COUNT(*)::int AS n FROM inventory_units
+         WHERE devanning_session_id = $1 AND status NOT IN ('DESOVA_PENDENTE', 'CANCELADA')`,
+        [id],
+      );
+      if (enderecadas[0].n > 0) {
+        throw new DomainError({ status: 409, code: 'ETIQUETAS_JA_ENDERECADAS', title: `${enderecadas[0].n} etiqueta(s) já saíram da desova (endereçadas). Volte essas etiquetas antes.` });
+      }
+      const { rows: unidades } = await client.query(
+        "SELECT id FROM inventory_units WHERE devanning_session_id = $1 AND status = 'DESOVA_PENDENTE'", [id]);
+      const ids = unidades.map((u) => u.id);
+      await client.query(
+        `UPDATE unit_locks SET is_active = FALSE, released_by = $2, released_at = NOW(), unlock_reason = 'Desova voltou para aguardando lacre'
+         WHERE unit_id = ANY($1) AND is_active`, [ids, ator.login]);
+      await client.query("UPDATE inventory_units SET status = 'CANCELADA', updated_at = NOW() WHERE id = ANY($1)", [ids]);
+      await client.query('UPDATE devanning_scans SET cancelada = TRUE WHERE session_id = $1', [id]);
+      await client.query(
+        `UPDATE devanning_sessions SET status = 'ABERTA', seal_found = NULL, seal_condition = NULL,
+           seal_released_by = NULL, seal_fiscal = NULL, seal_release_reason = NULL WHERE id = $1`, [id]);
+      await auditar(client, 'devanning_sessions', s.container_no, 'DESOVA_STATUS_REVERTIDO', ator, null,
+        { de: s.status === 'DIVERGENCIA' ? 'LACRE_DIVERGENTE' : 'EM_ANDAMENTO', para: 'AGUARDANDO_LACRE', etiquetasCanceladas: ids.length });
+      return { id, status: 'AGUARDANDO_LACRE', mensagem: `Desova voltou para aguardando lacre. ${ids.length} etiqueta(s) cancelada(s).` };
+    }
+    throw new DomainError({ status: 409, code: 'SEM_STATUS_ANTERIOR', title: 'A desova já está no início (aguardando lacre).' });
   });
 }

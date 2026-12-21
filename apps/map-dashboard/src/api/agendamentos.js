@@ -8,3 +8,4 @@ const acao = (nome) => (token, codigo, corpo = {}) =>
 export const chamarParaDoca = acao('call-to-dock');
 export const marcarNaoCompareceu = acao('no-show');
 export const fecharAgendamento = acao('close');
+export const reverterAgendamento = acao('revert');

@@ -220,3 +220,27 @@ describe('cadeia completa com o mesmo código de etiqueta', () => {
     for (const acao of ['ETIQUETA_GERADA_DESOVA', 'ENDERECADA', 'ETIQUETA_COLETADA']) assert.ok(acoes.includes(acao), acao);
   });
 });
+
+describe('voltar status da desova (admin)', () => {
+  test('fechada volta para em andamento e depois para aguardando lacre, cancelando etiquetas sem apagar', async () => {
+    const admin = await usuario('ADMIN');
+    const { body } = await novaDesova([{ houseBl: 'HBL-RV', ceHouse: 'C', consignatario: 'X', regime: 'NACIONAL', quantidade: 1 }]);
+    await chamar(conferente, 'POST', `/collector/desovas/${body.id}/lacre`, { lacre: 'LACRE123' }, true);
+    const d = await chamar(coord, 'GET', `/devanning/${body.id}`);
+    const et = await chamar(conferente, 'POST', `/collector/desovas/${body.id}/etiquetas`, { loteId: d.body.lotes[0].id, volumes: 1 }, true);
+    await chamar(coord, 'POST', `/devanning/${body.id}/close`, {});
+    assert.equal((await chamar(coord, 'POST', `/devanning/${body.id}/revert`)).status, 403, 'só admin volta status');
+    const r1 = await chamar(admin, 'POST', `/devanning/${body.id}/revert`);
+    assert.equal(r1.body.status, 'EM_ANDAMENTO');
+    const r2 = await chamar(admin, 'POST', `/devanning/${body.id}/revert`);
+    assert.equal(r2.body.status, 'AGUARDANDO_LACRE');
+    const { rows } = await pool.query('SELECT status FROM inventory_units WHERE lpn = $1', [et.body.etiqueta]);
+    assert.equal(rows[0].status, 'CANCELADA');
+    assert.equal((await chamar(admin, 'POST', `/devanning/${body.id}/revert`)).status, 409, 'não há status antes de aguardando lacre');
+  });
+
+  test('lista filtra pendentes', async () => {
+    const lista = await chamar(coord, 'GET', '/devanning?filtro=pendentes');
+    assert.ok(lista.body.every((s) => s.status !== 'FECHADA'));
+  });
+});

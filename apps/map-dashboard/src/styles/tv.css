@@ -55,3 +55,9 @@
 .tv__status { margin: 0; font-size: 20px; color: #8a83a3; }
 .tv__status--error { color: #b42318; }
 .tv__exit { font: inherit; font-size: 18px; padding: 10px 18px; border-radius: 12px; border: 1.5px solid #e4e0f2; background: #fff; color: #54489a; cursor: pointer; }
+
+.tv-abas { display: flex; gap: 12px; margin-top: -6px; }
+.tv-aba { font: inherit; font-size: 22px; font-weight: 700; padding: 10px 26px; border-radius: 999px; border: 2px solid #e4e0f2; background: #fff; color: #6b6280; cursor: pointer; }
+.tv-aba--ativa { background: #7a68c4; border-color: #7a68c4; color: #fff; }
+.tv-vehicles--4 { grid-template-columns: repeat(4, 1fr); }
+.tv-resumo--2 { grid-template-columns: 1fr 1.2fr; }

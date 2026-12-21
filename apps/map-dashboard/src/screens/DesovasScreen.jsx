@@ -1,7 +1,8 @@
 // Desovas (painel): criar a desova do contêiner com os lotes (BL house), acompanhar a contagem e fechar.
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../api/client.js';
-import { criarDesova, detalheDesova, fecharDesova, liberarLacre, listarDesovas } from '../api/desova.js';
+import { criarDesova, detalheDesova, fecharDesova, liberarLacre, listarDesovas, reverterDesova } from '../api/desova.js';
+import { ajudaConteiner } from '../utils/conteiner.js';
 import '../styles/usuarios.css';
 
 const REGIMES = ['DTA', 'IMPORTACAO', 'ENTREPOSTO', 'TRANSBORDO', 'NACIONAL'];
@@ -33,7 +34,9 @@ function NovaDesova({ token, onCriada, onErro }) {
       <h2>Nova desova</h2>
       <form onSubmit={enviar} autoComplete="off" className="dsv-form">
         <div className="usr-form-grid usr-form-grid--agenda">
-          <label className="usr-field">Contêiner<input className="usr-input" value={d.conteiner} onChange={alterar('conteiner')} required placeholder="MSCU1234503" /></label>
+          <label className="usr-field">Contêiner<input className="usr-input" value={d.conteiner} onChange={alterar('conteiner')} required placeholder="MSCU1234503" />
+            {d.conteiner && <small className={ajudaConteiner(d.conteiner).ok ? 'dsv-ok' : 'dsv-erro'}>{ajudaConteiner(d.conteiner).texto}</small>}
+          </label>
           <label className="usr-field">BL master<input className="usr-input" value={d.masterBl} onChange={alterar('masterBl')} required /></label>
           <label className="usr-field">CE-Mercante master<input className="usr-input" value={d.ceMaster} onChange={alterar('ceMaster')} required /></label>
           <label className="usr-field">Lacre de origem (armador)<input className="usr-input" value={d.lacreOrigem} onChange={alterar('lacreOrigem')} required /></label>
@@ -65,7 +68,7 @@ function NovaDesova({ token, onCriada, onErro }) {
   );
 }
 
-function Detalhe({ token, id, podeConduzir, onAviso, onVoltar }) {
+function Detalhe({ token, id, podeConduzir, podeReverter, onAviso, onVoltar }) {
   const [d, setD] = useState(null);
   const [fiscal, setFiscal] = useState('');
   const [motivo, setMotivo] = useState('');
@@ -73,6 +76,11 @@ function Detalhe({ token, id, podeConduzir, onAviso, onVoltar }) {
   const carregar = useCallback(() => detalheDesova(token, id).then(setD).catch((e) => onAviso('erro', mensagem(e))), [token, id, onAviso]);
   useEffect(() => { carregar(); }, [carregar]);
   if (!d) return <p className="usr-aviso">Carregando…</p>;
+
+  async function reverter() {
+    if (!window.confirm('Voltar esta desova ao status anterior? Etiquetas ainda não endereçadas serão canceladas (ficam no histórico).')) return;
+    try { const r = await reverterDesova(token, id); onAviso('info', r.mensagem); carregar(); } catch (error) { onAviso('erro', mensagem(error)); }
+  }
 
   async function liberar(e) {
     e.preventDefault();
@@ -91,7 +99,10 @@ function Detalhe({ token, id, podeConduzir, onAviso, onVoltar }) {
       <section className="usr-card">
         <div className="usr-header">
           <h2>{d.conteiner} · {STATUS[d.status] ?? d.status}</h2>
-          <button type="button" className="usr-btn usr-btn--secundario" onClick={onVoltar}>Voltar à lista</button>
+          <div className="usr-acoes">
+            {podeReverter && d.status !== 'AGUARDANDO_LACRE' && <button type="button" className="usr-btn usr-btn--perigo" onClick={reverter}>Voltar status anterior</button>}
+            <button type="button" className="usr-btn usr-btn--secundario" onClick={onVoltar}>Voltar à lista</button>
+          </div>
         </div>
         <p className="usr-aviso">
           BL master {d.masterBl} · CE {d.ceMaster} · Lacre declarado {d.lacreOrigem}
@@ -151,15 +162,17 @@ export function DesovasScreen({ session, onBack, onSessionExpired }) {
   const [lista, setLista] = useState([]);
   const [aberta, setAberta] = useState(null);
   const [aviso, setAviso] = useState({ tipo: '', texto: '' });
+  const [filtro, setFiltro] = useState('pendentes');
+  const podeReverter = session.user.role === 'ADMIN';
   const podeConduzir = ['COORDENADOR', 'ADMIN'].includes(session.user.role);
   const avisar = useCallback((tipo, texto) => setAviso({ tipo, texto }), []);
 
   const carregar = useCallback(async () => {
-    try { setLista(await listarDesovas(session.token)); } catch (error) {
+    try { setLista(await listarDesovas(session.token, filtro)); } catch (error) {
       if (error instanceof ApiError && error.status === 401) return onSessionExpired();
       avisar('erro', mensagem(error));
     }
-  }, [session.token, onSessionExpired, avisar]);
+  }, [session.token, onSessionExpired, avisar, filtro]);
   useEffect(() => { carregar(); }, [carregar]);
 
   return (
@@ -170,15 +183,20 @@ export function DesovasScreen({ session, onBack, onSessionExpired }) {
       </header>
       {aviso.texto && <p className={`usr-aviso ${aviso.tipo === 'erro' ? 'usr-aviso--erro' : 'usr-aviso--info'}`} role="status">{aviso.texto}</p>}
       {aberta ? (
-        <Detalhe token={session.token} id={aberta} podeConduzir={podeConduzir} onAviso={avisar} onVoltar={() => { setAberta(null); carregar(); }} />
+        <Detalhe token={session.token} id={aberta} podeConduzir={podeConduzir} podeReverter={podeReverter} onAviso={avisar} onVoltar={() => { setAberta(null); carregar(); }} />
       ) : (
         <>
           {podeConduzir && <NovaDesova token={session.token} onCriada={(t) => { avisar('info', t); carregar(); }} onErro={(t) => avisar('erro', t)} />}
+          <div className="usr-acoes dsv-filtros" role="tablist" aria-label="Filtro">
+            {[['pendentes', 'Pendentes'], ['fechadas', 'Fechadas'], ['todas', 'Todas']].map(([v, r]) => (
+              <button key={v} type="button" role="tab" aria-selected={filtro === v} className={`usr-btn ${filtro === v ? 'usr-btn--primario' : 'usr-btn--secundario'}`} onClick={() => setFiltro(v)}>{r}</button>
+            ))}
+          </div>
           <section className="usr-card" style={{ padding: 0, overflow: 'hidden' }}>
             <table className="usr-tabela">
               <thead><tr><th>Contêiner</th><th>BL master</th><th>Doca</th><th>Status</th><th>Lotes</th><th>Contado</th><th>Divergências</th><th></th></tr></thead>
               <tbody>
-                {lista.length === 0 && <tr><td colSpan={8} className="usr-aviso">Nenhuma desova cadastrada.</td></tr>}
+                {lista.length === 0 && <tr><td colSpan={8} className="usr-aviso">{filtro === 'pendentes' ? 'Nenhum contêiner pendente de desova.' : 'Nenhuma desova neste filtro.'}</td></tr>}
                 {lista.map((s) => (
                   <tr key={s.id}>
                     <td data-rotulo="Contêiner"><span className="usr-login">{s.conteiner}</span></td>
