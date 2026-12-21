@@ -49,3 +49,23 @@
 .col-card-menu { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 22px 18px; border: 1px solid #e4e0f2; border-left: 5px solid #7a68c4; border-radius: 12px; background: #fff; font: inherit; cursor: pointer; }
 .col-card-menu strong { font-size: 1.2rem; color: #2d2753; }
 .col-card-menu small { color: #6b6280; }
+
+/* Desova no coletor (paleta LuRo: navy para ação, tom lilás para estado, vermelho só para avaria). */
+.col-card-desova { display: grid; gap: 0.7rem; background: #fff; border: 1px solid #e4e0f2; border-radius: 16px; padding: 0.95rem; }
+.col-cabeca-lote { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
+.col-cabeca-lote small { display: block; color: #6b6280; font-size: 0.8rem; }
+.col-cabeca-lote strong { color: #2d2753; font-size: 1rem; }
+.col-restam { font-size: 0.8rem; font-weight: 700; background: #efecfa; color: #2d2753; padding: 0.3rem 0.55rem; border-radius: 8px; white-space: nowrap; }
+.col-barra { height: 8px; background: #efedf7; border-radius: 999px; overflow: hidden; }
+.col-barra i { display: block; height: 100%; background: #6655b0; border-radius: 999px; }
+.col-etiqueta-tom { font-weight: 700; font-size: 0.85rem; color: #3a3266; }
+.col-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.col-seg button { min-height: 52px; border-radius: 12px; border: 1.5px solid #e4e0f2; background: #fff; color: #6b6280; font: inherit; font-weight: 700; }
+.col-seg button.on { background: #2d2753; border-color: #2d2753; color: #fff; }
+.col-seg button.on-alerta { background: #fdf3f1; border-color: #d9a8a3; color: #b42318; }
+.col-chip--ativa:disabled { opacity: 1; }
+.col-botao--perigo { background: #b42318; box-shadow: none; }
+.col-check { display: flex; justify-content: space-between; align-items: center; min-height: 52px; padding: 0 0.9rem; border-radius: 12px; border: 1px solid #e4e0f2; background: #fff; color: #1e1b4b; font: inherit; font-weight: 600; text-align: left; }
+.col-check:disabled { opacity: 0.5; }
+.col-ck { width: 26px; height: 26px; border-radius: 8px; border: 1.5px solid #b8aee0; display: grid; place-items: center; color: #fff; font-weight: 700; }
+.col-ck--on { background: #2d2753; border-color: #2d2753; }
