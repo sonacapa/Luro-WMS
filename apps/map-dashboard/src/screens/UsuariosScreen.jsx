@@ -4,6 +4,7 @@ import { ApiError } from '../api/client.js';
 import {
   atualizarUsuario, criarUsuario, excluirUsuario, listarUsuarios, redefinirSenhaUsuario,
 } from '../api/usuarios.js';
+import '../styles/usuarios.css';
 
 export const PAPEIS = [
   ['ADMIN', 'Administrador'], ['GESTOR', 'Gestor'], ['COORDENADOR', 'Coordenador'],
@@ -20,9 +21,18 @@ function rotuloPapel(role) {
   return PAPEIS.find(([valor]) => valor === role)?.[1] ?? role;
 }
 
+function SelectPapel({ value, onChange }) {
+  return (
+    <select className="usr-input" value={value} onChange={onChange}>
+      {PAPEIS.map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}
+    </select>
+  );
+}
+
 function FormularioNovo({ token, onCriado }) {
   const [dados, setDados] = useState(NOVO_VAZIO);
   const [erro, setErro] = useState('');
+  const [enviando, setEnviando] = useState(false);
 
   function alterar(campo) {
     return (evento) => setDados((anterior) => ({ ...anterior, [campo]: evento.target.value }));
@@ -31,6 +41,7 @@ function FormularioNovo({ token, onCriado }) {
   async function enviar(evento) {
     evento.preventDefault();
     if (dados.senhaInicial.length < MIN_SENHA) return setErro(`A senha inicial precisa ter ${MIN_SENHA} caracteres.`);
+    setEnviando(true);
     try {
       await criarUsuario(token, dados);
       setDados(NOVO_VAZIO);
@@ -38,64 +49,109 @@ function FormularioNovo({ token, onCriado }) {
       onCriado();
     } catch (error) {
       setErro(mensagem(error));
+    } finally {
+      setEnviando(false);
     }
   }
 
   return (
-    <form className="cartao-form" onSubmit={enviar} autoComplete="off">
+    <section className="usr-card">
       <h2>Novo usuário</h2>
-      <div className="linha-form">
-        <label>Login
-          <input value={dados.login} onChange={alterar('login')} required maxLength={40} />
+      <form className="usr-form-grid" onSubmit={enviar} autoComplete="off">
+        <label className="usr-field">Login
+          <input className="usr-input" value={dados.login} onChange={alterar('login')} required maxLength={40} />
         </label>
-        <label>Nome completo
-          <input value={dados.fullName} onChange={alterar('fullName')} required maxLength={120} />
+        <label className="usr-field">Nome completo
+          <input className="usr-input" value={dados.fullName} onChange={alterar('fullName')} required maxLength={120} />
         </label>
-        <label>Papel
-          <select value={dados.role} onChange={alterar('role')}>
-            {PAPEIS.map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}
-          </select>
+        <label className="usr-field">Papel
+          <SelectPapel value={dados.role} onChange={alterar('role')} />
         </label>
-        <label>Senha inicial
-          <input type="password" value={dados.senhaInicial} onChange={alterar('senhaInicial')} autoComplete="new-password" required />
+        <label className="usr-field">Senha inicial
+          <input className="usr-input" type="password" value={dados.senhaInicial} onChange={alterar('senhaInicial')} autoComplete="new-password" required />
         </label>
-        <button type="submit" className="primary-button">Criar usuário</button>
-      </div>
-      {erro && <p className="notice notice--erro" role="alert">{erro}</p>}
-    </form>
+        <button type="submit" className="usr-btn usr-btn--primario" disabled={enviando}>
+          {enviando ? 'Criando…' : 'Criar usuário'}
+        </button>
+      </form>
+      {erro && <p className="usr-aviso usr-aviso--erro" role="alert">{erro}</p>}
+    </section>
+  );
+}
+
+function EdicaoLinha({ usuario, euMesmo, token, onSalvo, onCancelar, onErro }) {
+  const [rascunho, setRascunho] = useState({ fullName: usuario.fullName, role: usuario.role, isActive: usuario.isActive });
+
+  async function salvar() {
+    try {
+      await atualizarUsuario(token, usuario.id, rascunho);
+      onSalvo();
+    } catch (error) {
+      onErro(mensagem(error));
+    }
+  }
+
+  return (
+    <tr className="usr-edicao">
+      <td data-rotulo="Login"><span className="usr-login">{usuario.login}</span></td>
+      <td data-rotulo="Nome">
+        <input className="usr-input" type="text" value={rascunho.fullName}
+          onChange={(e) => setRascunho({ ...rascunho, fullName: e.target.value })} />
+      </td>
+      <td data-rotulo="Papel">
+        <SelectPapel value={rascunho.role} onChange={(e) => setRascunho({ ...rascunho, role: e.target.value })} />
+      </td>
+      <td data-rotulo="Situação">
+        <label className="usr-ativo">
+          <input type="checkbox" checked={rascunho.isActive} disabled={euMesmo}
+            onChange={(e) => setRascunho({ ...rascunho, isActive: e.target.checked })} />
+          {rascunho.isActive ? 'Ativo' : 'Desativado'}
+        </label>
+      </td>
+      <td data-rotulo="Ações">
+        <div className="usr-acoes">
+          <button type="button" className="usr-btn usr-btn--primario" onClick={salvar}>Salvar</button>
+          <button type="button" className="usr-btn usr-btn--secundario" onClick={onCancelar}>Cancelar</button>
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+function SenhaLinha({ usuario, token, onSalvo, onCancelar, onErro }) {
+  const [senha, setSenha] = useState('');
+
+  async function redefinir(evento) {
+    evento.preventDefault();
+    if (senha.length < MIN_SENHA) return onErro(`A senha temporária precisa ter ${MIN_SENHA} caracteres.`);
+    try {
+      await redefinirSenhaUsuario(token, usuario.id, senha);
+      onSalvo();
+    } catch (error) {
+      onErro(mensagem(error));
+    }
+  }
+
+  return (
+    <tr>
+      <td colSpan={5}>
+        <form className="usr-acoes" onSubmit={redefinir} autoComplete="off">
+          <span>Nova senha temporária para <strong>{usuario.login}</strong>:</span>
+          <input className="usr-input" type="password" value={senha} autoComplete="new-password"
+            onChange={(e) => setSenha(e.target.value)} />
+          <button type="submit" className="usr-btn usr-btn--primario">Confirmar</button>
+          <button type="button" className="usr-btn usr-btn--secundario" onClick={onCancelar}>Cancelar</button>
+        </form>
+      </td>
+    </tr>
   );
 }
 
 function LinhaUsuario({ usuario, token, euMesmo, onAlterado, onErro }) {
-  const [editando, setEditando] = useState(false);
-  const [rascunho, setRascunho] = useState(usuario);
-  const [novaSenha, setNovaSenha] = useState(null);
-
-  async function salvar() {
-    try {
-      await atualizarUsuario(token, usuario.id, {
-        fullName: rascunho.fullName, role: rascunho.role, isActive: rascunho.isActive,
-      });
-      setEditando(false);
-      onAlterado();
-    } catch (error) {
-      onErro(mensagem(error));
-    }
-  }
-
-  async function redefinir() {
-    if (!novaSenha || novaSenha.length < MIN_SENHA) return onErro(`A senha temporária precisa ter ${MIN_SENHA} caracteres.`);
-    try {
-      await redefinirSenhaUsuario(token, usuario.id, novaSenha);
-      setNovaSenha(null);
-      onAlterado();
-    } catch (error) {
-      onErro(mensagem(error));
-    }
-  }
+  const [modo, setModo] = useState('ver');
 
   async function excluir() {
-    if (!window.confirm(`Desativar o usuário ${usuario.login}? Ele deixa de entrar, mas o histórico é mantido.`)) return;
+    if (!window.confirm(`Desativar ${usuario.login}? Ele deixa de entrar, e o histórico é mantido.`)) return;
     try {
       await excluirUsuario(token, usuario.id);
       onAlterado();
@@ -104,48 +160,40 @@ function LinhaUsuario({ usuario, token, euMesmo, onAlterado, onErro }) {
     }
   }
 
-  if (editando) {
+  if (modo === 'editar') {
     return (
-      <tr>
-        <td>{usuario.login}</td>
-        <td><input value={rascunho.fullName} onChange={(e) => setRascunho({ ...rascunho, fullName: e.target.value })} /></td>
-        <td>
-          <select value={rascunho.role} onChange={(e) => setRascunho({ ...rascunho, role: e.target.value })}>
-            {PAPEIS.map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}
-          </select>
-        </td>
-        <td>
-          <label><input type="checkbox" checked={rascunho.isActive} disabled={euMesmo}
-            onChange={(e) => setRascunho({ ...rascunho, isActive: e.target.checked })} /> ativo</label>
-        </td>
-        <td className="acoes">
-          <button type="button" className="primary-button" onClick={salvar}>Salvar</button>
-          <button type="button" className="ghost-button" onClick={() => { setRascunho(usuario); setEditando(false); }}>Cancelar</button>
-        </td>
-      </tr>
+      <EdicaoLinha usuario={usuario} euMesmo={euMesmo} token={token}
+        onSalvo={() => { setModo('ver'); onAlterado(); }} onCancelar={() => setModo('ver')} onErro={onErro} />
+    );
+  }
+  if (modo === 'senha') {
+    return (
+      <SenhaLinha usuario={usuario} token={token}
+        onSalvo={() => { setModo('ver'); onAlterado(); }} onCancelar={() => setModo('ver')} onErro={onErro} />
     );
   }
 
   return (
     <tr>
-      <td>{usuario.login}{usuario.mustChangePassword && <span className="tag"> troca de senha pendente</span>}</td>
-      <td>{usuario.fullName}</td>
-      <td>{rotuloPapel(usuario.role)}</td>
-      <td>{usuario.isActive ? 'Ativo' : 'Desativado'}</td>
-      <td className="acoes">
-        <button type="button" className="ghost-button" onClick={() => setEditando(true)}>Editar</button>
-        {novaSenha === null ? (
-          <button type="button" className="ghost-button" onClick={() => setNovaSenha('')}>Redefinir senha</button>
-        ) : (
-          <span>
-            <input type="password" placeholder="senha temporária" value={novaSenha} autoComplete="new-password"
-              onChange={(e) => setNovaSenha(e.target.value)} />
-            <button type="button" className="primary-button" onClick={redefinir}>Confirmar</button>
-          </span>
-        )}
-        {!euMesmo && usuario.isActive && (
-          <button type="button" className="ghost-button" onClick={excluir}>Excluir</button>
-        )}
+      <td data-rotulo="Login">
+        <span className="usr-login">{usuario.login}</span>
+        {usuario.mustChangePassword && <span className="usr-badge usr-badge--pendente">troca pendente</span>}
+      </td>
+      <td data-rotulo="Nome">{usuario.fullName}</td>
+      <td data-rotulo="Papel">{rotuloPapel(usuario.role)}</td>
+      <td data-rotulo="Situação">
+        <span className={`usr-badge ${usuario.isActive ? 'usr-badge--ativo' : 'usr-badge--inativo'}`}>
+          {usuario.isActive ? 'Ativo' : 'Desativado'}
+        </span>
+      </td>
+      <td data-rotulo="Ações">
+        <div className="usr-acoes">
+          <button type="button" className="usr-btn usr-btn--secundario" onClick={() => setModo('editar')}>Editar</button>
+          <button type="button" className="usr-btn usr-btn--secundario" onClick={() => setModo('senha')}>Redefinir senha</button>
+          {!euMesmo && usuario.isActive && (
+            <button type="button" className="usr-btn usr-btn--perigo" onClick={excluir}>Excluir</button>
+          )}
+        </div>
       </td>
     </tr>
   );
@@ -169,15 +217,18 @@ export function UsuariosScreen({ session, onBack, onSessionExpired }) {
   useEffect(() => { carregar(); }, [carregar]);
 
   return (
-    <div className="shell">
-      <header className="topbar">
-        <strong>Usuários</strong>
-        <button type="button" className="ghost-button" onClick={onBack}>Voltar</button>
+    <main className="usr-page">
+      <header className="usr-header">
+        <h1>Usuários</h1>
+        <button type="button" className="usr-btn usr-btn--secundario" onClick={onBack}>Voltar</button>
       </header>
-      <main className="welcome">
-        <FormularioNovo token={token} onCriado={carregar} />
-        {erro && <p className="notice notice--erro" role="alert">{erro}</p>}
-        <table className="tabela-usuarios">
+
+      <FormularioNovo token={token} onCriado={carregar} />
+
+      {erro && <p className="usr-aviso usr-aviso--erro" role="alert">{erro}</p>}
+
+      <section className="usr-card" style={{ padding: 0, overflow: 'hidden' }}>
+        <table className="usr-tabela">
           <thead>
             <tr><th>Login</th><th>Nome</th><th>Papel</th><th>Situação</th><th>Ações</th></tr>
           </thead>
@@ -194,7 +245,7 @@ export function UsuariosScreen({ session, onBack, onSessionExpired }) {
             ))}
           </tbody>
         </table>
-      </main>
-    </div>
+      </section>
+    </main>
   );
 }

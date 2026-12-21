@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { ApiError } from '../api/client.js';
 import { trocarMinhaSenha } from '../api/usuarios.js';
+import '../styles/usuarios.css';
 
 const MIN_LENGTH = 10;
 
@@ -13,7 +14,7 @@ function validar({ atual, nova, confirmacao }) {
   return '';
 }
 
-export function TrocarSenhaScreen({ token, obrigatoria, onDone, onCancel }) {
+export function TrocarSenhaScreen({ token, obrigatoria = false, onDone, onCancel }) {
   const [campos, setCampos] = useState({ atual: '', nova: '', confirmacao: '' });
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -39,28 +40,32 @@ export function TrocarSenhaScreen({ token, obrigatoria, onDone, onCancel }) {
   }
 
   return (
-    <main className="welcome">
-      <form className="cartao-form" onSubmit={enviar} autoComplete="off">
-        <h1>{obrigatoria ? 'Crie a sua senha' : 'Trocar senha'}</h1>
+    <main className="usr-page usr-page--estreita">
+      <form className="usr-card usr-form-troca" onSubmit={enviar} autoComplete="off">
+        <h1 className="usr-header" style={{ margin: 0, fontSize: '1.4rem' }}>
+          {obrigatoria ? 'Crie a sua senha' : 'Trocar senha'}
+        </h1>
         {obrigatoria && (
-          <p className="notice" role="status">Você entrou com uma senha temporária. Escolha uma senha nova para continuar.</p>
+          <p className="usr-aviso usr-aviso--info" role="status">
+            Você entrou com uma senha temporária. Escolha uma senha nova para continuar.
+          </p>
         )}
-        <label>Senha atual
-          <input type="password" value={campos.atual} onChange={alterar('atual')} autoComplete="current-password" required />
+        <label className="usr-field">Senha atual
+          <input className="usr-input" type="password" value={campos.atual} onChange={alterar('atual')} autoComplete="current-password" required />
         </label>
-        <label>Nova senha (mínimo {MIN_LENGTH} caracteres)
-          <input type="password" value={campos.nova} onChange={alterar('nova')} autoComplete="new-password" required />
+        <label className="usr-field">Nova senha (mínimo {MIN_LENGTH} caracteres)
+          <input className="usr-input" type="password" value={campos.nova} onChange={alterar('nova')} autoComplete="new-password" required />
         </label>
-        <label>Confirmar nova senha
-          <input type="password" value={campos.confirmacao} onChange={alterar('confirmacao')} autoComplete="new-password" required />
+        <label className="usr-field">Confirmar nova senha
+          <input className="usr-input" type="password" value={campos.confirmacao} onChange={alterar('confirmacao')} autoComplete="new-password" required />
         </label>
-        {erro && <p className="notice notice--erro" role="alert">{erro}</p>}
-        <div className="acoes">
-          <button type="submit" className="primary-button" disabled={enviando}>
+        {erro && <p className="usr-aviso usr-aviso--erro" role="alert">{erro}</p>}
+        <div className="usr-acoes">
+          <button type="submit" className="usr-btn usr-btn--primario" disabled={enviando}>
             {enviando ? 'Salvando…' : 'Salvar nova senha'}
           </button>
-          {!obrigatoria && (
-            <button type="button" className="ghost-button" onClick={onCancel}>Cancelar</button>
+          {!obrigatoria && onCancel && (
+            <button type="button" className="usr-btn usr-btn--secundario" onClick={onCancel}>Cancelar</button>
           )}
         </div>
       </form>
