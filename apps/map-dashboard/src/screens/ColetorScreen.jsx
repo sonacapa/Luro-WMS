@@ -6,7 +6,6 @@ import {
 } from '../api/coletor.js';
 import { VisaoCarregar, VisaoInicio, mensagemDe } from './ColetorCarregamento.jsx';
 import { aplicarTrava } from '../api/travas.js';
-import { VisaoDesova } from './ColetorDesova.jsx';
 import '../styles/coletor.css';
 
 const ABAS = [
@@ -14,7 +13,7 @@ const ABAS = [
 ];
 
 // Resultado em tela cheia: verde com "Próximo", vermelho com o motivo. Fica até o operador confirmar.
-function Resultado({ resultado, onFechar }) {
+export function Resultado({ resultado, onFechar }) {
   if (!resultado) return null;
   const ok = resultado.ok;
   return (
@@ -359,7 +358,7 @@ function VisaoBuscar({ token, podeTravar, onResultado }) {
 }
 
 function MenuColetor({ onEscolher }) {
-  const cards = [['carregar', 'Carregamento', 'Bipar etiquetas no veículo'], ['liberar', 'Liberar veículos', 'Agendamentos de hoje e futuros'], ['desova', 'Desova', 'Conferir lacre e etiquetar']];
+  const cards = [['carregar', 'Carregamento', 'Bipar etiquetas no veículo'], ['liberar', 'Liberar veículos', 'Agendamentos de hoje e futuros']];
   return (
     <section className="col-conteudo col-menu" aria-label="Operações">
       {cards.map(([k, t, d]) => (
@@ -380,7 +379,6 @@ export function ColetorScreen({ session, onExit }) {
     inicio: <MenuColetor onEscolher={setAba} />,
     liberar: <VisaoInicio token={token} onErro={aoErro} />,
     carregar: <VisaoCarregar token={token} session={session} onResultado={setResultado} onErro={aoErro} />,
-    desova: <VisaoDesova token={token} onResultado={setResultado} onErro={aoErro} />,
     separar: <VisaoSeparar token={token} onResultado={setResultado} />,
     enderecar: <VisaoEnderecar token={token} onResultado={setResultado} />,
     transferir: <VisaoTransferir token={token} onResultado={setResultado} />,

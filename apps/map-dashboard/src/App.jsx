@@ -10,7 +10,7 @@ import { ColetorScreen } from './screens/ColetorScreen.jsx';
 import { TravasScreen } from './screens/TravasScreen.jsx';
 import { AgendamentosScreen } from './screens/AgendamentosScreen.jsx';
 import { RastreioScreen } from './screens/RastreioScreen.jsx';
-import { DesovasScreen } from './screens/DesovasScreen.jsx';
+import { DesovaScreen } from './screens/DesovaScreen.jsx';
 import { LuRoLogo } from './components/LuRoLogo.jsx';
 
 const ROLE_LABELS = {
@@ -105,11 +105,11 @@ function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, on
               <span>Indicadores dos carregamentos do dia para o galpão.</span>
             </button>
           )}
-          {AGENDA_USERS.includes(role) && (
+          {COLETOR_USERS.includes(role) && (
             <button type="button" className="modulo" onClick={onOpenDesovas}>
               <span className="modulo__icone" aria-hidden="true">⬚</span>
               <strong>Desova</strong>
-              <span>Contêiner, BL master/house, lacre, contagem por lote e divergências.</span>
+              <span>Fila, lacre, coleta por etiqueta, avaria e inspeção de 7 pontos.</span>
             </button>
           )}
           {AGENDA_USERS.includes(role) && (
@@ -208,8 +208,8 @@ export default function App() {
     return <ColetorScreen session={session} onExit={goHome} />;
   }
 
-  if (view === VIEW_DESOVAS && AGENDA_USERS.includes(session.user.role)) {
-    return <DesovasScreen session={session} onBack={goHome} onSessionExpired={endSession} />;
+  if (view === VIEW_DESOVAS && COLETOR_USERS.includes(session.user.role)) {
+    return <DesovaScreen session={session} onBack={goHome} />;
   }
 
   if (view === VIEW_RASTREIO && TRAVAS_USERS.includes(session.user.role)) {
