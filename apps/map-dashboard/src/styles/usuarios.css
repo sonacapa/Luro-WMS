@@ -45,3 +45,6 @@
   .usr-acoes { justify-content: flex-end; }
   .usr-acoes input.usr-input { width: 100%; }
 }
+.usr-form-grid--agenda { grid-template-columns: repeat(3, minmax(10rem, 1fr)); }
+.usr-form-grid--agenda .usr-btn { grid-column: 1 / -1; justify-self: start; }
+@media (max-width: 860px) { .usr-form-grid--agenda { grid-template-columns: 1fr; } }

@@ -8,6 +8,7 @@ import { TrocarSenhaScreen } from './screens/TrocarSenhaScreen.jsx';
 import { UsuariosScreen } from './screens/UsuariosScreen.jsx';
 import { ColetorScreen } from './screens/ColetorScreen.jsx';
 import { TravasScreen } from './screens/TravasScreen.jsx';
+import { AgendamentosScreen } from './screens/AgendamentosScreen.jsx';
 
 const ROLE_LABELS = {
   ADMIN: 'Administrador',
@@ -33,6 +34,8 @@ const VIEW_USUARIOS = 'usuarios';
 const VIEW_SENHA = 'senha';
 const VIEW_COLETOR = 'coletor';
 const VIEW_TRAVAS = 'travas';
+const VIEW_AGENDAMENTOS = 'agendamentos';
+const AGENDA_USERS = ['COORDENADOR', 'ADMIN', 'GESTOR', 'OPERADOR', 'AUDITOR'];
 const TRAVAS_USERS = ['OPERADOR', 'COORDENADOR', 'ADMIN', 'AUDITOR', 'GESTOR'];
 // Perfis que usam o coletor (spec, seção 12).
 const COLETOR_USERS = ['COLETOR', 'OPERADOR', 'COORDENADOR', 'ADMIN'];
@@ -41,7 +44,7 @@ function roleLabel(role) {
   return ROLE_LABELS[role] ?? role;
 }
 
-function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, onOpenPassword, onOpenColetor, onOpenTravas }) {
+function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, onOpenPassword, onOpenColetor, onOpenTravas, onOpenAgendamentos }) {
   const role = session.user.role;
 
   async function handleLogout() {
@@ -101,6 +104,13 @@ function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, on
               <span>Indicadores dos carregamentos do dia para o galpão.</span>
             </button>
           )}
+          {AGENDA_USERS.includes(role) && (
+            <button type="button" className="modulo" onClick={onOpenAgendamentos}>
+              <span className="modulo__icone" aria-hidden="true">🗓</span>
+              <strong>Agendamentos</strong>
+              <span>Criar agendamentos, chamar para doca, fechar e expedir.</span>
+            </button>
+          )}
           {TRAVAS_USERS.includes(role) && (
             <button type="button" className="modulo" onClick={onOpenTravas}>
               <span className="modulo__icone" aria-hidden="true">⛔</span>
@@ -144,6 +154,7 @@ export default function App() {
   const openPassword = useCallback(() => setView(VIEW_SENHA), []);
   const openColetor = useCallback(() => setView(VIEW_COLETOR), []);
   const openTravas = useCallback(() => setView(VIEW_TRAVAS), []);
+  const openAgendamentos = useCallback(() => setView(VIEW_AGENDAMENTOS), []);
   const passwordChanged = useCallback(() => {
     setSession((atual) => (atual ? { ...atual, mustChangePassword: false } : atual));
     setView(VIEW_HOME);
@@ -180,6 +191,10 @@ export default function App() {
     return <ColetorScreen session={session} onExit={goHome} />;
   }
 
+  if (view === VIEW_AGENDAMENTOS && AGENDA_USERS.includes(session.user.role)) {
+    return <AgendamentosScreen session={session} onBack={goHome} onSessionExpired={endSession} />;
+  }
+
   if (view === VIEW_TRAVAS && TRAVAS_USERS.includes(session.user.role)) {
     return <TravasScreen session={session} onBack={goHome} onSessionExpired={endSession} />;
   }
@@ -198,6 +213,7 @@ export default function App() {
       onOpenPassword={openPassword}
       onOpenColetor={openColetor}
       onOpenTravas={openTravas}
+      onOpenAgendamentos={openAgendamentos}
     />
   );
 }

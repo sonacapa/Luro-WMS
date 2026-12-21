@@ -8,7 +8,7 @@ import {
   CODIGO_CURTO_SQL, auditar, guardarResultado, negado, permitido, resultadoGuardado, unidadePorLpn,
 } from './service.js';
 
-const STATUS_NO_TERMINAL = ['NO_PATIO', 'CARREGANDO'];
+const STATUS_NO_TERMINAL = ['NO_PATIO', 'EM_DOCA', 'CARREGANDO'];
 const STATUS_CARREGANDO = 'CARREGANDO';
 
 function naoEncontrado(codigo) {
@@ -150,8 +150,8 @@ async function validarInicio(client, agenda, ator) {
   if (agenda.status === STATUS_CARREGANDO) {
     return negado('JA_INICIADO', null, `Carregamento já iniciado por ${agenda.loading_started_by}.`);
   }
-  if (agenda.status !== 'NO_PATIO') {
-    return negado('STATUS_INVALIDO', null, `O veículo está em ${agenda.status}. Só inicia quem já está no terminal.`);
+  if (!['NO_PATIO', 'EM_DOCA'].includes(agenda.status)) {
+    return negado('STATUS_INVALIDO', null, `O veículo está em ${agenda.status}. Só inicia quem já está no terminal ou na doca.`);
   }
   const { rows } = await client.query(
     `SELECT COUNT(*)::int AS total,
