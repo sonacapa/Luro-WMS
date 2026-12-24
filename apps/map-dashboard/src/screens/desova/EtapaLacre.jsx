@@ -65,13 +65,11 @@ export function EtapaLacre({ token, desova, coordenacao, executar, onFoto, onErr
         )}
         <FotoCampo token={token} desova={desova} tipo="LACRE" rotulo="lacre" somenteLeitura={desova.status === 'FECHADA'} onFeito={onFoto} onErro={onErro} />
       </section>
-      {desova.documentoEm && <p className="usr-aviso dsv-aviso--ok">Liberado pela documentação: {desova.documentoPor}, {quando(desova.documentoEm)}: {desova.documentoReferencia}</p>}
-      {desova.documentoPendente && <p className="usr-aviso usr-aviso--erro">Não abra o contêiner. A documentação de importação ainda não liberou.</p>}
-      {desova.status === 'AGUARDANDO_LACRE' && !desova.documentoPendente && <Conferir token={token} desova={desova} executar={executar} />}
+      {desova.status === 'AGUARDANDO_LACRE' && <Conferir token={token} desova={desova} executar={executar} />}
       {desova.status === 'LACRE_DIVERGENTE' && (coordenacao
         ? <Liberar token={token} desova={desova} executar={executar} />
         : <p className="usr-aviso usr-aviso--erro">Não abra o contêiner. A coordenação precisa liberar com ciência do fiscal.</p>)}
-      {podeRomper && !desova.documentoPendente && (
+      {podeRomper && (
         <div className="dsv-rodape">
           {semEtiqueta
             ? <button type="button" className="usr-btn usr-btn--primario" onClick={() => onIr('bls')}>Gerar as etiquetas que faltam</button>

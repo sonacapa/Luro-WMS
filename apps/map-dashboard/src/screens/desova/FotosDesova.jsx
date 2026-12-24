@@ -11,17 +11,22 @@ export function temFotoVazio(desova) {
   return desova.fotos.some((f) => f.tipo === 'DESOVA' && f.etapa === 'VAZIO' && new Date(f.tiradaEm).getTime() >= ultima);
 }
 
+// Foto que falta agora, ou null: depois de cada retirada e, no fim, a do contêiner vazio.
+export function fotoQueFalta(desova) {
+  if (desova.status === 'FECHADA') return null;
+  if (desova.lotes.every((l) => l.conferido)) return temFotoVazio(desova) ? null : 'Fotografe o contêiner vazio para terminar.';
+  const contado = desova.lotes.reduce((a, l) => a + l.contado, 0);
+  const desdeUltima = contado - (desova.fotos.filter((f) => f.tipo === 'DESOVA').at(-1)?.volumesFora ?? 0);
+  return desdeUltima > 0 ? `${desdeUltima} volume(s) conferido(s) desde a última foto. Fotografe o contêiner agora.` : null;
+}
+
 export function FotosDesova({ token, desova, onFoto, onErro }) {
   const [nota, setNota] = useState('');
   const [todas, setTodas] = useState(false);
   const fotos = desova.fotos.filter((f) => f.tipo === 'DESOVA');
-  const contado = desova.lotes.reduce((a, l) => a + l.contado, 0);
-  const desdeUltima = contado - (fotos.at(-1)?.volumesFora ?? 0);
   const tudoFora = desova.lotes.every((l) => l.conferido);
   const fechada = desova.status === 'FECHADA';
-  const falta = fechada ? null
-    : tudoFora ? (temFotoVazio(desova) ? null : 'Fotografe o contêiner vazio para terminar.')
-      : desdeUltima > 0 ? `${desdeUltima} volume(s) conferido(s) desde a última foto. Fotografe o contêiner agora.` : null;
+  const falta = fotoQueFalta(desova);
   const visiveis = todas ? fotos : fotos.slice(-ULTIMAS);
   return (
     <section className="usr-card dsv-form">

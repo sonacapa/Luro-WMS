@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { cancelarDivergencia, cancelarEtiqueta, conferirEtiqueta, enviarFoto, gerarEtiqueta, medirAvaria, registrarDivergencia } from '../../api/desova.js';
 import { confirmar } from '../../components/Dialogo.jsx';
 import { Campo, FotoCampo, mensagem } from './comum.jsx';
-import { FotosDesova, temFotoVazio } from './FotosDesova.jsx';
+import { FotosDesova, fotoQueFalta, temFotoVazio } from './FotosDesova.jsx';
+import { ListaBls, SeloBl, blTerminado } from './ListaBls.jsx';
 import { AVARIA_VAZIA, CamposAvaria, CamposMedida, FichaMarcante, NOME_EMBALAGEM, NOME_PEDIDO } from './FichaMarcante.jsx';
 
 const NOMES = { FALTA: 'Falta', SOBRA: 'Sobra', AVARIA: 'Avaria' };
@@ -95,17 +96,20 @@ function AvariaRegistrada({ token, desova, registro, executar, onFoto, onErro })
   );
 }
 
-function BlEmConferencia(props) {
-  const { token, desova, lote, aberto, onAlternar, executar, coordenacao, onFoto, onErro } = props;
+// Detalhes de um BL: situação, ocorrências, foto da carga, etiquetas e registro de falta, sobra ou avaria.
+function DetalheBl(props) {
+  const { token, desova, lote, onVoltar, executar, coordenacao, onFoto, onErro } = props;
   const semFoto = lote.conferidas > 0 && !desova.fotos.some((f) => f.tipo === 'CARGA' && f.loteId === lote.id);
   const registros = desova.divergencias.filter((d) => d.houseBl === lote.houseBl);
   return (
     <article className="usr-card dsv-bl">
-      <button type="button" className="dsv-bl__topo" aria-expanded={aberto} onClick={onAlternar}>
-        <span className="dsv-item__linha"><strong className="dsv-codigo">{lote.lote}</strong><strong>{lote.contado}/{lote.declarado}</strong></span>
-        <span className="dsv-item__linha"><span>BL {lote.houseBl}</span><span className={`usr-badge ${lote.conferido ? 'usr-badge--ativo' : 'usr-badge--pendente'}`}>{lote.conferido ? 'Conferido' : lote.diferenca > 0 ? `Passou ${lote.diferenca}` : `Faltam ${-lote.diferenca}`}</span></span>
+      <button type="button" className="usr-btn usr-btn--secundario" onClick={onVoltar}>Voltar para os BLs</button>
+      <div className="dsv-bl__topo">
+        <span className="dsv-item__linha"><strong className="dsv-codigo">{lote.houseBl}</strong><strong>{lote.contado}/{lote.declarado}</strong></span>
+        <span className="dsv-item__linha"><span>Lote {lote.lote}</span><SeloBl desova={desova} lote={lote} /></span>
         <progress max={lote.declarado} value={Math.min(lote.contado, lote.declarado)}>{lote.contado}</progress>
-      </button>
+      </div>
+      <p className="dsv-bl__sub">{[lote.consignatario, lote.regime, lote.mercadoria, lote.especie].filter(Boolean).join(' · ')}</p>
       {lote.pendencias.length > 0 && <p className="usr-aviso usr-aviso--erro">Lote pendente: solicitado {lote.pendencias.map((p) => NOME_PEDIDO[p]).join(' e ')}</p>}
       {lote.pendencias.length > 0 && <FotoCampo token={token} desova={desova} tipo="IDENTIFICACAO" loteId={lote.id} rotulo="não identificada" onFeito={onFoto} onErro={onErro} />}
       {semFoto && <p className="dsv-nota dsv-erro">Falta a foto da carga deste BL.</p>}
@@ -118,8 +122,9 @@ function BlEmConferencia(props) {
         {d.tipo === 'AVARIA' && d.etiqueta && <AvariaRegistrada {...props} registro={d} />}
         </div>
       ))}
-      {(aberto || semFoto) && <FotoCampo token={token} desova={desova} tipo="CARGA" loteId={lote.id} rotulo="carga" onFeito={onFoto} onErro={onErro} />}
-      {aberto && <><EtiquetasDoBl {...props} /><Ocorrencia {...props} /></>}
+      <FotoCampo token={token} desova={desova} tipo="CARGA" loteId={lote.id} rotulo="carga" onFeito={onFoto} onErro={onErro} />
+      <EtiquetasDoBl {...props} />
+      <details><summary>Registrar falta, sobra ou avaria</summary><Ocorrencia {...props} /></details>
     </article>
   );
 }
@@ -129,6 +134,7 @@ export function EtapaConferencia({ token, desova, coordenacao, executar, recarre
   const [bipada, setBipada] = useState(null);
   const [ultima, setUltima] = useState('');
   const [aberto, setAberto] = useState(null);
+  const [aba, setAba] = useState('conferir');
   const campo = useRef(null);
   const enviando = useRef(false);
   const contado = desova.lotes.reduce((a, l) => a + l.contado, 0);
@@ -136,6 +142,18 @@ export function EtapaConferencia({ token, desova, coordenacao, executar, recarre
   // Depois de cada registro (e ao fechar o aviso de negado) o cursor volta para o campo de bipagem.
   const comFoto = desova.fotos.some((f) => f.tipo === 'DESOVA');
   useEffect(() => { if (!pausado && !bipada) campo.current?.focus(); }, [pausado, bipada, comFoto]);
+
+  // BL que acabou de terminar vai para "Conferidos" e a tela volta para a lista. Aberto já terminado, fica aberto.
+  const blAberto = desova.lotes.find((l) => l.id === aberto) ?? null;
+  const terminado = blAberto ? blTerminado(desova, blAberto) : null;
+  const antes = useRef({ id: null, terminado: null });
+  useEffect(() => {
+    if (aberto && antes.current.id === aberto && antes.current.terminado === false && terminado) {
+      setAberto(null);
+      setUltima(`BL ${blAberto.houseBl} conferido.`);
+    }
+    antes.current = { id: aberto, terminado };
+  }, [aberto, terminado, blAberto?.houseBl]);
 
   // Negado ou sem rede: a ficha continua na tela, preenchida. As fotos vão depois do registro, ligadas à etiqueta certa.
   async function registrar(ficha, fotos = {}) {
@@ -165,6 +183,11 @@ export function EtapaConferencia({ token, desova, coordenacao, executar, recarre
     else registrar({ etiqueta: lido }); // Não serve para esta desova: o servidor responde com o motivo.
   }
 
+  const conferidos = desova.lotes.filter((l) => blTerminado(desova, l));
+  const aConferir = desova.lotes.filter((l) => !blTerminado(desova, l));
+  const falta = fotoQueFalta(desova);
+  const abas = [['conferir', `A conferir (${aConferir.length})`], ['conferidos', `Conferidos (${conferidos.length})`], ['fotos', `Fotos${falta ? ' !' : ''}`]];
+
   if (!comFoto) {
     return (
       <section className="usr-card">
@@ -186,12 +209,21 @@ export function EtapaConferencia({ token, desova, coordenacao, executar, recarre
             <p className="dsv-ultima" role="status">{ultima}</p>
           </form>
         )}
-      {!bipada && <FotosDesova token={token} desova={desova} onFoto={onFoto} onErro={onErro} />}
-      {!bipada && <p className="dsv-nota">Toque no BL para ver as etiquetas, tirar foto da carga ou registrar uma ocorrência depois.</p>}
-      {!bipada && desova.lotes.map((l) => (
-        <BlEmConferencia key={l.id} token={token} desova={desova} lote={l} aberto={aberto === l.id} onAlternar={() => setAberto(aberto === l.id ? null : l.id)}
+      {!bipada && blAberto && (
+        <DetalheBl key={blAberto.id} token={token} desova={desova} lote={blAberto} onVoltar={() => setAberto(null)}
           coordenacao={coordenacao} executar={executar} onFoto={onFoto} onErro={onErro} onImprimir={onImprimir} />
-      ))}
+      )}
+      {!bipada && !blAberto && (
+        <>
+          <div className="dsv-alternar" role="group" aria-label="BLs e fotos">
+            {abas.map(([v, r]) => <button key={v} type="button" aria-pressed={aba === v} onClick={() => setAba(v)}>{r}</button>)}
+          </div>
+          {falta && aba !== 'fotos' && <button type="button" className="dsv-lembrete" onClick={() => setAba('fotos')}>{falta}</button>}
+          {aba === 'conferir' && <ListaBls desova={desova} lotes={aConferir} vazio="Todos os BLs foram conferidos." onAbrir={setAberto} />}
+          {aba === 'conferidos' && <ListaBls desova={desova} lotes={conferidos} vazio="Nenhum BL conferido ainda." onAbrir={setAberto} />}
+          {aba === 'fotos' && <FotosDesova token={token} desova={desova} onFoto={onFoto} onErro={onErro} />}
+        </>
+      )}
       {!bipada && desova.lotes.every((l) => l.conferido) && temFotoVazio(desova) && (
         <div className="dsv-rodape"><button type="button" className="usr-btn usr-btn--primario" onClick={onAvancar}>Ir para a vistoria do contêiner</button></div>
       )}

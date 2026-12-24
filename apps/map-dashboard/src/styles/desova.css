@@ -72,7 +72,7 @@
 .dsv .dsv-quantidade .usr-input { min-height: 56px; font-size: 1.5rem; font-weight: 700; text-align: center; }
 .dsv .dsv-quantidade .usr-btn { font-size: 1.5rem; }
 .dsv-botoes .usr-btn { flex: 1; }
-.dsv-bl__topo { display: grid; gap: 0.35rem; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.dsv-bl__topo { display: grid; gap: 0.35rem; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 .dsv-bl__topo strong { font-size: 1.1rem; }
 .dsv-bl progress { width: 100%; height: 8px; appearance: none; border: 0; border-radius: 4px; overflow: hidden; background: var(--border-soft); }
 .dsv-bl progress::-webkit-progress-bar { background: var(--border-soft); }
@@ -102,3 +102,12 @@
 .dsv-rodape { position: sticky; bottom: 0; z-index: 4; display: flex; gap: 0.5rem; padding: 0.6rem 0; background: var(--bg); }
 .dsv-rodape .usr-btn { flex: 1; min-height: 54px; white-space: normal; }
 @media (max-width: 480px) { .dsv { padding: 0 0.75rem 1rem; } }
+
+/* BLs da conferência: uma linha por BL */
+.dsv-linhas { list-style: none; margin: 0 0 0.75rem; padding: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: #fff; }
+.dsv-linhas li + li { border-top: 1px solid var(--border-soft); }
+.dsv-linhas button { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; width: 100%; min-height: 60px; padding: 0.5rem 0.8rem; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.dsv-linhas button > span:first-child { min-width: 0; }
+.dsv-linhas small { display: block; font-size: 0.8rem; }
+.dsv-linhas__fim { display: grid; justify-items: end; gap: 0.2rem; }
+.dsv-lembrete { width: 100%; min-height: 48px; margin-bottom: 0.75rem; padding: 0.6rem 0.8rem; border: 0; border-radius: 10px; background: #fef3c7; color: #7c2d12; font: inherit; font-size: 0.9rem; font-weight: 700; text-align: left; cursor: pointer; }
