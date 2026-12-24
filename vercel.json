@@ -1,4 +1,5 @@
 {
+  "regions": ["gru1"],
   "buildCommand": "npm ci && npm run build -w apps/map-dashboard",
   "outputDirectory": "apps/map-dashboard/dist",
   "rewrites": [

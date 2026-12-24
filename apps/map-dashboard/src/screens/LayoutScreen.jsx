@@ -2,6 +2,7 @@
 // Coordenador e admin editam com o editor de layout, adaptado da base warehouse_layout_editor (MIT; ver public/layout-editor/NOTICE.md).
 // Os outros perfis veem o mapa somente leitura, a partir da API.
 // Limitação atual: o editor guarda o layout no navegador (localStorage), não no banco. Ainda não está ligado à API.
+import { AvisoCentral } from '../components/Dialogo.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchLayout } from '../api/layout.js';
 import { flattenRacks, layoutBounds } from '../layout/geometry.js';
@@ -29,15 +30,15 @@ function useLayout(token) {
     reload();
   }, [reload]);
 
-  return { zones, loadError };
+  return { zones, loadError, limparErro: () => setLoadError('') };
 }
 
-function ReadOnlyMap({ zones, loadError }) {
+function ReadOnlyMap({ zones, loadError, limparErro }) {
   const racks = useMemo(() => flattenRacks(zones), [zones]);
   const bounds = useMemo(() => layoutBounds(racks), [racks]);
   return (
     <section className="layout-screen__map layout-screen__map--full" aria-label="Mapa do armazém">
-      {loadError && <p className="layout-feedback layout-feedback--error" role="alert">{loadError}</p>}
+      <AvisoCentral texto={loadError} onFechar={limparErro} />
       <RackMap racks={racks} bounds={bounds} />
       <p className="layout-hint">{racks.length} racks · somente leitura. Edição: coordenador ou admin.</p>
     </section>
@@ -51,7 +52,7 @@ export function LayoutScreen({ session, onBack }) {
   const enviarToken = useCallback(() => {
     frameRef.current?.contentWindow?.postMessage({ tipo: 'luro:token', token: session.token, papel: session.user.role }, window.location.origin);
   }, [session.token, session.user.role]);
-  const { zones, loadError } = useLayout(session.token);
+  const { zones, loadError, limparErro } = useLayout(session.token);
 
   return (
     <div className="layout-screen">
@@ -71,7 +72,7 @@ export function LayoutScreen({ session, onBack }) {
           title="Editor de layout do armazém"
         />
       ) : (
-        <ReadOnlyMap zones={zones} loadError={loadError} />
+        <ReadOnlyMap zones={zones} loadError={loadError} limparErro={limparErro} />
       )}
     </div>
   );

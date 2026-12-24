@@ -10,21 +10,31 @@ import { DomainError } from '../http/problem.js';
 import { inTransaction } from '../layout/service.js';
 import { CODIGO_CURTO_SQL, auditar, guardarResultado, negado, permitido, resultadoGuardado } from '../coletor/service.js';
 import { invalido, lotesComProgresso, naoEncontrada, sessaoTravada, txt } from './comum.js';
-import { desfazerConfirmacao, exigeDocumento } from './documento.js';
+import { recusaSemLiberacao } from './documento.js';
 import { cancelarUnidades } from './etiquetas.js';
 import { inserirOcorrencia, podeSeparar, recusaDaAvaria, registrarAvaria } from './avaria.js';
 import { faltaRegistrar } from './ficha.js';
-import { pontosPendentes, vistoriaDaDesova } from './vistoria.js';
+import { fotoVazioPendente, pontosPendentes, vistoriaDaDesova } from './vistoria.js';
 
 const TIPOS_DIVERGENCIA = ['SOBRA', 'FALTA', 'AVARIA'];
 
 const STATUS_SESSAO = `CASE s.status WHEN 'ABERTA' THEN 'AGUARDANDO_LACRE' WHEN 'DIVERGENCIA' THEN 'LACRE_DIVERGENTE'
                          WHEN 'EM_ANDAMENTO' THEN 'EM_ANDAMENTO' WHEN 'CONCLUIDA' THEN 'FECHADA' ELSE s.status::text END`;
 
+const ABERTAS = "AND s.status IN ('ABERTA', 'EM_ANDAMENTO', 'DIVERGENCIA')";
+// O conferente (pendentes) só vê o que a documentação liberou. A documentação vê o que falta liberar e o que liberou e ainda não abriu.
+const FILTROS = {
+  pendentes: `${ABERTAS} AND (s.customs_checked_at IS NOT NULL OR s.seal_broken_at IS NOT NULL)`,
+  documentacao: `${ABERTAS} AND s.customs_checked_at IS NULL AND s.seal_broken_at IS NULL`,
+  liberadas: `${ABERTAS} AND s.customs_checked_at IS NOT NULL AND s.seal_broken_at IS NULL`,
+  fechadas: "AND s.status = 'CONCLUIDA'",
+};
+
 export async function listarDesovas({ abertas = false, filtro = null } = {}) {
-  const situacao = abertas || filtro === 'pendentes'
-    ? "AND s.status IN ('ABERTA', 'EM_ANDAMENTO', 'DIVERGENCIA')"
-    : filtro === 'fechadas' ? "AND s.status = 'CONCLUIDA'" : '';
+  const chave = abertas ? 'pendentes' : filtro;
+  const situacao = Object.hasOwn(FILTROS, chave ?? '') ? FILTROS[chave] : '';
+  // Agenda: a próxima desova primeiro. Histórico: a mais recente primeiro.
+  const ordem = situacao.startsWith(ABERTAS) ? 'ASC' : 'DESC';
   const { rows } = await pool.query(
     `SELECT s.id, s.container_no AS conteiner, s.master_bl AS "masterBl", s.dock_code AS doca, s.scheduled_at AS previsto,
             s.opened_at AS "criadaEm", ${STATUS_SESSAO} AS status, s.seal_condition AS "condicaoLacre",
@@ -35,7 +45,7 @@ export async function listarDesovas({ abertas = false, filtro = null } = {}) {
             (SELECT COUNT(*) FROM devanning_scans d WHERE d.session_id = s.id AND NOT d.cancelada)::int AS divergencias
      FROM devanning_sessions s
      WHERE s.master_bl IS NOT NULL ${situacao}
-     ORDER BY COALESCE(s.scheduled_at, s.opened_at) DESC
+     ORDER BY COALESCE(s.scheduled_at, s.opened_at) ${ordem}
      LIMIT 200`,
   );
   return rows;
@@ -56,14 +66,12 @@ export async function detalheDesova(id) {
     [id],
   );
   if (rows.length === 0) throw naoEncontrada();
-  const lotes = await lotesComProgresso(pool, id);
-  const { rows: divergencias } = await pool.query(
+  const [lotes, { rows: divergencias }, { rows: etiquetas }, { pontos, fotos }] = await Promise.all([lotesComProgresso(pool, id), pool.query(
     `SELECT d.id, l.house_bl AS "houseBl", d.divergence_type AS tipo, d.damage_type AS "tipoAvaria", d.qty_counted::float AS quantidade, d.notes AS observacao,
             NULLIF(d.lpn, '-') AS etiqueta, d.weight_kg::float AS peso, d.length_cm::float AS comprimento, d.width_cm::float AS largura, d.height_cm::float AS altura, d.scanned_by AS "registradaPor", d.scanned_at AS "registradaEm"
      FROM devanning_scans d LEFT JOIN devanning_lots l ON l.id = d.lot_id WHERE d.session_id = $1 AND NOT d.cancelada ORDER BY d.scanned_at DESC`,
     [id],
-  );
-  const { rows: etiquetas } = await pool.query(
+  ), pool.query(
     `SELECT u.lpn AS etiqueta, l.id AS "loteId", l.house_bl AS "houseBl", l.lote_codigo AS lote, l.consignee_name AS consignatario,
             u.aguarda_conferencia AS "aguardaConferencia", u.conferida_em AS "conferidaEm", u.conferida_por AS "conferidaPor", u.volumes::float AS volumes, u.embalagem, u.customs_regime AS regime,
             u.active_locks_count AS travas, u.status, u.created_at AS "geradaEm", ${CODIGO_CURTO_SQL} AS endereco,
@@ -72,9 +80,8 @@ export async function detalheDesova(id) {
      LEFT JOIN warehouse_slots s ON s.id = u.current_slot_id LEFT JOIN warehouse_racks r ON r.id = s.rack_id
      WHERE u.devanning_session_id = $1 ORDER BY u.lpn`,
     [id],
-  );
-  const { pontos, fotos } = await vistoriaDaDesova(pool, id);
-  return { ...rows[0], documentoPendente: exigeDocumento(lotes) && !rows[0].documentoEm && !rows[0].lacreRompidoEm, lotes, divergencias, etiquetas, pontos, fotos };
+  ), vistoriaDaDesova(pool, id)]);
+  return { ...rows[0], documentoPendente: !rows[0].documentoEm && !rows[0].lacreRompidoEm, lotes, divergencias, etiquetas, pontos, fotos };
 }
 
 // Condição do lacre: os dois lacres manifestados (origem e aduaneiro, se houver) precisam bater com os encontrados.
@@ -92,7 +99,9 @@ export function conferirLacre(id, { lacre, lacreAduaneiro, rompido }, ator, chav
     if (guardado) return guardado;
     const s = await sessaoTravada(client, id);
     let resultado;
-    if (s.status !== 'ABERTA') {
+    if (recusaSemLiberacao(s)) {
+      resultado = recusaSemLiberacao(s);
+    } else if (s.status !== 'ABERTA') {
       resultado = negado('LACRE_JA_CONFERIDO', null, 'O lacre desta desova já foi conferido.');
     } else {
       const encontrado = (txt(lacre, 40) ?? '').toUpperCase();
@@ -138,8 +147,8 @@ export function romperLacre(id, ator, chave, dispositivo) {
       resultado = negado('LACRE_JA_ROMPIDO', null, 'O rompimento do lacre já foi registrado.');
     } else if (semEtiqueta.length > 0) {
       resultado = negado('ETIQUETAS_PENDENTES', null, `Gere as etiquetas antes de abrir o contêiner. Falta etiqueta em: ${semEtiqueta.map((l) => l.houseBl).join(', ')}.`);
-    } else if (exigeDocumento(lotes) && !s.customs_checked_at) {
-      resultado = negado('DOCUMENTO_NAO_CONFIRMADO', null, 'Não abra o contêiner. A coordenação precisa confirmar a desconsolidação e que não há bloqueio.');
+    } else if (recusaSemLiberacao(s)) {
+      resultado = recusaSemLiberacao(s);
     } else {
       await client.query('UPDATE devanning_sessions SET seal_broken_at = NOW(), seal_broken_by = $2 WHERE id = $1', [id, ator.login]);
       if (s.seal_condition !== 'ROMPIDO') await registrarEventoDeLacre(client, id, s.seal_number, 'ROMPIDO', ator, dispositivo);
@@ -259,6 +268,7 @@ export function fecharDesova(id, { justificativa }, ator) {
     if (falta) return falta;
     const pontos = await pontosPendentes(client, id);
     if (pontos.length > 0) return negado('VISTORIA_PENDENTE', null, `Vistoria de 7 pontos incompleta. Falta resposta ou foto em: ${pontos.join(', ')}.`);
+    if (await fotoVazioPendente(client, id)) return negado('FOTO_VAZIO_PENDENTE', null, 'Falta a foto do contêiner vazio.');
     const { pontos: respostas } = await vistoriaDaDesova(client, id);
     const temDivergencia = respostas.some((p) => !p.ok) || lotes.some((l) => l.faltas > 0 || l.sobras > 0 || l.avarias > 0 || l.divergentes > 0 || l.pendencias.length > 0) || s.seal_condition !== 'INTEGRO';
     const just = txt(justificativa, 1000);
@@ -309,7 +319,6 @@ export function reverterDesova(id, ator) {
         `UPDATE devanning_sessions SET status = 'ABERTA', seal_found = NULL, seal_condition = NULL,
            seal_customs_found = NULL, seal_broken_at = NULL, seal_broken_by = NULL,
            seal_released_by = NULL, seal_fiscal = NULL, seal_release_reason = NULL WHERE id = $1`, [id]);
-      await desfazerConfirmacao(client, id);
       await auditar(client, 'devanning_sessions', s.container_no, 'DESOVA_STATUS_REVERTIDO', ator, null,
         { de: s.status === 'DIVERGENCIA' ? 'LACRE_DIVERGENTE' : 'EM_ANDAMENTO', para: 'AGUARDANDO_LACRE', etiquetasCanceladas: ids.length });
       return { id, status: 'AGUARDANDO_LACRE', mensagem: `Desova voltou para aguardando lacre. ${ids.length} etiqueta(s) cancelada(s).` };

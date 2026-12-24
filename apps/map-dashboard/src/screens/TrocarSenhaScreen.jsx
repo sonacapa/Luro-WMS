@@ -1,4 +1,5 @@
 // Troca de senha própria. Aparece no primeiro acesso (senha temporária) e pode ser aberta a qualquer momento.
+import { AvisoCentral } from '../components/Dialogo.jsx';
 import { useState } from 'react';
 import { ApiError } from '../api/client.js';
 import { trocarMinhaSenha } from '../api/usuarios.js';
@@ -59,7 +60,7 @@ export function TrocarSenhaScreen({ token, obrigatoria = false, onDone, onCancel
         <label className="usr-field">Confirmar nova senha
           <input className="usr-input" type="password" value={campos.confirmacao} onChange={alterar('confirmacao')} autoComplete="new-password" required />
         </label>
-        {erro && <p className="usr-aviso usr-aviso--erro" role="alert">{erro}</p>}
+        <AvisoCentral texto={erro} onFechar={() => setErro('')} />
         <div className="usr-acoes">
           <button type="submit" className="usr-btn usr-btn--primario" disabled={enviando}>
             {enviando ? 'Salvando…' : 'Salvar nova senha'}

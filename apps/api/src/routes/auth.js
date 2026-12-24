@@ -56,7 +56,7 @@ export function authRouter() {
   });
 
   router.post('/auth/logout', requireAuth, async (req, res) => {
-    await revokeSession(req.auth.session_id);
+    await revokeSession(req.auth.session_id, { login: req.auth.login, name: req.auth.full_name });
     res.status(204).end();
   });
 

@@ -1,5 +1,6 @@
 // Gera o estoque de exemplo no banco, nas posições do layout atual (dados fictícios de desenvolvimento).
 // Só cria se ainda não houver estoque de exemplo. Etiquetas no padrão L (geradas pelo banco), com desova de origem.
+import { auditar } from '../coletor/service.js';
 import { inTransaction } from '../layout/service.js';
 
 const SEED_RANDOM = 0.42;
@@ -73,6 +74,7 @@ export function gerarEstoqueExemplo(actor) {
     const criadas = await criarCargas(client);
     await client.query('SELECT fn_origem_desova_exemplo()');
     const reservadas = await criarAgendamentos(client);
+    await auditar(client, 'inventory_units', 'exemplo', 'ESTOQUE_EXEMPLO_GERADO', actor, null, { criadas, reservadas });
     return { criadas, reservadas, motivo: null };
   });
 }

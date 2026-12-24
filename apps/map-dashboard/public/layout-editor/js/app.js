@@ -1301,13 +1301,35 @@ async function carregarEstoque() {
   }
 }
 
+// Pergunta em um cartão no centro da tela, como no resto do painel.
+function confirmarNoCentro(texto) {
+  return new Promise((resolver) => {
+    const dialogo = document.createElement('dialog');
+    dialogo.style.cssText = 'max-width:420px;padding:1.25rem;border:0;border-top:8px solid #7a68c4;border-radius:16px;text-align:center;font:inherit;color:#1e1b4b;background:#fff';
+    const mensagem = document.createElement('p');
+    mensagem.textContent = texto;
+    const botao = (rotulo, resposta) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = rotulo;
+      b.style.cssText = `min-height:48px;margin:0 .3rem;padding:0 1.2rem;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;border:1.5px solid #6655b0;${resposta ? 'background:#6655b0;color:#fff' : 'background:#fff;color:#1e1b4b'}`;
+      b.addEventListener('click', () => dialogo.close(resposta ? 'sim' : ''));
+      return b;
+    };
+    dialogo.append(mensagem, botao('Cancelar', false), botao('Confirmar', true));
+    dialogo.addEventListener('close', () => { dialogo.remove(); resolver(dialogo.returnValue === 'sim'); });
+    document.body.append(dialogo);
+    dialogo.showModal();
+  });
+}
+
 // Cria o armazém de exemplo no banco (substitui o exemplo anterior, sem tocar nos dados de desenvolvimento).
 async function criarExemploNoBanco() {
   if (!estado.tokenPainel) {
     avisar('Abra o editor pelo painel LuRo para criar o armazém.', true);
     return;
   }
-  if (!window.confirm('Criar o armazém de exemplo? O exemplo anterior e o estoque dele serão substituídos.')) return;
+  if (!await confirmarNoCentro('Criar o armazém de exemplo? O exemplo anterior e o estoque dele serão substituídos.')) return;
   try {
     const resposta = await fetch('/api/v1/layout/exemplo', {
       method: 'POST',

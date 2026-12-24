@@ -94,7 +94,7 @@ export function EscolherFoto({ rotulo, foto, onFoto, onErro }) {
   );
 }
 
-export function FotoCampo({ token, desova, tipo, loteId, etiqueta, rotulo, somenteLeitura, onFeito, onErro }) {
+export function FotoCampo({ token, desova, tipo, loteId, etiqueta, nota, rotulo, somenteLeitura, semLista = false, onFeito, onErro }) {
   const [enviando, setEnviando] = useState(false);
   const fotos = desova.fotos.filter((f) => f.tipo === tipo && (!loteId || f.loteId === loteId) && (!etiqueta || f.etiqueta === etiqueta));
   async function escolher(e) {
@@ -103,8 +103,7 @@ export function FotoCampo({ token, desova, tipo, loteId, etiqueta, rotulo, somen
     if (!arquivo) return;
     setEnviando(true);
     try {
-      await enviarFoto(token, desova.id, { tipo, loteId, etiqueta }, await reduzirFoto(arquivo));
-      await onFeito();
+      onFeito(await enviarFoto(token, desova.id, { tipo, loteId, etiqueta, nota }, await reduzirFoto(arquivo)));
     } catch (error) {
       onErro(error instanceof ApiError ? error.message : 'Não foi possível ler a foto. Tire outra.');
     } finally { setEnviando(false); }
@@ -117,7 +116,7 @@ export function FotoCampo({ token, desova, tipo, loteId, etiqueta, rotulo, somen
           <input type="file" accept="image/*" capture="environment" disabled={enviando} onChange={escolher} />
         </label>
       )}
-      {fotos.map((f) => <Miniatura key={f.id} token={token} desovaId={desova.id} foto={f} />)}
+      {!semLista && fotos.map((f) => <Miniatura key={f.id} token={token} desovaId={desova.id} foto={f} />)}
     </div>
   );
 }

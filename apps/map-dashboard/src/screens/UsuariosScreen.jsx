@@ -1,4 +1,5 @@
 // Gestão de usuários (CRUD) para o ADM: listar, criar, editar, redefinir senha e excluir (desativar).
+import { AvisoCentral, confirmar } from '../components/Dialogo.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../api/client.js';
 import {
@@ -8,7 +9,7 @@ import '../styles/usuarios.css';
 
 export const PAPEIS = [
   ['ADMIN', 'Administrador'], ['GESTOR', 'Gestor'], ['COORDENADOR', 'Coordenador'],
-  ['OPERADOR', 'Operador'], ['COLETOR', 'Coletor'], ['AUDITOR', 'Auditor'], ['GESTOR_TV', 'Gestor da TV'],
+  ['OPERADOR', 'Operador'], ['COLETOR', 'Coletor'], ['DOCUMENTACAO', 'Documentação de importação'], ['AUDITOR', 'Auditor'], ['GESTOR_TV', 'Gestor da TV'],
 ];
 const NOVO_VAZIO = { login: '', fullName: '', role: 'OPERADOR', senhaInicial: '' };
 const MIN_SENHA = 10;
@@ -74,7 +75,7 @@ function FormularioNovo({ token, onCriado }) {
           {enviando ? 'Criando…' : 'Criar usuário'}
         </button>
       </form>
-      {erro && <p className="usr-aviso usr-aviso--erro" role="alert">{erro}</p>}
+      <AvisoCentral texto={erro} onFechar={() => setErro('')} />
     </section>
   );
 }
@@ -151,7 +152,7 @@ function LinhaUsuario({ usuario, token, euMesmo, onAlterado, onErro }) {
   const [modo, setModo] = useState('ver');
 
   async function excluir() {
-    if (!window.confirm(`Desativar ${usuario.login}? Ele deixa de entrar, e o histórico é mantido.`)) return;
+    if (!(await confirmar(`Desativar ${usuario.login}? O acesso é bloqueado e o histórico é mantido.`))) return;
     try {
       await excluirUsuario(token, usuario.id);
       onAlterado();
@@ -225,7 +226,7 @@ export function UsuariosScreen({ session, onBack, onSessionExpired }) {
 
       <FormularioNovo token={token} onCriado={carregar} />
 
-      {erro && <p className="usr-aviso usr-aviso--erro" role="alert">{erro}</p>}
+      <AvisoCentral texto={erro} onFechar={() => setErro('')} />
 
       <section className="usr-card" style={{ padding: 0, overflow: 'hidden' }}>
         <table className="usr-tabela">

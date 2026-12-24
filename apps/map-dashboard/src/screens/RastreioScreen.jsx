@@ -1,16 +1,10 @@
 // Rastreio de etiqueta: trilha completa (quem, quando e o quê) para fiscalização e apuração de divergências.
+import { AvisoCentral } from '../components/Dialogo.jsx';
 import { useState } from 'react';
 import { ApiError } from '../api/client.js';
 import { trilhaDaEtiqueta } from '../api/rastreio.js';
+import { ACOES } from '../utils/acoes.js';
 import '../styles/usuarios.css';
-
-const ACOES = {
-  ETIQUETA_SEPARADA: 'Separada (Heap)', ETIQUETA_COLETADA: 'Coletada no carregamento', ENDERECADA: 'Endereçada',
-  TRANSFERIDA: 'Transferida', STATUS_CHANGED: 'Mudança de status', INSERT: 'Trava aplicada', UPDATE: 'Trava alterada/baixada',
-  AVARIA_NO_ARMAZEM: 'Avaria registrada no armazém', AVARIADOS_SEPARADOS: 'Volumes avariados separados', ETIQUETA_GERADA_PARA_AVARIA: 'Gerada para os avariados',
-  ETIQUETA_GERADA_DESOVA: 'Gerada na desova', ETIQUETA_CANCELADA_DESOVA: 'Cancelada na desova',
-  MOVIMENTO_PUTAWAY: 'Movimento: endereçamento', MOVIMENTO_TRANSFERENCIA: 'Movimento: transferência', MOVIMENTO_CARGA: 'Movimento: carga',
-};
 
 function detalhe(e) {
   const d = e.detalhes ?? {};
@@ -48,7 +42,7 @@ export function RastreioScreen({ session, onBack }) {
           <button type="submit" className="usr-btn usr-btn--primario">Ver trilha</button>
         </form>
       </section>
-      {erro && <p className="usr-aviso usr-aviso--erro" role="alert">{erro}</p>}
+      <AvisoCentral texto={erro} onFechar={() => setErro('')} />
       {dados && (
         <>
           <section className="usr-card">

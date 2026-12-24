@@ -40,6 +40,10 @@ export async function guardarResultado(client, chave, operacao, ator, dispositiv
      VALUES ($1, $2, $3, $4, $5)`,
     [chave, operacao, ator.login, dispositivo, JSON.stringify(resultado)],
   );
+  // O que foi negado também fica no registro: quem tentou, o quê e por que não pôde.
+  if (resultado.resultado === 'DENY') {
+    await auditar(client, 'collector_operations', chave, 'OPERACAO_NEGADA', ator, dispositivo, { operacao, motivo: resultado.motivo, mensagem: resultado.mensagem });
+  }
 }
 
 export async function unidadePorLpn(client, lpn) {

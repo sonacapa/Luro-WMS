@@ -1,4 +1,5 @@
 // Troca de etiqueta de BL desconsolidado: bipa a antiga, escolhe o BL house, imprime e cola a nova.
+import { confirmar } from '../components/Dialogo.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { consultarTroca, trocarEtiqueta } from '../api/coletor.js';
 import { FolhaEtiquetas } from '../components/CodigoBarras.jsx';
@@ -17,7 +18,7 @@ function EscolherBl({ troca, onTrocar, onCancelar }) {
   async function enviar(e) {
     e.preventDefault();
     const excesso = lote.contado + n - lote.declarado;
-    if (excesso > 0 && !window.confirm(`O BL ${lote.houseBl} passa do manifestado em ${excesso} volume(s). Registrar como sobra?`)) return;
+    if (excesso > 0 && !(await confirmar(`O BL ${lote.houseBl} passa do manifestado em ${excesso} volume(s). Registrar como sobra?`))) return;
     setEnviando(true);
     await onTrocar({ etiqueta: troca.etiqueta, loteId, volumes: n, volumesNaEtiqueta: troca.volumes, sobra: excesso > 0 });
     setEnviando(false);

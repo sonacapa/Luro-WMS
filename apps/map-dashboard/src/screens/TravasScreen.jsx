@@ -1,5 +1,6 @@
 // Travas (bloqueios): aplicar por etiqueta e baixar com motivo. Trava de órgão (RFB, ANVISA, MAPA), de avaria e de lacre
 // só é baixada por coordenador ou administrador, com evidência (regra R-05).
+import { AvisoCentral } from '../components/Dialogo.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../api/client.js';
 import { aplicarTrava, baixarTrava, listarTravas } from '../api/travas.js';
@@ -120,7 +121,7 @@ export function TravasScreen({ session, onBack, onSessionExpired }) {
         <button type="button" className="usr-btn usr-btn--secundario" onClick={onBack}>Voltar</button>
       </header>
       {podeAplicar && <NovaTrava token={session.token} onFeito={carregar} onErro={setErro} />}
-      {erro && <p className="usr-aviso usr-aviso--erro" role="alert">{erro}</p>}
+      <AvisoCentral texto={erro} onFechar={() => setErro('')} />
       <section className="usr-card" style={{ padding: 0, overflow: 'hidden' }}>
         <table className="usr-tabela">
           <thead><tr><th>Etiqueta</th><th>Tipo</th><th>Referência</th><th>Motivo</th><th>Aplicada</th><th>Ações</th></tr></thead>

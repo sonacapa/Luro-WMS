@@ -1,4 +1,5 @@
 // Avaria encontrada no armazém: bipa a etiqueta e registra tipo, volumes, motivo, peso, medidas e foto, tudo obrigatório.
+import { AvisoCentral } from '../components/Dialogo.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { consultarParaAvaria, registrarAvariaNoArmazem } from '../api/avarias.js';
 import { FolhaEtiquetas } from '../components/CodigoBarras.jsx';
@@ -38,7 +39,7 @@ function Formulario({ carga, onRegistrar, onCancelar }) {
       <CamposAvaria valor={avaria} onMudar={setAvaria} obrigatorio />
       <Campo rotulo="Motivo da avaria" required value={observacao} onChange={(e) => setObservacao(e.target.value)} />
       <EscolherFoto rotulo="Tirar foto da avaria" foto={foto} onFoto={(f) => { setFoto(f); setErro(''); }} onErro={setErro} />
-      {erro && <p className="usr-aviso usr-aviso--erro" role="alert">{erro}</p>}
+      <AvisoCentral texto={erro} onFechar={() => setErro('')} />
       <div className="usr-acoes dsv-botoes">
         <button type="button" className="usr-btn usr-btn--secundario" onClick={onCancelar}>Cancelar</button>
         <button type="submit" className="usr-btn usr-btn--primario" disabled={enviando}>{enviando ? 'Enviando…' : 'Registrar'}</button>

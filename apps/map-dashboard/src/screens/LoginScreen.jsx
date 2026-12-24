@@ -1,4 +1,5 @@
 // Tela de login: usuário e senha (spec, seção 12.1). Sem crachá/RFID.
+import { AvisoCentral } from '../components/Dialogo.jsx';
 import { useState } from 'react';
 import { login as requestLogin } from '../api/client.js';
 import { LuRoLogo } from '../components/LuRoLogo.jsx';
@@ -83,9 +84,7 @@ export function LoginScreen({ onSignedIn }) {
             </div>
           </div>
 
-          <p className="form-error" role="alert" aria-live="assertive">
-            {errorMessage}
-          </p>
+          <AvisoCentral texto={errorMessage} onFechar={() => setErrorMessage('')} />
 
           <button type="submit" className="primary-button" disabled={!canSubmit}>
             {isSubmitting ? 'Entrando…' : 'Entrar'}

@@ -1,5 +1,6 @@
 // Tela principal do coletor: abas de Início e Carregar (em ColetorCarregamento) e de Separar, Endereçar, Transferir e Buscar.
 // O ✓ de um campo só aparece quando o servidor confirma o valor; campo errado fica com ✗ e o motivo.
+import { AvisoCentral, CartaoCentral } from '../components/Dialogo.jsx';
 import { useEffect, useRef, useState } from 'react';
 import {
   buscarColetor, consultarPosicao, enderecarLpn, listarQuadras, separarEtiqueta, sugestoesPosicao, sugestoesSeparacao, transferirLpn,
@@ -14,17 +15,10 @@ const ABAS = [
   ['inicio', 'Início'], ['separar', 'Separar'], ['enderecar', 'Endereçar'], ['transferir', 'Transferir'], ['buscar', 'Buscar'],
 ];
 
-// Resultado em tela cheia: verde com "Próximo", vermelho com o motivo. Fica até o operador confirmar.
+// Resultado de cada leitura, no centro da tela. Fica até o operador confirmar.
 export function Resultado({ resultado, onFechar }) {
   if (!resultado) return null;
-  const ok = resultado.ok;
-  return (
-    <div className={`col-resultado ${ok ? 'col-resultado--ok' : 'col-resultado--negado'}`} role="alertdialog" aria-live="assertive">
-      <h2>{ok ? 'OK' : 'NEGADO'}</h2>
-      <p>{resultado.texto}</p>
-      <button type="button" onClick={onFechar} autoFocus>Próximo</button>
-    </div>
-  );
+  return <CartaoCentral tom={resultado.ok ? 'ok' : 'erro'} titulo={resultado.ok ? 'OK' : 'Negado'} texto={resultado.texto} onConfirmar={onFechar} />;
 }
 
 // status: 'ok' (✓, servidor confirmou), 'erro' (✗) ou null (ainda não conferido).
@@ -399,7 +393,7 @@ export function ColetorScreen({ session, onExit }) {
         </div>
         <button type="button" className="col-sair" onClick={onExit}>Sair</button>
       </header>
-      {erroGeral && <p className="col-aviso" role="alert">{erroGeral}</p>}
+      <AvisoCentral texto={erroGeral} onFechar={() => setErroGeral('')} />
       {visoes[aba]}
       <nav className="col-nav" aria-label="Operações do coletor">
         {ABAS.map(([chave, rotulo]) => (

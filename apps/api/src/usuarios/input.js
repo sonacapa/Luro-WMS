@@ -1,7 +1,7 @@
 // Validação das entradas de usuários (CRUD do ADM). Falha cedo, com mensagem clara.
 import { DomainError } from '../http/problem.js';
 
-export const PAPEIS = ['COLETOR', 'OPERADOR', 'COORDENADOR', 'ADMIN', 'AUDITOR', 'GESTOR', 'GESTOR_TV'];
+export const PAPEIS = ['COLETOR', 'OPERADOR', 'COORDENADOR', 'ADMIN', 'AUDITOR', 'GESTOR', 'GESTOR_TV', 'DOCUMENTACAO'];
 const LOGIN_PATTERN = /^[a-z0-9._-]{3,40}$/;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MIN_PASSWORD_LENGTH = 10;

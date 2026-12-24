@@ -156,11 +156,12 @@ export async function findSessionUser(token) {
   return rows[0] ?? null;
 }
 
-export async function revokeSession(sessionId) {
+export async function revokeSession(sessionId, ator) {
   await pool.query(
     'UPDATE app_sessions SET revoked_at = NOW() WHERE id = $1 AND revoked_at IS NULL',
     [sessionId],
   );
+  await audit({ action: 'LOGOUT', login: ator.login, actorName: ator.name });
 }
 
 export { publicUser };

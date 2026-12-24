@@ -1,5 +1,6 @@
 // Ficha do marcante: depois de bipar, o conferente aponta a embalagem e a quantidade. A situação já vem em Normal
 // (veio tudo); os campos extras só aparecem quando ele aponta falta, avaria, sobra ou divergência.
+import { AvisoCentral, confirmar } from '../../components/Dialogo.jsx';
 import { useState } from 'react';
 import { Campo, EscolherFoto } from './comum.jsx';
 
@@ -96,12 +97,12 @@ export function FichaMarcante({ etiqueta, lote, onRegistrar, onCancelar }) {
     if (pedeFoto && !foto) return 'Tire a foto da carga antes de registrar.';
     return null;
   }
-  function enviar(e) {
+  async function enviar(e) {
     e.preventDefault();
     const motivo = problema();
     if (motivo) { setErro(motivo); return; }
     const excesso = lote.contado + vieram - lote.declarado;
-    if (excesso > 0 && situacao !== 'SOBRA' && !window.confirm(`O BL ${lote.houseBl} passa do manifestado em ${excesso} volume(s). Registrar como sobra?`)) return;
+    if (excesso > 0 && situacao !== 'SOBRA' && !(await confirmar(`O BL ${lote.houseBl} passa do manifestado em ${excesso} volume(s). Registrar como sobra?`))) return;
     onRegistrar({
       etiqueta: etiqueta.etiqueta, embalagem: nadaVeio ? undefined : embalagem, situacao, volumes: vieram, sobra: excesso > 0, observacao,
       ...(falta ? { faltam: Number(faltam) } : {}), ...(comAvaria ? { ...avaria, avariados: Number(avariados ?? vieram) } : {}), ...(pedeAjuda ? { solicitacao: pedido } : {}),
@@ -131,7 +132,7 @@ export function FichaMarcante({ etiqueta, lote, onRegistrar, onCancelar }) {
           required={descricaoObrigatoria} value={observacao} onChange={(e) => setObservacao(e.target.value)} />
       )}
       {pedeFoto && <EscolherFoto rotulo={comAvaria ? 'Tirar foto da avaria' : 'Tirar foto da carga'} foto={foto} onFoto={(f) => { setFoto(f); setErro(''); }} onErro={setErro} />}
-      {erro && <p className="usr-aviso usr-aviso--erro" role="alert">{erro}</p>}
+      <AvisoCentral texto={erro} onFechar={() => setErro('')} />
       <div className="usr-acoes dsv-botoes">
         <button type="button" className="usr-btn usr-btn--secundario" onClick={onCancelar}>Cancelar</button>
         <button type="submit" className="usr-btn usr-btn--primario">Registrar</button>

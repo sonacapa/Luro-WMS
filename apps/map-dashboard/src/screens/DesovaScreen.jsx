@@ -1,5 +1,6 @@
 // Módulo Desova: fila de contêineres e as 4 etapas (BLs e etiquetas, lacre, conferência, vistoria).
 // A mesma tela serve ao coletor do conferente e ao computador da coordenação.
+import { confirmar } from '../components/Dialogo.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../api/client.js';
 import { detalheDesova, listarDesovas, reverterDesova } from '../api/desova.js';
@@ -12,7 +13,6 @@ import { EtapaLacre } from './desova/EtapaLacre.jsx';
 import { EtapaVistoria } from './desova/EtapaVistoria.jsx';
 import { LotesPendentes } from './desova/LotesPendentes.jsx';
 import { ListaDesovas } from './desova/ListaDesovas.jsx';
-import { NovaDesova } from './desova/NovaDesova.jsx';
 import '../styles/usuarios.css';
 import '../styles/desova.css';
 
@@ -38,7 +38,6 @@ export function DesovaScreen({ session, onBack, onSessionExpired }) {
   const coordenacao = COORDENACAO.includes(user.role);
   const [lista, setLista] = useState(null);
   const [filtro, setFiltro] = useState('pendentes');
-  const [criando, setCriando] = useState(false);
   const [desova, setDesova] = useState(null);
   const [etapa, setEtapa] = useState('bls');
   const [resultado, setResultado] = useState(null);
@@ -55,20 +54,20 @@ export function DesovaScreen({ session, onBack, onSessionExpired }) {
   const negar = useCallback((texto) => setResultado({ ok: false, texto }), []);
 
   useEffect(() => {
-    if (desova || criando || filtro === 'regularizar') return undefined;
+    if (desova || filtro === 'regularizar') return undefined;
     let ativo = true;
     setLista(null);
     listarDesovas(token, filtro).then((l) => ativo && setLista(l)).catch((e) => { if (ativo) { setLista([]); falhou(e); } });
     return () => { ativo = false; };
-  }, [token, filtro, desova, criando, falhou]);
+  }, [token, filtro, desova, falhou]);
 
-  useEffect(() => { window.scrollTo(0, 0); }, [etapa, desova?.id, criando]);
+  useEffect(() => { window.scrollTo(0, 0); }, [etapa, desova?.id]);
 
   async function abrir(id) {
     try {
       const d = await detalheDesova(token, id);
       aberta.current = id;
-      setImprimir(null); setDesova(d); setEtapa(etapaAtual(d)); setCriando(false);
+      setImprimir(null); setDesova(d); setEtapa(etapaAtual(d));
     } catch (error) { falhou(error); }
   }
   async function recarregar() {
@@ -76,6 +75,9 @@ export function DesovaScreen({ session, onBack, onSessionExpired }) {
     if (aberta.current === d.id) setDesova(d);
     return d;
   }
+  // Atualiza só o que mudou na tela, sem buscar o contêiner inteiro de novo.
+  const mudar = (fn) => setDesova((d) => (d ? fn(d) : d));
+  const comFoto = (foto) => mudar((d) => ({ ...d, fotos: [...d.fotos, foto] }));
   // Executa a ação, mostra o motivo quando negada e atualiza a tela. Devolve a resposta, ou null em caso de erro.
   async function executar(acao, { mostrarOk = false } = {}) {
     try {
@@ -87,7 +89,7 @@ export function DesovaScreen({ session, onBack, onSessionExpired }) {
     } catch (error) { falhou(error); return null; }
   }
   async function reverter() {
-    if (!window.confirm(`Voltar ${desova.conteiner} ao status anterior? Se voltar para antes do lacre, as etiquetas não endereçadas são canceladas.`)) return;
+    if (!(await confirmar(`Voltar ${desova.conteiner} ao status anterior? Se voltar para antes do lacre, as etiquetas não endereçadas são canceladas.`))) return;
     try {
       const r = await reverterDesova(token, desova.id);
       const d = await recarregar();
@@ -102,18 +104,17 @@ export function DesovaScreen({ session, onBack, onSessionExpired }) {
     } catch (error) { falhou(error); }
   }
 
-  const voltar = desova ? () => { aberta.current = null; setDesova(null); } : criando ? () => setCriando(false) : onBack;
-  const comum = { token, desova, coordenacao, executar, recarregar, onErro: negar, onImprimir: pedirImpressao };
+  const voltar = desova ? () => { aberta.current = null; setDesova(null); } : onBack;
+  const comum = { token, desova, coordenacao, executar, recarregar, onMudar: mudar, onFoto: comFoto, onErro: negar, onImprimir: pedirImpressao };
 
   return (
     <main className="usr-page dsv">
       <header className="dsv-topo">
         <button type="button" className="usr-btn usr-btn--secundario" onClick={voltar}>Voltar</button>
         <div className="dsv-topo__titulo">
-          <h1 className={desova ? 'dsv-codigo' : ''}>{desova ? desova.conteiner : criando ? 'Novo contêiner' : 'Desova'}</h1>
+          <h1 className={desova ? 'dsv-codigo' : ''}>{desova ? desova.conteiner : 'Desova'}</h1>
           {desova && <small>{desova.doca ?? 'Sem doca'} <SeloStatus status={desova.status} /></small>}
         </div>
-        {!desova && !criando && coordenacao && <button type="button" className="usr-btn usr-btn--primario" onClick={() => setCriando(true)}>Novo contêiner</button>}
         {desova && (
           <nav className="dsv-etapas" aria-label="Etapas da desova">
             {ETAPAS.map(([id, nome], i) => (
@@ -123,9 +124,8 @@ export function DesovaScreen({ session, onBack, onSessionExpired }) {
         )}
       </header>
 
-      {!desova && !criando && <ListaDesovas lista={lista} filtro={filtro} onFiltro={setFiltro} onAbrir={abrir}
+      {!desova && <ListaDesovas lista={lista} filtro={filtro} onFiltro={setFiltro} onAbrir={abrir}
         pendencias={<LotesPendentes token={token} coordenacao={coordenacao} onAbrir={abrir} onErro={falhou} onOk={avisar} />} />}
-      {criando && <NovaDesova token={token} onCriada={abrir} onCancelar={() => setCriando(false)} onErro={negar} />}
       {desova && etapa === 'bls' && <EtapaBls {...comum} onAvancar={() => setEtapa(desova.lacreRompidoEm ? 'conferencia' : 'lacre')} />}
       {desova && etapa === 'lacre' && <EtapaLacre {...comum} onIr={setEtapa} />}
       {desova && etapa === 'conferencia' && <EtapaConferencia {...comum} pausado={Boolean(resultado)} onAvancar={() => setEtapa('vistoria')} />}

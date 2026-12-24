@@ -7,6 +7,8 @@ import { TOTAL_PONTOS, invalido, lotesComProgresso, sessaoTravada, txt } from '.
 
 const TIPOS_FOTO = ['LACRE', 'DESOVA', 'CARGA', 'AVARIA', 'IDENTIFICACAO', ...Array.from({ length: TOTAL_PONTOS }, (_, i) => `PONTO_${i + 1}`)];
 const MAX_FOTOS_POR_ALVO = 50;
+// A desova é fotografada do cheio ao vazio, a cada retirada.
+const MAX_FOTOS_DESOVA = 300;
 const INICIO_JPEG = Buffer.from([0xff, 0xd8, 0xff]);
 
 function exigirNaoFechada(s) {
@@ -47,7 +49,22 @@ async function etiquetaDaDesova(client, sessaoId, lpn) {
   return rows[0].id;
 }
 
-export function guardarFoto(id, { tipo, loteId, etiqueta, imagem }, ator, dispositivo) {
+// Em que ponto da desova a foto foi tirada: o servidor calcula, para a sequência não depender de quem fotografa.
+async function momentoDaDesova(client, id) {
+  const lotes = await lotesComProgresso(client, id);
+  const volumesFora = lotes.reduce((a, l) => a + l.contado, 0);
+  return { volumesFora, etapa: lotes.every((l) => l.conferido) ? 'VAZIO' : volumesFora === 0 ? 'CHEIO' : 'PARCIAL' };
+}
+
+// A foto do vazio precisa ser posterior à última etiqueta conferida.
+export async function fotoVazioPendente(executor, id) {
+  const { rowCount } = await executor.query(
+    `SELECT 1 FROM devanning_photos WHERE session_id = $1 AND kind = 'DESOVA' AND stage = 'VAZIO' AND NOT cancelada
+       AND taken_at >= COALESCE((SELECT MAX(conferida_em) FROM inventory_units WHERE devanning_session_id = $1 AND status <> 'CANCELADA'), '-infinity') LIMIT 1`, [id]);
+  return rowCount === 0;
+}
+
+export function guardarFoto(id, { tipo, loteId, etiqueta, nota, imagem }, ator, dispositivo) {
   if (!TIPOS_FOTO.includes(tipo)) throw invalido('Tipo de foto inválido.');
   if (!Buffer.isBuffer(imagem) || !imagem.subarray(0, 3).equals(INICIO_JPEG)) throw invalido('Envie a foto em JPEG.');
   return inTransaction(ator, async (client) => {
@@ -60,18 +77,20 @@ export function guardarFoto(id, { tipo, loteId, etiqueta, imagem }, ator, dispos
     const { rows: total } = await client.query(
       `SELECT COUNT(*)::int AS n FROM devanning_photos WHERE session_id = $1 AND kind = $2 AND NOT cancelada
          AND unit_id IS NOT DISTINCT FROM $3::uuid AND lot_id IS NOT DISTINCT FROM $4::uuid`, [id, tipo, unidadeId, loteId ?? null]);
-    if (total[0].n >= MAX_FOTOS_POR_ALVO) throw new DomainError({ status: 409, code: 'LIMITE_DE_FOTOS', title: `Limite de ${MAX_FOTOS_POR_ALVO} fotos atingido` });
+    const limite = tipo === 'DESOVA' ? MAX_FOTOS_DESOVA : MAX_FOTOS_POR_ALVO;
+    if (total[0].n >= limite) throw new DomainError({ status: 409, code: 'LIMITE_DE_FOTOS', title: `Limite de ${limite} fotos atingido` });
+    const { etapa, volumesFora } = tipo === 'DESOVA' ? await momentoDaDesova(client, id) : {};
     if (loteId) {
       const { rowCount } = await client.query('SELECT 1 FROM devanning_lots WHERE id = $1 AND session_id = $2', [loteId, id]);
       if (rowCount === 0) throw invalido('Lote não pertence a esta desova.');
     }
     const { rows } = await client.query(
-      `INSERT INTO devanning_photos (session_id, lot_id, kind, image_jpeg, taken_by, unit_id) VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING id, kind AS tipo, lot_id AS "loteId", taken_by AS "tiradaPor", taken_at AS "tiradaEm"`,
-      [id, loteId ?? null, tipo, imagem, ator.login, unidadeId],
+      `INSERT INTO devanning_photos (session_id, lot_id, kind, image_jpeg, taken_by, unit_id, stage, volumes_out, notes) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING id, kind AS tipo, lot_id AS "loteId", taken_by AS "tiradaPor", taken_at AS "tiradaEm", stage AS etapa, volumes_out AS "volumesFora", notes AS nota`,
+      [id, loteId ?? null, tipo, imagem, ator.login, unidadeId, etapa ?? null, volumesFora ?? null, txt(nota, 200)],
     );
-    await auditar(client, 'devanning_sessions', s.container_no, 'FOTO_DESOVA', ator, dispositivo, { tipo, foto: rows[0].id, etiqueta: etiqueta ?? null });
-    return rows[0];
+    await auditar(client, 'devanning_sessions', s.container_no, 'FOTO_DESOVA', ator, dispositivo, { tipo, foto: rows[0].id, etiqueta: etiqueta ?? null, etapa, volumesFora, saiu: rows[0].nota });
+    return { ...rows[0], etiqueta: etiqueta ?? null };
   });
 }
 
@@ -88,7 +107,8 @@ export async function vistoriaDaDesova(executor, id) {
     [id],
   );
   const { rows: fotos } = await executor.query(
-    `SELECT id, kind AS tipo, lot_id AS "loteId", (SELECT lpn FROM inventory_units WHERE id = unit_id) AS etiqueta, taken_by AS "tiradaPor", taken_at AS "tiradaEm"
+    `SELECT id, kind AS tipo, lot_id AS "loteId", (SELECT lpn FROM inventory_units WHERE id = unit_id) AS etiqueta, taken_by AS "tiradaPor", taken_at AS "tiradaEm",
+            stage AS etapa, volumes_out AS "volumesFora", notes AS nota
      FROM devanning_photos WHERE session_id = $1 AND NOT cancelada ORDER BY taken_at`,
     [id],
   );

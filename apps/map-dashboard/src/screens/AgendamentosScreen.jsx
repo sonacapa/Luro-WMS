@@ -1,5 +1,6 @@
 // Agendamentos (painel): criar sem SQL e conduzir o veículo até a saída.
 // Fechar segue a regra de ouro R-04: 0 etiquetas pendentes e 0 travas; com trava o agendamento fica retido.
+import { AvisoCentral, confirmar } from '../components/Dialogo.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../api/client.js';
 import {
@@ -52,6 +53,7 @@ function Linha({ a, token, podeConduzir, podeReverter, onFeito, onErro }) {
       if (r.resultado === 'DENY') onErro(r.mensagem); else onFeito(r.mensagem ?? `Agendamento ${a.agendamento} atualizado.`);
     } catch (error) { onErro(mensagem(error)); }
   }
+  const perguntar = async (texto, acao) => { if (await confirmar(texto)) executar(acao); };
   return (
     <tr>
       <td data-rotulo="Agendado">{quando(a.agendadoPara)}</td>
@@ -63,13 +65,13 @@ function Linha({ a, token, podeConduzir, podeReverter, onFeito, onErro }) {
       <td data-rotulo="Ações">
         {podeConduzir && (
           <div className="usr-acoes">
-            {a.status === 'AGENDADO' && <button type="button" className="usr-btn usr-btn--perigo" onClick={() => executar(marcarNaoCompareceu)}>Não compareceu</button>}
+            {a.status === 'AGENDADO' && <button type="button" className="usr-btn usr-btn--perigo" onClick={() => perguntar(`Marcar que o veículo de ${a.agendamento} não compareceu?`, marcarNaoCompareceu)}>Não compareceu</button>}
             {a.status === 'NO_PATIO' && <button type="button" className="usr-btn usr-btn--secundario" onClick={() => executar(chamarParaDoca, { doca: a.doca })}>Chamar para doca</button>}
             {podeReverter && a.status !== 'AGENDADO' && (
-              <button type="button" className="usr-btn usr-btn--secundario" onClick={() => window.confirm(`Voltar ${a.agendamento} ao status anterior?`) && executar(reverterAgendamento)}>Voltar status</button>
+              <button type="button" className="usr-btn usr-btn--secundario" onClick={() => perguntar(`Voltar ${a.agendamento} ao status anterior?`, reverterAgendamento)}>Voltar status</button>
             )}
             {['CARREGANDO', 'CONFERIDO', 'RETIDO_BLOQUEIO'].includes(a.status) && (
-              <button type="button" className="usr-btn usr-btn--primario" onClick={() => executar(fecharAgendamento)}>Fechar e expedir</button>
+              <button type="button" className="usr-btn usr-btn--primario" onClick={() => perguntar(`Fechar e expedir ${a.agendamento}? As etiquetas saem do estoque.`, fecharAgendamento)}>Fechar e expedir</button>
             )}
           </div>
         )}
@@ -102,7 +104,7 @@ export function AgendamentosScreen({ session, onBack, onSessionExpired }) {
         <button type="button" className="usr-btn usr-btn--secundario" onClick={onBack}>Voltar</button>
       </header>
       {podeConduzir && <NovoAgendamento token={session.token} onCriado={ok} onErro={erro} />}
-      {aviso.texto && <p className={`usr-aviso ${aviso.tipo === 'erro' ? 'usr-aviso--erro' : 'usr-aviso--info'}`} role="status">{aviso.texto}</p>}
+      <AvisoCentral texto={aviso.texto} tom={aviso.tipo === 'erro' ? 'erro' : 'ok'} onFechar={() => setAviso({ tipo: '', texto: '' })} />
       <section className="usr-card" style={{ padding: 0, overflow: 'hidden' }}>
         <table className="usr-tabela">
           <thead><tr><th>Agendado</th><th>Placa</th><th>Transportadora</th><th>Doca</th><th>Status</th><th>Etiquetas</th><th>Ações</th></tr></thead>

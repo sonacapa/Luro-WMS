@@ -27,7 +27,7 @@ export function ListaDesovas({ lista, filtro, onFiltro, onAbrir, pendencias }) {
       {filtro === 'regularizar' ? pendencias : <>
       {lista === null && <p className="usr-aviso">Carregando…</p>}
       {lista !== null && visiveis.length === 0 && (
-        <p className="usr-aviso">{termo ? `Nenhum contêiner encontrado para "${busca}".` : filtro === 'fechadas' ? 'Nenhuma desova fechada.' : 'Nenhum contêiner pendente de desova.'}</p>
+        <p className="usr-aviso">{termo ? `Nenhum contêiner encontrado para "${busca}".` : filtro === 'fechadas' ? 'Nenhuma desova fechada.' : 'Nenhum contêiner liberado para desova. Eles aparecem aqui quando a documentação de importação libera.'}</p>
       )}
       <div className="dsv-fila">
         {visiveis.map((s) => (

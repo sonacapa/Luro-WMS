@@ -12,7 +12,7 @@ const RUN = Date.now().toString(36);
 const logins = [];
 const sessoes = [];
 const agendamentos = [];
-let server; let base; let coord; let conferente; let admin; let seq = Math.floor(Math.random() * 800000) + 100000;
+let server; let base; let coord; let documentacao; let conferente; let admin; let seq = Math.floor(Math.random() * 800000) + 100000;
 
 function novoConteiner() {
   for (;;) {
@@ -50,14 +50,14 @@ async function novaDesova(lotes = [{ houseBl: 'HBL1', ceHouse: 'CEH1', consignat
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0xff, 0xd9]);
 const pedir = (id, acao, corpo, token = conferente) => chamar(token, 'POST', `/collector/desovas/${id}/${acao}`, corpo ?? {}, true);
 // Nos testes que não tratam da ficha, a embalagem vai como CAIXA e as fotos obrigatórias são tiradas ao romper o lacre.
-// A documentação é confirmada pela coordenação antes de romper; os testes da própria regra usam `pedir`.
-async function confirmarDocumento(id, extra = {}, token = coord) {
+// A documentação de importação libera antes de etiquetar; os testes da própria regra usam `pedir`.
+async function confirmarDocumento(id, extra = {}, token = documentacao) {
   const { body: d } = await chamar(coord, 'GET', `/devanning/${id}`);
   const tipo = d.lotes.length === 1 && d.lotes[0].houseBl === d.masterBl ? 'DIRETO' : 'CONSOLIDADO';
-  return chamar(token, 'POST', `/devanning/${id}/documento`, { tipo, semBloqueio: true, referencia: 'Consulta 1', ...extra });
+  return chamar(token, 'POST', `/devanning/${id}/documento`, { tipo, semBloqueio: true, referencia: 'Consulta 1', previsto: '2027-01-10T12:00:00Z', ...extra });
 }
 async function coletor(id, acao, corpo, token = conferente) {
-  if (acao === 'romper-lacre') await confirmarDocumento(id);
+  if (['romper-lacre', 'lacre', 'etiquetas/lote', 'etiquetas'].includes(acao)) await confirmarDocumento(id);
   const r = await pedir(id, acao, acao === 'conferencia' ? { embalagem: 'CAIXA', ...corpo } : corpo, token);
   if (acao === 'romper-lacre' && r.body.resultado === 'ALLOW') await fotosDaDesova(id);
   return r;
@@ -88,6 +88,7 @@ async function vistoriar(id) {
     assert.equal(r.status, 200, r.body?.title);
     assert.equal((await enviarFoto(id, `PONTO_${ponto}`)).status, 201);
   }
+  assert.equal((await enviarFoto(id, 'DESOVA')).body.etapa, 'VAZIO');
 }
 // Desova com etiquetas geradas, lacre conferido e rompido: pronta para bipar.
 async function aberta(lotes, volumesPorEtiqueta = 1) {
@@ -103,6 +104,7 @@ before(async () => {
   await new Promise((resolve) => { server = createApp().listen(0, '127.0.0.1', resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
   coord = await usuario('COORDENADOR');
+  documentacao = await usuario('DOCUMENTACAO');
   conferente = await usuario('OPERADOR');
   admin = await usuario('ADMIN');
 });
@@ -198,7 +200,7 @@ describe('desconsolidação', () => {
     assert.equal(new Set([master.lote, ...d.lotes.map((l) => l.lote)]).size, 3, 'cada BL tem outro lote');
     const { rows } = await pool.query('SELECT DISTINCT status FROM inventory_units WHERE lpn = ANY($1)', [etiquetas]);
     assert.deepEqual(rows, [{ status: 'CANCELADA' }]);
-    const naLista = (await chamar(coord, 'GET', '/devanning?filtro=pendentes')).body.find((x) => x.id === id);
+    const naLista = (await chamar(coord, 'GET', '/devanning?filtro=documentacao')).body.find((x) => x.id === id);
     assert.deepEqual([naLista.lotes, naLista.declarado], [2, 5]);
     assert.equal((await chamar(coord, 'POST', caminho, { lotes: [house('H9', 5)] })).status, 404, 'o original saiu de uso');
   });
@@ -741,37 +743,84 @@ describe('carga avariada na quadra', () => {
 });
 
 describe('documentação antes de abrir', () => {
-  const pronta = async (lotes) => {
-    const { body } = await novaDesova(lotes);
-    await etiquetarTudo(body.id);
-    await pedir(body.id, 'lacre', { lacre: 'LACRE123' });
-    return body.id;
-  };
-  test('o lacre só é rompido depois que a coordenação confirma', async () => {
-    const id = await pronta();
-    assert.equal((await pedir(id, 'romper-lacre')).body.motivo, 'DOCUMENTO_NAO_CONFIRMADO');
-    assert.equal((await chamar(coord, 'GET', `/devanning/${id}`)).body.documentoPendente, true);
+  const naLista = async (filtro, id, token = conferente) => (await chamar(token, 'GET', `/devanning?filtro=${filtro}`)).body.some((s) => s.id === id);
+
+  test('contêiner só entra na lista do conferente, e só aceita registros, depois de liberado pela documentação', async () => {
+    const { body: { id } } = await novaDesova();
+    const { body: d } = await chamar(coord, 'GET', `/devanning/${id}`);
+    assert.equal(d.documentoPendente, true);
+    assert.deepEqual([await naLista('pendentes', id), await naLista('documentacao', id, documentacao)], [false, true]);
+    for (const [acao, corpo] of [['etiquetas/lote', { lotes: [{ loteId: d.lotes[0].id }] }], ['etiquetas', { loteId: d.lotes[0].id }], ['lacre', { lacre: 'LACRE123' }]]) {
+      assert.equal((await pedir(id, acao, corpo)).body.motivo, 'DOCUMENTO_NAO_CONFIRMADO', acao);
+    }
     assert.equal((await confirmarDocumento(id, {}, conferente)).status, 403);
+    assert.equal((await confirmarDocumento(id, {}, coord)).status, 403, 'coordenação não libera');
     assert.equal((await confirmarDocumento(id, { semBloqueio: false })).status, 400);
     assert.equal((await confirmarDocumento(id, { referencia: ' ' })).status, 400);
+    assert.equal((await confirmarDocumento(id, { previsto: 'x' })).status, 400);
     assert.equal((await confirmarDocumento(id, { tipo: 'DIRETO' })).body.code, 'CARGA_CONSOLIDADA');
-    assert.equal((await confirmarDocumento(id)).status, 200);
+    assert.equal((await confirmarDocumento(id, { doca: 'DOCA-02' })).status, 200);
+    assert.deepEqual([await naLista('pendentes', id), await naLista('documentacao', id), await naLista('liberadas', id)], [true, false, true]);
+    const { body: liberado } = await chamar(conferente, 'GET', `/devanning/${id}`);
+    assert.deepEqual([liberado.doca, liberado.previsto], ['DOCA-02', '2027-01-10T12:00:00.000Z']);
+  });
+
+  test('liberação pode ser retirada com motivo até abrir; depois não', async () => {
+    const { body: { id } } = await novaDesova();
+    const retirar = (motivo, token = documentacao) => chamar(token, 'POST', `/devanning/${id}/documento/retirar`, { motivo });
+    assert.equal((await retirar('x')).body.code, 'NAO_LIBERADO');
+    await etiquetarTudo(id);
+    await coletor(id, 'lacre', { lacre: 'LACRE123' });
+    assert.equal((await retirar(' ')).status, 400);
+    assert.equal((await retirar('x', coord)).status, 403);
+    assert.equal((await retirar('bloqueio da Receita')).status, 200);
+    assert.equal(await naLista('pendentes', id), false);
+    assert.equal((await pedir(id, 'romper-lacre')).body.motivo, 'DOCUMENTO_NAO_CONFIRMADO');
+    await confirmarDocumento(id);
     assert.equal((await pedir(id, 'romper-lacre')).body.resultado, 'ALLOW');
+    assert.equal((await retirar('tarde')).body.code, 'LACRE_JA_ROMPIDO');
     assert.equal((await confirmarDocumento(id)).body.code, 'LACRE_JA_ROMPIDO');
   });
 
-  test('só com BL master não vale como consolidada, e desconsolidar pede nova confirmação', async () => {
-    const id = await pronta([{ houseBl: 'MBL-1', ceHouse: 'C', consignatario: 'X', regime: 'IMPORTACAO', quantidade: 2 }]);
+  test('só com BL master não vale como consolidada, e desconsolidar pede nova liberação', async () => {
+    const { body: { id } } = await novaDesova([{ houseBl: 'MBL-1', ceHouse: 'C', consignatario: 'X', regime: 'IMPORTACAO', quantidade: 2 }]);
     assert.equal((await confirmarDocumento(id, { tipo: 'CONSOLIDADO' })).body.code, 'DESCONSOLIDACAO_PENDENTE');
     assert.equal((await confirmarDocumento(id)).body.tipo, 'DIRETO');
     const { body: d } = await chamar(coord, 'GET', `/devanning/${id}`);
     await chamar(coord, 'POST', `/devanning/${id}/lotes/${d.lotes[0].id}/desconsolidar`, { lotes: [{ houseBl: 'H9', ceHouse: 'C', consignatario: 'X', regime: 'IMPORTACAO', quantidade: 2 }] });
     assert.equal((await chamar(coord, 'GET', `/devanning/${id}`)).body.documentoPendente, true);
   });
+});
 
-  test('carga nacional não depende da confirmação', async () => {
-    const id = await pronta([{ houseBl: 'NAC', ceHouse: 'C', consignatario: 'X', regime: 'NACIONAL', quantidade: 1 }]);
-    assert.equal((await pedir(id, 'romper-lacre')).body.resultado, 'ALLOW');
+describe('fotos contínuas e registro de ações', () => {
+  test('cada foto guarda a etapa, os volumes e o que saiu; sem a do vazio não fecha', async () => {
+    const { id, etiquetas: [e1, ...resto] } = await aberta();
+    await coletor(id, 'conferencia', { etiqueta: e1 });
+    const parcial = await enviarFoto(id, 'DESOVA', JPEG, 'image/jpeg', `&nota=${encodeURIComponent('1 palete')}`);
+    assert.deepEqual([parcial.body.etapa, parcial.body.volumesFora, parcial.body.nota], ['PARCIAL', 1, '1 palete']);
+    for (const etiqueta of resto) await coletor(id, 'conferencia', { etiqueta });
+    for (let ponto = 1; ponto <= 7; ponto += 1) { await coletor(id, 'vistoria', { ponto, ok: true }); await enviarFoto(id, `PONTO_${ponto}`); }
+    const fechar = () => chamar(coord, 'POST', `/devanning/${id}/close`, {});
+    assert.equal((await fechar()).body.motivo, 'FOTO_VAZIO_PENDENTE');
+    await enviarFoto(id, 'DESOVA');
+    assert.equal((await fechar()).body.resultado, 'ALLOW');
+    const { body: d } = await chamar(coord, 'GET', `/devanning/${id}`);
+    assert.deepEqual(d.fotos.filter((f) => f.tipo === 'DESOVA').map((f) => [f.etapa, f.volumesFora]), [['CHEIO', 0], ['PARCIAL', 1], ['VAZIO', 3]]);
+  });
+
+  test('registro mostra quem fez cada ação, inclusive as negadas e a saída', async () => {
+    const { body: { id } } = await novaDesova();
+    const { body: d } = await chamar(coord, 'GET', `/devanning/${id}`);
+    await confirmarDocumento(id);
+    const { body } = await chamar(coord, 'GET', `/auditoria?busca=${d.conteiner}`);
+    assert.deepEqual(body.acoes.map((a) => a.acao), ['DOCUMENTO_CONFIRMADO', 'DESOVA_CRIADA']);
+    assert.ok(body.acoes.every((a) => a.quem && a.nome === 'Teste desova'));
+    const outro = await usuario('COLETOR');
+    await pedir(id, 'romper-lacre', {}, outro);
+    await chamar(outro, 'POST', '/auth/logout', {});
+    const doColetor = (await chamar(coord, 'GET', `/auditoria?busca=${logins.at(-1)}`)).body.acoes.map((a) => a.acao);
+    assert.deepEqual(doColetor, ['LOGOUT', 'OPERACAO_NEGADA', 'LOGIN_OK']);
+    assert.equal((await chamar(conferente, 'GET', '/auditoria')).status, 403);
   });
 });
 

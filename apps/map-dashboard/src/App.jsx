@@ -10,6 +10,8 @@ import { ColetorScreen } from './screens/ColetorScreen.jsx';
 import { TravasScreen } from './screens/TravasScreen.jsx';
 import { AgendamentosScreen } from './screens/AgendamentosScreen.jsx';
 import { RastreioScreen } from './screens/RastreioScreen.jsx';
+import { DocumentacaoScreen } from './screens/DocumentacaoScreen.jsx';
+import { RegistroScreen } from './screens/RegistroScreen.jsx';
 import { DesovaScreen } from './screens/DesovaScreen.jsx';
 import { LuRoLogo } from './components/LuRoLogo.jsx';
 
@@ -21,6 +23,7 @@ const ROLE_LABELS = {
   COLETOR: 'Coletor',
   AUDITOR: 'Auditor',
   GESTOR_TV: 'Gestor da TV',
+  DOCUMENTACAO: 'Documentação de importação',
 };
 
 // Perfis que podem abrir o modo TV a partir do próprio login (opção A, seção 9.5).
@@ -40,6 +43,11 @@ const VIEW_TRAVAS = 'travas';
 const VIEW_AGENDAMENTOS = 'agendamentos';
 const VIEW_RASTREIO = 'rastreio';
 const VIEW_DESOVAS = 'desovas';
+const VIEW_DOCUMENTACAO = 'documentacao';
+const VIEW_REGISTRO = 'registro';
+// Quem registra contêiner e acompanha a liberação. Liberar é só da documentação e do administrador (DocumentacaoScreen).
+const DOCUMENTACAO_USERS = ['DOCUMENTACAO', 'COORDENADOR', 'ADMIN'];
+const REGISTRO_USERS = ['COORDENADOR', 'ADMIN', 'AUDITOR', 'GESTOR'];
 const AGENDA_USERS = ['COORDENADOR', 'ADMIN', 'GESTOR', 'OPERADOR', 'AUDITOR'];
 const TRAVAS_USERS = ['OPERADOR', 'COORDENADOR', 'ADMIN', 'AUDITOR', 'GESTOR'];
 // Perfis que usam o coletor (spec, seção 12).
@@ -49,7 +57,7 @@ function roleLabel(role) {
   return ROLE_LABELS[role] ?? role;
 }
 
-function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, onOpenPassword, onOpenColetor, onOpenTravas, onOpenAgendamentos, onOpenRastreio, onOpenDesovas }) {
+function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, onOpenPassword, onOpenColetor, onOpenTravas, onOpenAgendamentos, onOpenRastreio, onOpenDesovas, onOpenDocumentacao, onOpenRegistro }) {
   const role = session.user.role;
 
   async function handleLogout() {
@@ -105,11 +113,18 @@ function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, on
               <span>Indicadores dos carregamentos do dia para o galpão.</span>
             </button>
           )}
+          {DOCUMENTACAO_USERS.includes(role) && (
+            <button type="button" className="modulo" onClick={onOpenDocumentacao}>
+              <span className="modulo__icone" aria-hidden="true">☑</span>
+              <strong>Agendamento de desova</strong>
+              <span>Registrar contêiner, conferir a documentação e liberar para desova.</span>
+            </button>
+          )}
           {COLETOR_USERS.includes(role) && (
             <button type="button" className="modulo" onClick={onOpenDesovas}>
               <span className="modulo__icone" aria-hidden="true">⬚</span>
               <strong>Desova</strong>
-              <span>BLs e lotes, etiquetas, lacre, conferência e vistoria do contêiner.</span>
+              <span>Contêineres liberados: etiquetas, lacre, conferência e vistoria do contêiner.</span>
             </button>
           )}
           {AGENDA_USERS.includes(role) && (
@@ -131,6 +146,13 @@ function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, on
               <span className="modulo__icone" aria-hidden="true">⌕</span>
               <strong>Rastreio de etiqueta</strong>
               <span>Trilha completa: movimentos, separação, carga e travas, com data e hora.</span>
+            </button>
+          )}
+          {REGISTRO_USERS.includes(role) && (
+            <button type="button" className="modulo" onClick={onOpenRegistro}>
+              <span className="modulo__icone" aria-hidden="true">≡</span>
+              <strong>Registro de ações</strong>
+              <span>Quem fez o quê, quando e em qual contêiner ou etiqueta.</span>
             </button>
           )}
           {role === 'ADMIN' && (
@@ -172,6 +194,8 @@ export default function App() {
   const openAgendamentos = useCallback(() => setView(VIEW_AGENDAMENTOS), []);
   const openRastreio = useCallback(() => setView(VIEW_RASTREIO), []);
   const openDesovas = useCallback(() => setView(VIEW_DESOVAS), []);
+  const openDocumentacao = useCallback(() => setView(VIEW_DOCUMENTACAO), []);
+  const openRegistro = useCallback(() => setView(VIEW_REGISTRO), []);
   const passwordChanged = useCallback(() => {
     setSession((atual) => (atual ? { ...atual, mustChangePassword: false } : atual));
     setView(VIEW_HOME);
@@ -212,6 +236,14 @@ export default function App() {
     return <DesovaScreen session={session} onBack={goHome} onSessionExpired={endSession} />;
   }
 
+  if (view === VIEW_DOCUMENTACAO && DOCUMENTACAO_USERS.includes(session.user.role)) {
+    return <DocumentacaoScreen session={session} onBack={goHome} onSessionExpired={endSession} />;
+  }
+
+  if (view === VIEW_REGISTRO && REGISTRO_USERS.includes(session.user.role)) {
+    return <RegistroScreen session={session} onBack={goHome} onSessionExpired={endSession} />;
+  }
+
   if (view === VIEW_RASTREIO && TRAVAS_USERS.includes(session.user.role)) {
     return <RastreioScreen session={session} onBack={goHome} />;
   }
@@ -241,6 +273,8 @@ export default function App() {
       onOpenAgendamentos={openAgendamentos}
       onOpenRastreio={openRastreio}
       onOpenDesovas={openDesovas}
+      onOpenDocumentacao={openDocumentacao}
+      onOpenRegistro={openRegistro}
     />
   );
 }

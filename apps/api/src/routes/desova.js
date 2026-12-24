@@ -9,7 +9,7 @@ import {
   listarDesovas, registrarDivergencia, reverterDesova, romperLacre,
 } from '../desova/service.js';
 import { medirAvaria } from '../desova/avaria.js';
-import { confirmarDocumento } from '../desova/documento.js';
+import { confirmarDocumento, retirarLiberacao } from '../desova/documento.js';
 import { conferirEtiqueta } from '../desova/ficha.js';
 import { listarPendencias, regularizarPendencia } from '../desova/pendencias.js';
 import { cancelarEtiqueta, gerarEtiqueta, gerarEtiquetasDosLotes } from '../desova/etiquetas.js';
@@ -19,7 +19,9 @@ import { guardarFoto, lerFoto, registrarPonto } from '../desova/vistoria.js';
 
 const LIMITE_FOTO = '2mb';
 const COORD = ['COORDENADOR', 'ADMIN'];
-const LEITURA = ['COORDENADOR', 'ADMIN', 'OPERADOR', 'GESTOR', 'AUDITOR', 'COLETOR'];
+const DOCUMENTACAO = ['DOCUMENTACAO', 'ADMIN'];
+const REGISTRA = [...COORD, 'DOCUMENTACAO'];
+const LEITURA = ['DOCUMENTACAO', 'COORDENADOR', 'ADMIN', 'OPERADOR', 'GESTOR', 'AUDITOR', 'COLETOR'];
 const COLETOR = ['COLETOR', 'OPERADOR', 'COORDENADOR', 'ADMIN'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -41,13 +43,14 @@ export function desovaRouter() {
   r.get('/devanning/pendencias', requireAuth, requireRole(...LEITURA), async (req, res) => res.json(await listarPendencias()));
   r.post('/devanning/pendencias/:id/regularizar', requireAuth, requireRole(...COORD), async (req, res) => res.json(await regularizarPendencia(idDe(req), req.body ?? {}, ator(req))));
   r.post('/devanning/:id/revert', requireAuth, requireRole('ADMIN'), async (req, res) => res.json(await reverterDesova(idDe(req), ator(req))));
-  r.post('/devanning', requireAuth, requireRole(...COORD), async (req, res) => res.status(201).json(await criarDesova(parseNovaDesova(req.body), ator(req))));
+  r.post('/devanning', requireAuth, requireRole(...REGISTRA), async (req, res) => res.status(201).json(await criarDesova(parseNovaDesova(req.body), ator(req))));
   r.get('/devanning/:id', requireAuth, requireRole(...LEITURA), async (req, res) => res.json(await detalheDesova(idDe(req))));
   r.post('/devanning/:id/lotes/:loteId/desconsolidar', requireAuth, requireRole(...COORD), async (req, res) => {
     if (!UUID.test(req.params.loteId)) throw new DomainError({ status: 404, code: 'LOTE_INVALIDO', title: 'BL não encontrado nesta desova' });
     res.json(await desconsolidarBl(idDe(req), req.params.loteId, req.body, ator(req)));
   });
-  r.post('/devanning/:id/documento', requireAuth, requireRole(...COORD), async (req, res) => res.json(await confirmarDocumento(idDe(req), req.body ?? {}, ator(req))));
+  r.post('/devanning/:id/documento', requireAuth, requireRole(...DOCUMENTACAO), async (req, res) => res.json(await confirmarDocumento(idDe(req), req.body ?? {}, ator(req))));
+  r.post('/devanning/:id/documento/retirar', requireAuth, requireRole(...DOCUMENTACAO), async (req, res) => res.json(await retirarLiberacao(idDe(req), req.body ?? {}, ator(req))));
   r.post('/devanning/:id/release-seal', requireAuth, requireRole(...COORD), async (req, res) => res.json(await liberarLacre(idDe(req), req.body ?? {}, ator(req))));
   r.post('/devanning/:id/close', requireAuth, requireRole(...COORD), async (req, res) => res.json(await fecharDesova(idDe(req), req.body ?? {}, ator(req))));
 
@@ -91,7 +94,7 @@ export function desovaRouter() {
   r.post('/collector/desovas/:id/fotos', requireAuth, requireRole(...COLETOR), express.raw({ type: 'image/jpeg', limit: LIMITE_FOTO }), async (req, res) => {
     const loteId = UUID.test(req.query.lote ?? '') ? req.query.lote : null;
     const etiqueta = typeof req.query.etiqueta === 'string' && req.query.etiqueta ? req.query.etiqueta.toUpperCase().slice(0, 64) : null;
-    res.status(201).json(await guardarFoto(idDe(req), { tipo: req.query.tipo, loteId, etiqueta, imagem: req.body }, ator(req), dispositivo(req)));
+    res.status(201).json(await guardarFoto(idDe(req), { tipo: req.query.tipo, loteId, etiqueta, nota: req.query.nota, imagem: req.body }, ator(req), dispositivo(req)));
   });
   r.get('/devanning/:id/fotos/:fotoId', requireAuth, requireRole(...LEITURA), async (req, res) => {
     if (!UUID.test(req.params.fotoId)) throw new DomainError({ status: 404, code: 'FOTO_NAO_ENCONTRADA', title: 'Foto não encontrada' });

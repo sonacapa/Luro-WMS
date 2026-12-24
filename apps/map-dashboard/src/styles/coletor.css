@@ -28,13 +28,6 @@
 .col-nav button[aria-current="page"] { color: #6655b0; background: #f6f5fb; box-shadow: inset 0 3px 0 #7a68c4; }
 .col-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
 .col-lista li { background: #fff; border: 1px solid #efedf7; border-radius: 14px; padding: 0.85rem 0.95rem; display: grid; gap: 0.3rem; box-shadow: 0 1px 3px rgba(45, 39, 83, 0.05); }
-.col-resultado { position: fixed; inset: 0; z-index: 10; display: grid; place-content: center; text-align: center; gap: 1rem; padding: 1.5rem; color: #fff; }
-.col-resultado--ok { background: #15803d; }
-.col-resultado--negado { background: #b91c1c; }
-.col-resultado h2 { margin: 0; font-size: 2rem; }
-.col-resultado p { margin: 0; font-size: 1.2rem; }
-.col-resultado button { min-height: 64px; min-width: 220px; border-radius: 16px; border: 0; background: #fff; color: #1e1b4b; font: inherit; font-weight: 800; font-size: 1.2rem; }
-.col-aviso { margin: 0.75rem 1rem 0; padding: 0.7rem 0.9rem; border-radius: 12px; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
 @media (min-width: 900px) { .col-conteudo { max-width: 620px; margin: 0 auto; } }
 .col-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .col-chip { min-height: 48px; padding: 0 0.9rem; border-radius: 12px; border: 1.5px solid #e4e0f2; background: #fff; color: #4a3f73; font: inherit; font-weight: 700; }

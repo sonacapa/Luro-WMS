@@ -2,7 +2,9 @@
 // Só depois de registrada a etiqueta pode ser armazenada, na opção Endereçar do coletor.
 import { useEffect, useRef, useState } from 'react';
 import { cancelarDivergencia, cancelarEtiqueta, conferirEtiqueta, enviarFoto, gerarEtiqueta, medirAvaria, registrarDivergencia } from '../../api/desova.js';
+import { confirmar } from '../../components/Dialogo.jsx';
 import { Campo, FotoCampo, mensagem } from './comum.jsx';
+import { FotosDesova, temFotoVazio } from './FotosDesova.jsx';
 import { AVARIA_VAZIA, CamposAvaria, CamposMedida, FichaMarcante, NOME_EMBALAGEM, NOME_PEDIDO } from './FichaMarcante.jsx';
 
 const NOMES = { FALTA: 'Falta', SOBRA: 'Sobra', AVARIA: 'Avaria' };
@@ -53,8 +55,8 @@ function Ocorrencia({ token, desova, lote, executar, onImprimir }) {
 
 function EtiquetasDoBl({ token, desova, lote, coordenacao, executar, onImprimir }) {
   const etiquetas = desova.etiquetas.filter((e) => e.loteId === lote.id && e.status !== 'CANCELADA');
-  function cancelar(e) {
-    if (window.confirm(`Cancelar a etiqueta ${e.etiqueta}? Ela não poderá mais ser usada.`)) executar(() => cancelarEtiqueta(token, desova.id, e.etiqueta));
+  async function cancelar(e) {
+    if (await confirmar(`Cancelar a etiqueta ${e.etiqueta}? Ela não poderá mais ser usada.`)) executar(() => cancelarEtiqueta(token, desova.id, e.etiqueta));
   }
   return (
     <details>
@@ -75,7 +77,7 @@ function EtiquetasDoBl({ token, desova, lote, coordenacao, executar, onImprimir 
 }
 
 // Avaria: mostra o que já foi medido e deixa completar peso, medidas e foto antes do fechamento.
-function AvariaRegistrada({ token, desova, registro, executar, recarregar, onErro }) {
+function AvariaRegistrada({ token, desova, registro, executar, onFoto, onErro }) {
   const [medidas, setMedidas] = useState({ peso: registro.peso ?? '', comprimento: registro.comprimento ?? '', largura: registro.largura ?? '', altura: registro.altura ?? '' });
   const semFoto = !desova.fotos.some((f) => f.tipo === 'AVARIA' && f.etiqueta === registro.etiqueta);
   const semMedida = [registro.peso, registro.comprimento, registro.largura, registro.altura].some((v) => v === null);
@@ -88,13 +90,13 @@ function AvariaRegistrada({ token, desova, registro, executar, recarregar, onErr
         </form>
       ) : <p className="dsv-bl__sub">{registro.peso} kg · {registro.comprimento} × {registro.largura} × {registro.altura} cm</p>}
       {semFoto && <p className="dsv-nota dsv-erro">Falta a foto da avaria.</p>}
-      <FotoCampo token={token} desova={desova} tipo="AVARIA" etiqueta={registro.etiqueta} rotulo="avaria" onFeito={recarregar} onErro={onErro} />
+      <FotoCampo token={token} desova={desova} tipo="AVARIA" etiqueta={registro.etiqueta} rotulo="avaria" onFeito={onFoto} onErro={onErro} />
     </>
   );
 }
 
 function BlEmConferencia(props) {
-  const { token, desova, lote, aberto, onAlternar, executar, coordenacao, recarregar, onErro } = props;
+  const { token, desova, lote, aberto, onAlternar, executar, coordenacao, onFoto, onErro } = props;
   const semFoto = lote.conferidas > 0 && !desova.fotos.some((f) => f.tipo === 'CARGA' && f.loteId === lote.id);
   const registros = desova.divergencias.filter((d) => d.houseBl === lote.houseBl);
   return (
@@ -105,24 +107,24 @@ function BlEmConferencia(props) {
         <progress max={lote.declarado} value={Math.min(lote.contado, lote.declarado)}>{lote.contado}</progress>
       </button>
       {lote.pendencias.length > 0 && <p className="usr-aviso usr-aviso--erro">Lote pendente: solicitado {lote.pendencias.map((p) => NOME_PEDIDO[p]).join(' e ')}</p>}
-      {lote.pendencias.length > 0 && <FotoCampo token={token} desova={desova} tipo="IDENTIFICACAO" loteId={lote.id} rotulo="não identificada" onFeito={recarregar} onErro={onErro} />}
+      {lote.pendencias.length > 0 && <FotoCampo token={token} desova={desova} tipo="IDENTIFICACAO" loteId={lote.id} rotulo="não identificada" onFeito={onFoto} onErro={onErro} />}
       {semFoto && <p className="dsv-nota dsv-erro">Falta a foto da carga deste BL.</p>}
       {registros.map((d) => (
         <div key={d.id} className="dsv-registro">
         <div className="dsv-item__linha">
           <span><b>{NOME_OCORRENCIA[d.tipo]}: {d.quantidade}</b>{d.etiqueta ? ` · ${d.etiqueta}` : ''}{d.observacao ? ` · ${d.observacao}` : ''}</span>
-          {(coordenacao || d.tipo !== 'AVARIA') && <button type="button" className="usr-btn usr-btn--secundario" onClick={() => executar(() => cancelarDivergencia(token, desova.id, d.id))}>Desfazer</button>}
+          {(coordenacao || d.tipo !== 'AVARIA') && <button type="button" className="usr-btn usr-btn--secundario" onClick={async () => { if (await confirmar(`Desfazer o registro de ${NOME_OCORRENCIA[d.tipo].toLowerCase()} de ${d.quantidade} volume(s)?`)) executar(() => cancelarDivergencia(token, desova.id, d.id)); }}>Desfazer</button>}
         </div>
         {d.tipo === 'AVARIA' && d.etiqueta && <AvariaRegistrada {...props} registro={d} />}
         </div>
       ))}
-      {(aberto || semFoto) && <FotoCampo token={token} desova={desova} tipo="CARGA" loteId={lote.id} rotulo="carga" onFeito={recarregar} onErro={onErro} />}
+      {(aberto || semFoto) && <FotoCampo token={token} desova={desova} tipo="CARGA" loteId={lote.id} rotulo="carga" onFeito={onFoto} onErro={onErro} />}
       {aberto && <><EtiquetasDoBl {...props} /><Ocorrencia {...props} /></>}
     </article>
   );
 }
 
-export function EtapaConferencia({ token, desova, coordenacao, executar, recarregar, onErro, onImprimir, onAvancar, pausado }) {
+export function EtapaConferencia({ token, desova, coordenacao, executar, recarregar, onFoto, onErro, onImprimir, onAvancar, pausado }) {
   const [codigo, setCodigo] = useState('');
   const [bipada, setBipada] = useState(null);
   const [ultima, setUltima] = useState('');
@@ -167,8 +169,8 @@ export function EtapaConferencia({ token, desova, coordenacao, executar, recarre
     return (
       <section className="usr-card">
         <h2 className="dsv-titulo">Foto da desova</h2>
-        <p className="dsv-nota">Fotografe o contêiner aberto, com a carga dentro, antes de coletar o primeiro marcante.</p>
-        <FotoCampo token={token} desova={desova} tipo="DESOVA" rotulo="desova" onFeito={recarregar} onErro={onErro} />
+        <p className="dsv-nota">Fotografe o contêiner cheio antes de coletar o primeiro marcante. Depois, uma foto a cada retirada, até ficar vazio.</p>
+        <FotoCampo token={token} desova={desova} tipo="DESOVA" rotulo="desova" onFeito={onFoto} onErro={onErro} />
       </section>
     );
   }
@@ -184,13 +186,13 @@ export function EtapaConferencia({ token, desova, coordenacao, executar, recarre
             <p className="dsv-ultima" role="status">{ultima}</p>
           </form>
         )}
+      {!bipada && <FotosDesova token={token} desova={desova} onFoto={onFoto} onErro={onErro} />}
       {!bipada && <p className="dsv-nota">Toque no BL para ver as etiquetas, tirar foto da carga ou registrar uma ocorrência depois.</p>}
       {!bipada && desova.lotes.map((l) => (
         <BlEmConferencia key={l.id} token={token} desova={desova} lote={l} aberto={aberto === l.id} onAlternar={() => setAberto(aberto === l.id ? null : l.id)}
-          coordenacao={coordenacao} executar={executar} recarregar={recarregar} onErro={onErro} onImprimir={onImprimir} />
+          coordenacao={coordenacao} executar={executar} onFoto={onFoto} onErro={onErro} onImprimir={onImprimir} />
       ))}
-      {!bipada && <section className="usr-card"><FotoCampo token={token} desova={desova} tipo="DESOVA" rotulo="desova" onFeito={recarregar} onErro={onErro} /></section>}
-      {!bipada && desova.lotes.every((l) => l.conferido) && (
+      {!bipada && desova.lotes.every((l) => l.conferido) && temFotoVazio(desova) && (
         <div className="dsv-rodape"><button type="button" className="usr-btn usr-btn--primario" onClick={onAvancar}>Ir para a vistoria do contêiner</button></div>
       )}
     </>

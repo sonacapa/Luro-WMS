@@ -2,6 +2,7 @@
 import { DomainError } from '../http/problem.js';
 import { inTransaction } from '../layout/service.js';
 import { auditar, guardarResultado, negado, permitido, resultadoGuardado } from '../coletor/service.js';
+import { recusaSemLiberacao } from './documento.js';
 import { invalido, lotesComProgresso, sessaoTravada, txt } from './comum.js';
 
 export const MAX_VOLUMES_ETIQUETA = 9999;
@@ -59,6 +60,7 @@ export function gerarEtiquetasDosLotes(id, { lotes: pedidos }, ator, chave, disp
 }
 
 async function gerarFaltantes(client, s, pedidos, ator, dispositivo) {
+  if (recusaSemLiberacao(s)) return recusaSemLiberacao(s);
   if (s.status === 'CONCLUIDA') return negado('DESOVA_FECHADA', null, 'Desova fechada: não gera mais etiquetas.');
   const porId = new Map((await lotesComProgresso(client, s.id)).map((l) => [l.id, l]));
   const plano = new Map();
@@ -96,6 +98,7 @@ export function gerarEtiqueta(id, { loteId, volumes }, ator, chave, dispositivo)
 }
 
 async function gerarAvulsa(client, s, loteId, qtd, ator, dispositivo) {
+  if (recusaSemLiberacao(s)) return recusaSemLiberacao(s);
   if (s.status === 'CONCLUIDA') return negado('DESOVA_FECHADA', null, 'Desova fechada: não gera mais etiquetas.');
   if (!volumesValidos(qtd)) return negado('VOLUMES_INVALIDOS', 'volumes', `Volumes por etiqueta deve ser um número inteiro de 1 a ${MAX_VOLUMES_ETIQUETA}.`);
   const lote = (await lotesComProgresso(client, s.id)).find((l) => l.id === loteId);

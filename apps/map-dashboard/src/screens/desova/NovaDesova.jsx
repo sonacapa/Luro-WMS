@@ -1,4 +1,4 @@
-// Registro do manifesto do contêiner (coordenação): lacres, transporte e a lista de BLs house, cada um com o seu lote.
+// Registro do manifesto do contêiner (documentação ou coordenação): lacres, transporte e a lista de BLs house, cada um com o seu lote.
 import { useState } from 'react';
 import { criarDesova } from '../../api/desova.js';
 import { ajudaConteiner } from '../../utils/conteiner.js';
