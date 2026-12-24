@@ -1,0 +1,42 @@
+// Fila de contêineres. Feita para o coletor: bipar ou digitar o contêiner abre direto; um toque no cartão também.
+import { useState } from 'react';
+import { SeloStatus, quando } from './comum.jsx';
+
+const limpar = (t) => t.toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+export function ListaDesovas({ lista, filtro, onFiltro, onAbrir }) {
+  const [busca, setBusca] = useState('');
+  const termo = limpar(busca);
+  const visiveis = (lista ?? []).filter((s) => !termo || [s.conteiner, s.masterBl, s.doca ?? ''].some((c) => limpar(c).includes(termo)));
+  function enviar(e) {
+    e.preventDefault();
+    const exato = visiveis.find((s) => s.conteiner === termo);
+    if (exato || visiveis.length === 1) onAbrir((exato ?? visiveis[0]).id);
+  }
+  return (
+    <>
+      <form className="dsv-busca" onSubmit={enviar}>
+        <input className="usr-input dsv-bipe" autoFocus autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-label="Contêiner, BL master ou doca"
+          placeholder="Bipe ou digite o contêiner" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      </form>
+      <div className="dsv-alternar" role="group" aria-label="Situação">
+        {[['pendentes', 'Pendentes'], ['fechadas', 'Fechadas']].map(([v, r]) => (
+          <button key={v} type="button" aria-pressed={filtro === v} onClick={() => onFiltro(v)}>{r}</button>
+        ))}
+      </div>
+      {lista === null && <p className="usr-aviso">Carregando…</p>}
+      {lista !== null && visiveis.length === 0 && (
+        <p className="usr-aviso">{termo ? `Nenhum contêiner encontrado para "${busca}".` : filtro === 'fechadas' ? 'Nenhuma desova fechada.' : 'Nenhum contêiner pendente de desova.'}</p>
+      )}
+      <div className="dsv-fila">
+        {visiveis.map((s) => (
+          <button key={s.id} type="button" className="dsv-item" onClick={() => onAbrir(s.id)}>
+            <span className="dsv-item__linha"><strong className="dsv-codigo">{s.conteiner}</strong><SeloStatus status={s.status} /></span>
+            <span className="dsv-item__linha"><span>{s.doca ?? 'Sem doca'}{s.previsto ? ` · ${quando(s.previsto)}` : ''}</span><b>{s.contado}/{s.declarado} vol.</b></span>
+            <span className="dsv-item__linha"><span>{s.masterBl} · {s.lotes} BL(s)</span>{s.etiquetado < s.declarado && s.status === 'AGUARDANDO_LACRE' && <span>Sem etiquetas</span>}</span>
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}

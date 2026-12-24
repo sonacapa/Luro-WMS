@@ -1,3 +1,6 @@
+import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
+
 // Código de barras Code 39 em SVG (lido por padrão nos coletores Zebra). Suporta 0-9, A-Z e '-'.
 // Cada caractere tem 9 elementos (barra/espaço alternados): n = estreito, w = largo. Início e fim com '*'.
 const PADROES = {
@@ -34,18 +37,35 @@ export function CodigoBarras({ valor, altura = 70 }) {
 }
 
 // Etiqueta de volume pronta para imprimir (texto legível + código de barras).
-export function EtiquetaVolume({ etiqueta }) {
+function EtiquetaVolume({ etiqueta, conteiner }) {
   return (
     <div className="etiqueta-impressao">
       <div className="etiqueta-impressao__lpn">{etiqueta.etiqueta}</div>
-      <CodigoBarras valor={etiqueta.etiqueta} />
+      <CodigoBarras valor={etiqueta.etiqueta} altura={60} />
       <div className="etiqueta-impressao__info">
-        <span>BL house: <b>{etiqueta.houseBl}</b></span>
+        <span>Lote: <b>{etiqueta.lote}</b></span>
+        <span>Volumes: <b>{etiqueta.aguardaConferencia ? '______' : etiqueta.volumes}</b></span>
+        <span>BL: <b>{etiqueta.houseBl}</b></span>
         <span>Regime: <b>{etiqueta.regime}</b></span>
-        <span>Volumes: <b>{etiqueta.volumes}</b></span>
-        {etiqueta.conteiner && <span>Contêiner: <b>{etiqueta.conteiner}</b></span>}
-        <span>{new Date().toLocaleString('pt-BR')}</span>
+        <span>Contêiner: <b>{conteiner}</b></span>
+        <span>{new Date(etiqueta.geradaEm).toLocaleString('pt-BR')}</span>
+        <span className="etiqueta-impressao__cliente">{etiqueta.consignatario}</span>
       </div>
     </div>
+  );
+}
+
+// Imprime várias etiquetas, uma por página de 10 x 6 cm. Fica fora da tela e só aparece na impressão.
+// A folha continua montada depois do print(): no Android ele retorna antes de o sistema ler a página.
+export function FolhaEtiquetas({ etiquetas, conteiner }) {
+  const impressa = useRef(null);
+  useEffect(() => {
+    if (etiquetas.length === 0 || impressa.current === etiquetas) return;
+    impressa.current = etiquetas;
+    window.print();
+  }, [etiquetas]);
+  return createPortal(
+    <div className="folha-etiquetas">{etiquetas.map((e) => <EtiquetaVolume key={e.etiqueta} etiqueta={e} conteiner={conteiner} />)}</div>,
+    document.body,
   );
 }

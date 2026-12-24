@@ -5,6 +5,7 @@ import {
   buscarColetor, consultarPosicao, enderecarLpn, listarQuadras, separarEtiqueta, sugestoesPosicao, sugestoesSeparacao, transferirLpn,
 } from '../api/coletor.js';
 import { VisaoCarregar, VisaoInicio, mensagemDe } from './ColetorCarregamento.jsx';
+import { VisaoTrocar } from './ColetorTrocar.jsx';
 import { aplicarTrava } from '../api/travas.js';
 import '../styles/coletor.css';
 
@@ -358,7 +359,7 @@ function VisaoBuscar({ token, podeTravar, onResultado }) {
 }
 
 function MenuColetor({ onEscolher }) {
-  const cards = [['carregar', 'Carregamento', 'Bipar etiquetas no veículo'], ['liberar', 'Liberar veículos', 'Agendamentos de hoje e futuros']];
+  const cards = [['carregar', 'Carregamento', 'Bipar etiquetas no veículo'], ['liberar', 'Liberar veículos', 'Agendamentos de hoje e futuros'], ['trocar', 'Trocar etiqueta', 'Carga de BL desconsolidado']];
   return (
     <section className="col-conteudo col-menu" aria-label="Operações">
       {cards.map(([k, t, d]) => (
@@ -382,6 +383,7 @@ export function ColetorScreen({ session, onExit }) {
     separar: <VisaoSeparar token={token} onResultado={setResultado} />,
     enderecar: <VisaoEnderecar token={token} onResultado={setResultado} />,
     transferir: <VisaoTransferir token={token} onResultado={setResultado} />,
+    trocar: <VisaoTrocar token={token} onResultado={setResultado} />,
     buscar: <VisaoBuscar token={token} podeTravar={['OPERADOR', 'COORDENADOR', 'ADMIN'].includes(session.user.role)} onResultado={setResultado} />,
   };
 

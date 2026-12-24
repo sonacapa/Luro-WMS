@@ -109,7 +109,7 @@ function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, on
             <button type="button" className="modulo" onClick={onOpenDesovas}>
               <span className="modulo__icone" aria-hidden="true">⬚</span>
               <strong>Desova</strong>
-              <span>Fila, lacre, coleta por etiqueta, avaria e inspeção de 7 pontos.</span>
+              <span>BLs e lotes, etiquetas, lacre, conferência e vistoria do contêiner.</span>
             </button>
           )}
           {AGENDA_USERS.includes(role) && (
@@ -209,7 +209,7 @@ export default function App() {
   }
 
   if (view === VIEW_DESOVAS && COLETOR_USERS.includes(session.user.role)) {
-    return <DesovaScreen session={session} onBack={goHome} />;
+    return <DesovaScreen session={session} onBack={goHome} onSessionExpired={endSession} />;
   }
 
   if (view === VIEW_RASTREIO && TRAVAS_USERS.includes(session.user.role)) {

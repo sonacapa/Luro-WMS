@@ -1,0 +1,92 @@
+/* Desova: usa os cartões, campos e botões do painel (usr-*). Pensada primeiro para a tela do coletor (360 px, uso com luva). */
+.dsv { max-width: 860px; padding-top: 0; color: var(--ink); }
+.dsv .usr-btn { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; }
+.dsv .usr-input { min-height: 48px; font-size: 1rem; }
+.dsv .usr-card { padding: 0.9rem; margin-bottom: 0.75rem; }
+.dsv .usr-badge { margin-left: 0; white-space: nowrap; }
+.dsv small { color: var(--muted); }
+.dsv summary { min-height: 44px; display: flex; align-items: center; color: var(--blue); font-weight: 600; font-size: 0.9rem; cursor: pointer; }
+.dsv summary::before { content: '+'; width: 1.1rem; }
+.dsv details[open] > summary::before { content: '−'; }
+.dsv-codigo { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.dsv-titulo { margin: 0.25rem 0 0.6rem; font-size: 1rem; }
+.dsv-nota { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.88rem; }
+.dsv-ok { color: #15803d !important; }
+.dsv-erro { color: var(--danger) !important; }
+.dsv-aviso--ok { background: #dcfce7; color: #166534; }
+.dsv-direita { text-align: right; }
+
+/* Topo fixo: contêiner e etapas sempre à vista */
+.dsv-topo { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.6rem 0; margin-bottom: 0.6rem; background: var(--bg); }
+.dsv-topo__titulo { flex: 1; min-width: 0; }
+.dsv-topo__titulo h1 { margin: 0; font-size: 1.2rem; color: var(--navy); }
+.dsv-etapas { flex-basis: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.35rem; }
+.dsv-etapas button, .dsv-alternar button { min-height: 44px; padding: 0 0.2rem; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+.dsv-etapas button[aria-current='step'], .dsv-alternar button[aria-pressed='true'] { background: var(--navy); border-color: var(--navy); color: #fff; }
+.dsv-etapas button:disabled { color: #8b84a3; background: var(--border-soft); cursor: default; }
+.dsv-alternar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.35rem; margin-bottom: 0.75rem; }
+
+/* Fila */
+.dsv-busca { margin-bottom: 0.6rem; }
+.dsv .dsv-bipe { min-height: 54px; font-size: 1.1rem; border: 2px solid var(--focus); }
+.dsv-fila { display: grid; gap: 0.6rem; }
+.dsv-item { display: grid; gap: 0.25rem; width: 100%; padding: 0.8rem 0.9rem; border: 1px solid var(--border); border-radius: 12px; background: #fff; color: inherit; font: inherit; font-size: 0.9rem; text-align: left; cursor: pointer; }
+.dsv-item:hover { border-color: var(--focus); }
+.dsv-item .dsv-codigo { font-size: 1.1rem; }
+.dsv-item__linha { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
+.dsv-item__linha > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+
+/* Manifesto e BLs */
+.dsv-lacres { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.dsv-lacres small, .dsv-bl small, .dsv-lista small { display: block; font-size: 0.78rem; }
+.dsv-lacres strong { display: block; font-size: 1.15rem; color: var(--navy); }
+.dsv-dados { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.6rem; margin: 0 0 0.6rem; }
+.dsv-dados dt { font-size: 0.78rem; color: var(--muted); }
+.dsv-dados dd { margin: 0; font-size: 0.92rem; overflow-wrap: anywhere; }
+.dsv-bl { display: grid; gap: 0.35rem; }
+.dsv-bl__sub { margin: 0; font-size: 0.9rem; overflow-wrap: anywhere; }
+.dsv-por-etiqueta { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; font-size: 0.9rem; }
+.dsv .dsv-por-etiqueta .usr-input { width: 6rem; }
+.dsv-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.75rem; align-items: end; }
+.dsv-bl-form { margin: 0 0 0.9rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: 10px; min-width: 0; }
+.dsv-bl-form legend { font-weight: 700; padding: 0 0.3rem; }
+.dsv-bl-form > .usr-btn { margin-top: 0.75rem; }
+.dsv-form { display: grid; gap: 0.7rem; }
+.dsv-form h2 { margin: 0; }
+.dsv-form .dsv-alternar, .dsv-form .dsv-nota { margin: 0; }
+.dsv-marcar { display: flex; align-items: center; gap: 0.6rem; min-height: 48px; }
+.dsv-marcar input { width: 24px; height: 24px; flex: none; }
+
+/* Conferência */
+.dsv-bipar { display: grid; gap: 0.4rem; margin-bottom: 0.4rem; }
+.dsv-ultima { margin: 0; min-height: 1.4rem; color: #15803d; font-weight: 700; }
+.dsv-registrar { border: 2px solid var(--focus); }
+.dsv-registrar > .dsv-codigo { font-size: 1.2rem; }
+.dsv-quantidade { display: grid; grid-template-columns: 56px 1fr 56px; gap: 0.5rem; }
+.dsv .dsv-quantidade .usr-input { min-height: 56px; font-size: 1.5rem; font-weight: 700; text-align: center; }
+.dsv .dsv-quantidade .usr-btn { font-size: 1.5rem; }
+.dsv-botoes .usr-btn { flex: 1; }
+.dsv-bl__topo { display: grid; gap: 0.35rem; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.dsv-bl__topo strong { font-size: 1.1rem; }
+.dsv-bl progress { width: 100%; height: 8px; appearance: none; border: 0; border-radius: 4px; overflow: hidden; background: var(--border-soft); }
+.dsv-bl progress::-webkit-progress-bar { background: var(--border-soft); }
+.dsv-bl progress::-webkit-progress-value { background: var(--blue); }
+.dsv-bl progress::-moz-progress-bar { background: var(--blue); }
+.dsv-registro { font-size: 0.9rem; }
+.dsv-lista { list-style: none; margin: 0; padding: 0; }
+.dsv-lista li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.4rem; padding: 0.5rem 0; border-top: 1px solid var(--border-soft); }
+
+/* Fotos e vistoria */
+.dsv-foto { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.6rem; }
+.dsv-foto__botao { position: relative; }
+.dsv-foto__botao input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; font-size: 0; }
+.dsv-foto__botao:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+.dsv-miniatura { display: block; width: 48px; height: 48px; object-fit: cover; border-radius: 8px; background: var(--border-soft); }
+.dsv-ponto h2 { margin-bottom: 0.6rem; }
+.dsv-ponto .dsv-alternar { margin: 0; }
+.dsv-ponto .dsv-form { margin-top: 0.6rem; }
+
+/* Ação principal sempre ao alcance do polegar, sem rolar a lista */
+.dsv-rodape { position: sticky; bottom: 0; z-index: 4; display: flex; gap: 0.5rem; padding: 0.6rem 0; background: var(--bg); }
+.dsv-rodape .usr-btn { flex: 1; min-height: 54px; white-space: normal; }
+@media (max-width: 480px) { .dsv { padding: 0 0.75rem 1rem; } }
