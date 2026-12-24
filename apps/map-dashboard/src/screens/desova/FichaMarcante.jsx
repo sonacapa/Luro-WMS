@@ -34,7 +34,7 @@ export function CamposMedida({ valor, onMudar, obrigatorio = false }) {
   );
 }
 
-export function CamposAvaria({ valor, onMudar }) {
+export function CamposAvaria({ valor, onMudar, obrigatorio = false }) {
   return (
     <>
       <Campo rotulo="Tipo de avaria">
@@ -42,8 +42,8 @@ export function CamposAvaria({ valor, onMudar }) {
           <option value="">Escolha</option>{AVARIAS.map(([v, r]) => <option key={v} value={v}>{r}</option>)}
         </select>
       </Campo>
-      <CamposMedida valor={valor} onMudar={onMudar} />
-      <p className="dsv-nota">Sem balança agora? Complete depois no BL. A carga avariada só vai para a quadra com foto, motivo, peso e medidas.</p>
+      <CamposMedida valor={valor} onMudar={onMudar} obrigatorio={obrigatorio} />
+      {!obrigatorio && <p className="dsv-nota">Sem balança agora? Complete depois no BL. A carga avariada só vai para a quadra com foto, motivo, peso e medidas.</p>}
     </>
   );
 }

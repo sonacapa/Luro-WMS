@@ -7,6 +7,7 @@ import '../styles/usuarios.css';
 const ACOES = {
   ETIQUETA_SEPARADA: 'Separada (Heap)', ETIQUETA_COLETADA: 'Coletada no carregamento', ENDERECADA: 'Endereçada',
   TRANSFERIDA: 'Transferida', STATUS_CHANGED: 'Mudança de status', INSERT: 'Trava aplicada', UPDATE: 'Trava alterada/baixada',
+  AVARIA_NO_ARMAZEM: 'Avaria registrada no armazém', AVARIADOS_SEPARADOS: 'Volumes avariados separados', ETIQUETA_GERADA_PARA_AVARIA: 'Gerada para os avariados',
   ETIQUETA_GERADA_DESOVA: 'Gerada na desova', ETIQUETA_CANCELADA_DESOVA: 'Cancelada na desova',
   MOVIMENTO_PUTAWAY: 'Movimento: endereçamento', MOVIMENTO_TRANSFERENCIA: 'Movimento: transferência', MOVIMENTO_CARGA: 'Movimento: carga',
 };
@@ -16,6 +17,7 @@ function detalhe(e) {
   if (e.acao === 'STATUS_CHANGED') return `${d.from} → ${d.to}`;
   if (e.acao.startsWith('MOVIMENTO_')) return `${d.de ?? '—'} → ${d.para ?? '—'}`;
   if (e.acao === 'INSERT' || e.acao === 'UPDATE') return `${d.lock_type ?? ''}${d.is_active === false ? ' (baixada)' : ''}`;
+  if (e.acao === 'AVARIA_NO_ARMAZEM') return `${d.volumes} volume(s), ${d.peso} kg: ${d.motivo}`;
   if (d.destino) return `destino ${d.destino}`;
   if (d.agendamento) return `agendamento ${d.agendamento} (${d.coletado}/${d.total})`;
   return '';

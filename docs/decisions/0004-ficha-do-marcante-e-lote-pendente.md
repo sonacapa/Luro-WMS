@@ -23,3 +23,12 @@ Data: 2026-12-24. Definido pelo dono do produto.
 - Uma posição guarda um lote só, com quantas etiquetas couberem. É liberada quando a carga é carregada.
 - Travas de avaria e de lacre só são baixadas por coordenador ou administrador, com evidência, como as de órgão.
 - Antes de romper o lacre, a coordenação confirma que não há bloqueio e que a desconsolidação foi concluída, ou que a carga é direta (IN RFB 800/2007, art. 36). Contêiner só com carga nacional não depende disso. Desconsolidar um BL antes de abrir pede nova confirmação.
+
+## Avaria no armazém
+- Avaria encontrada depois da desova é registrada em Coletor > Registrar avaria, sempre com foto, motivo, peso e medidas. Não existe mais trava de avaria aplicada à mão, sem registro.
+- A carga fica travada para a saída e pode mudar de posição. Se só parte está avariada, essa parte ganha outra etiqueta.
+- A coordenação vê a foto e as medidas em Travas antes de baixar.
+
+## Desconsolidação fora da tela
+- A opção "Desconsolidar este BL" saiu da Desova a pedido do dono do produto. A regra continua na API (0003), sem tela que a use.
+- "Só BL master" no cadastro do contêiner serve apenas para carga direta.

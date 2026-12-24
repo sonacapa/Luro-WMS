@@ -141,6 +141,7 @@ async function levarTravasEAvarias(client, u, nova, casa, ator, dispositivo) {
     await client.query("UPDATE devanning_scans SET cancelada = TRUE WHERE unit_id = $1 AND divergence_type IN ('AVARIA', 'DIVERGENCIA') AND NOT cancelada", [u.id]);
   }
   await client.query('UPDATE devanning_photos SET unit_id = $2 WHERE unit_id = $1', [u.id, nova.id]);
+  await client.query('UPDATE unit_damages SET unit_id = $2 WHERE unit_id = $1', [u.id, nova.id]);
 }
 
 async function registrarDiferenca(client, sessaoId, loteId, tipo, quantidade, nota, ator, unidade = null) {

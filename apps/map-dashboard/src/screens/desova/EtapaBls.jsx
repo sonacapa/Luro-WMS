@@ -1,13 +1,12 @@
 // Etapa 1: o que foi manifestado (lacres, BLs e lote de cada BL) e as etiquetas, geradas antes de abrir o contêiner.
 import { useState } from 'react';
 import { gerarEtiquetasDosLotes } from '../../api/desova.js';
-import { Desconsolidar } from './NovaDesova.jsx';
 import { NOME_PEDIDO } from './FichaMarcante.jsx';
 import { Dados, faltaEtiquetar, kg } from './comum.jsx';
 
 const MADEIRA = { true: 'Sim', false: 'Não' };
 
-function CartaoBl({ lote, porEtiqueta, onPorEtiqueta, editavel, onImprimir, onDesconsolidar }) {
+function CartaoBl({ lote, porEtiqueta, onPorEtiqueta, editavel, onImprimir }) {
   const falta = faltaEtiquetar(lote);
   return (
     <article className="usr-card dsv-bl">
@@ -35,7 +34,6 @@ function CartaoBl({ lote, porEtiqueta, onPorEtiqueta, editavel, onImprimir, onDe
           <button type="button" className="usr-btn usr-btn--secundario" onClick={onImprimir}>Imprimir</button>
         </div>
       )}
-      {onDesconsolidar && <button type="button" className="usr-btn usr-btn--secundario" onClick={onDesconsolidar}>Desconsolidar este BL</button>}
     </article>
   );
 }
@@ -55,9 +53,8 @@ function TrocasPendentes({ etiquetas, fechada }) {
   );
 }
 
-export function EtapaBls({ token, desova, coordenacao, executar, onImprimir, onAvancar }) {
+export function EtapaBls({ token, desova, executar, onImprimir, onAvancar }) {
   const [porEtiqueta, setPorEtiqueta] = useState({});
-  const [desconsolidar, setDesconsolidar] = useState(null);
   const fechada = desova.status === 'FECHADA';
   const faltantes = desova.lotes.filter((l) => faltaEtiquetar(l) > 0);
   const valor = (id) => porEtiqueta[id] ?? '1';
@@ -65,15 +62,11 @@ export function EtapaBls({ token, desova, coordenacao, executar, onImprimir, onA
   const total = invalido ? 0 : faltantes.reduce((a, l) => a + Math.ceil(faltaEtiquetar(l) / Number(valor(l.id))), 0);
   const ativas = desova.etiquetas.filter((e) => e.status !== 'CANCELADA' && !e.trocaPendente);
   const trocas = desova.etiquetas.filter((e) => e.trocaPendente);
-  const emTroca = new Set(trocas.map((e) => e.loteId));
 
   async function gerar() {
     const r = await executar(() => gerarEtiquetasDosLotes(token, desova.id, faltantes.map((l) => ({ loteId: l.id, volumesPorEtiqueta: Number(valor(l.id)) }))));
     if (r?.resultado === 'ALLOW') onImprimir((e) => r.etiquetas.includes(e.etiqueta));
   }
-
-  const emDesconsolidacao = desova.lotes.find((l) => l.id === desconsolidar);
-  if (emDesconsolidacao) return <Desconsolidar token={token} desova={desova} lote={emDesconsolidacao} executar={executar} onFim={() => setDesconsolidar(null)} />;
 
   return (
     <>
@@ -94,7 +87,6 @@ export function EtapaBls({ token, desova, coordenacao, executar, onImprimir, onA
       <h2 className="dsv-titulo">{desova.lotes.length} BL(s) neste contêiner</h2>
       {desova.lotes.map((l) => (
         <CartaoBl key={l.id} lote={l} porEtiqueta={valor(l.id)} editavel={!fechada && trocas.length === 0} onPorEtiqueta={(v) => setPorEtiqueta({ ...porEtiqueta, [l.id]: v })}
-          onDesconsolidar={coordenacao && !emTroca.has(l.origemId) ? () => setDesconsolidar(l.id) : null}
           onImprimir={() => onImprimir((e) => e.loteId === l.id)} />
       ))}
       {!fechada && trocas.length === 0 && (

@@ -25,6 +25,8 @@ function texto(valor, campo, obrigatorio) {
 export function parseNovaTrava(body) {
   const tipo = body?.tipo;
   if (!TIPOS_TRAVA.includes(tipo)) throw invalido('Tipo de trava inválido.');
+  // Avaria nunca é só uma trava: precisa de foto, motivo, peso e medidas.
+  if (tipo === 'BLOQ_AVARIA') throw new DomainError({ status: 400, code: 'USE_REGISTRO_DE_AVARIA', title: 'Avaria precisa de foto, motivo, peso e medidas. Use Coletor > Registrar avaria' });
   return {
     tipo,
     referencia: texto(body.referencia, 'Referência', false),

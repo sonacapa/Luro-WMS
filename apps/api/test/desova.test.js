@@ -735,7 +735,7 @@ describe('carga avariada na quadra', () => {
   test('trava de avaria aplicada fora da desova, sem registro, não deixa mover', async () => {
     const { id, etiquetas: [e] } = await aberta([{ houseBl: 'HBL-AV2', ceHouse: 'C', consignatario: 'X', regime: 'DTA', quantidade: 1 }]);
     await coletor(id, 'conferencia', { etiqueta: e });
-    await chamar(conferente, 'POST', `/units/${e}/locks`, { tipo: 'BLOQ_AVARIA', motivo: 'caiu' });
+    await pool.query("INSERT INTO unit_locks (unit_id, lock_type, reason, applied_by) SELECT id, 'BLOQ_AVARIA', 'antiga', 'teste' FROM inventory_units WHERE lpn = $1", [e]);
     assert.equal((await chamar(conferente, 'POST', '/collector/enderecamento', { lpn: e, destino: 'X' }, true)).body.motivo, 'AVARIA_SEM_REGISTRO');
   });
 });

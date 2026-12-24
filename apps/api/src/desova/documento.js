@@ -22,7 +22,7 @@ export function confirmarDocumento(id, dados, ator) {
     const lotes = await lotesComProgresso(client, id);
     const soMaster = lotes.length === 1 && lotes[0].houseBl === s.master_bl;
     if (dados.tipo === 'DIRETO' && !soMaster) throw conflito('CARGA_CONSOLIDADA', 'Este contêiner tem BL house. Confirme como carga consolidada');
-    if (dados.tipo === 'CONSOLIDADO' && soMaster) throw conflito('DESCONSOLIDACAO_PENDENTE', 'Só o BL master está registrado. Registre os BLs house na etapa BLs antes de confirmar');
+    if (dados.tipo === 'CONSOLIDADO' && soMaster) throw conflito('DESCONSOLIDACAO_PENDENTE', 'Só o BL master está registrado. A carga consolidada precisa dos BLs house');
     await client.query(
       'UPDATE devanning_sessions SET customs_check_type = $2, customs_check_reference = $3, customs_checked_by = $4, customs_checked_at = NOW() WHERE id = $1',
       [id, dados.tipo, referencia, ator.login],

@@ -14,7 +14,11 @@ export async function impedimentoDaTrava(client, unidade) {
      FROM devanning_scans d WHERE d.unit_id = $1 AND d.divergence_type = 'AVARIA' AND NOT d.cancelada`,
     [unidade.id],
   );
-  if (r.registros === 0) return { motivo: 'AVARIA_SEM_REGISTRO', mensagem: 'Etiqueta travada por avaria sem registro na desova. Fale com a coordenação.' };
+  if (r.registros === 0) {
+    // Avaria registrada no armazém (V036) já nasce completa.
+    const { rowCount } = await client.query('SELECT 1 FROM unit_damages WHERE unit_id = $1 LIMIT 1', [unidade.id]);
+    return rowCount > 0 ? null : { motivo: 'AVARIA_SEM_REGISTRO', mensagem: 'Etiqueta travada por avaria sem foto, motivo, peso e medidas. Use Coletor > Registrar avaria.' };
+  }
   const falta = [r.semFoto && 'foto', r.semMotivo && 'motivo', r.semPeso && 'peso', r.semMedidas && 'medidas'].filter(Boolean);
   if (falta.length === 0) return null;
   return { motivo: 'AVARIA_INCOMPLETA', mensagem: `Carga avariada: falta ${falta.join(', ')}. Complete na Desova antes de guardar.` };

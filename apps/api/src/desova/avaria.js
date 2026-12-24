@@ -10,7 +10,7 @@ const LIMITES = { peso: [0.001, 100000], comprimento: [0.1, 5000], largura: [0.1
 const PODE_SEPARAR = ['DESOVA_PENDENTE', 'DISPONIVEL'];
 
 // Medida vazia fica nula. Devolve null quando alguma foi preenchida errado.
-function lerMedidas(dados) {
+export function lerMedidas(dados) {
   const medidas = {};
   for (const [campo, [minimo, maximo]] of Object.entries(LIMITES)) {
     const bruto = dados[campo];
@@ -46,14 +46,17 @@ export async function inserirOcorrencia(client, s, { loteId, unidade, tipo, quan
 }
 
 // Só parte da etiqueta está avariada: os volumes avariados saem para outra etiqueta e o resto fica livre.
-async function separarAvariados(client, s, u, quantidade, ator, dispositivo) {
+// Na desova a nova sai sem posição; no armazém ela fica na mesma posição da original.
+export async function separarAvariados(client, u, quantidade, { conteiner, status = 'DESOVA_PENDENTE', slotId = null }, ator, dispositivo) {
   const { rows: [nova] } = await client.query(
     `INSERT INTO inventory_units (customs_regime, dta_number, devanning_session_id, devanning_lot_id, status, lote_codigo, volumes, bl_number, ncm_code,
-                                  aguarda_conferencia, conferida_em, conferida_por, client_id, embalagem, uom, net_weight_kg, dados_exemplo, lpn_anterior)
-     SELECT customs_regime, dta_number, devanning_session_id, devanning_lot_id, 'DESOVA_PENDENTE', lote_codigo, $2, bl_number, ncm_code,
-            FALSE, conferida_em, conferida_por, client_id, embalagem, uom, round(net_weight_kg * $2::numeric / volumes, 3), dados_exemplo, lpn
-     FROM inventory_units WHERE id = $1 RETURNING id, lpn`,
-    [u.id, quantidade],
+                                  aguarda_conferencia, conferida_em, conferida_por, client_id, embalagem, uom, net_weight_kg, dados_exemplo, lpn_anterior,
+                                  current_slot_id, last_movement_at)
+     SELECT customs_regime, dta_number, devanning_session_id, devanning_lot_id, $3::unit_status, lote_codigo, $2, bl_number, ncm_code,
+            FALSE, conferida_em, conferida_por, client_id, embalagem, uom, round(net_weight_kg * $2::numeric / volumes, 3), dados_exemplo, lpn,
+            $4::uuid, last_movement_at
+     FROM inventory_units WHERE id = $1 RETURNING id, lpn, created_at`,
+    [u.id, quantidade, status, slotId],
   );
   await client.query(
     `UPDATE inventory_units SET net_weight_kg = round(net_weight_kg * (volumes - $2::numeric) / volumes, 3), volumes = volumes - $2::numeric, updated_at = NOW() WHERE id = $1`,
@@ -64,7 +67,7 @@ async function separarAvariados(client, s, u, quantidade, ator, dispositivo) {
      SELECT $2, lock_type, reference_code, reason, evidence_url, applied_by, applied_at FROM unit_locks WHERE unit_id = $1 AND is_active`,
     [u.id, nova.id],
   );
-  const detalhes = { conteiner: s.container_no, de: u.lpn, para: nova.lpn, volumes: quantidade };
+  const detalhes = { conteiner, de: u.lpn, para: nova.lpn, volumes: quantidade };
   await auditar(client, 'inventory_units', u.lpn, 'AVARIADOS_SEPARADOS', ator, dispositivo, detalhes);
   await auditar(client, 'inventory_units', nova.lpn, 'ETIQUETA_GERADA_PARA_AVARIA', ator, dispositivo, detalhes);
   return nova;
@@ -74,7 +77,7 @@ async function separarAvariados(client, s, u, quantidade, ator, dispositivo) {
 export async function registrarAvaria(client, s, u, dados, ator, dispositivo) {
   const quantidade = Number(dados.quantidade);
   const separar = !u.aguarda && quantidade < u.volumes;
-  const alvo = separar ? await separarAvariados(client, s, u, quantidade, ator, dispositivo) : u;
+  const alvo = separar ? await separarAvariados(client, u, quantidade, { conteiner: s.container_no }, ator, dispositivo) : u;
   const observacao = txt(dados.observacao, 500);
   await inserirOcorrencia(client, s, { loteId: u.loteId, unidade: alvo, tipo: 'AVARIA', quantidade, observacao, tipoAvaria: dados.tipoAvaria || null }, ator, dispositivo, lerMedidas(dados));
   await client.query(

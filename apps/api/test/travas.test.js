@@ -65,7 +65,7 @@ after(async () => {
 describe('aplicar trava', () => {
   test('operador aplica trava e o contador sobe', async () => {
     const lpn = await unidade('A');
-    const r = await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_AVARIA', motivo: 'caixa amassada' });
+    const r = await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_DTA', motivo: 'aguardando' });
     assert.equal(r.status, 201);
     assert.equal(await contador(lpn), 1);
   });
@@ -82,8 +82,9 @@ describe('aplicar trava', () => {
 
   test('coletor não aplica trava (403) e motivo é obrigatório (400)', async () => {
     const lpn = await unidade('C');
-    assert.equal((await chamar(coletor, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_AVARIA', motivo: 'x' })).status, 403);
-    assert.equal((await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_AVARIA' })).status, 400);
+    assert.equal((await chamar(coletor, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_DTA', motivo: 'x' })).status, 403);
+    assert.equal((await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_DTA' })).status, 400);
+    assert.equal((await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_AVARIA', motivo: 'x' })).body.code, 'USE_REGISTRO_DE_AVARIA');
   });
 });
 
@@ -99,7 +100,8 @@ describe('baixar trava (R-05)', () => {
   test('avaria e lacre: operador não baixa; coordenador precisa de evidência', async () => {
     const lpn = await unidade('H');
     for (const tipo of ['BLOQ_AVARIA', 'BLOQ_LACRE']) {
-      const { body } = await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo, motivo: 'teste' });
+      // A trava de avaria nasce do registro de avaria (avaria.test.js); aqui só a baixa é testada.
+      const { rows: [body] } = await pool.query("INSERT INTO unit_locks (unit_id, lock_type, reason, applied_by) SELECT id, $2, 'teste', 'teste' FROM inventory_units WHERE lpn = $1 RETURNING id", [lpn, tipo]);
       assert.equal((await chamar(operador, 'POST', `/locks/${body.id}/release`, { motivo: 'ok', evidencia: 'x' })).status, 403);
       assert.equal((await chamar(coordenador, 'POST', `/locks/${body.id}/release`, { motivo: 'ok' })).status, 400);
       assert.equal((await chamar(coordenador, 'POST', `/locks/${body.id}/release`, { motivo: 'ok', evidencia: 'Laudo 5' })).status, 200);
@@ -128,7 +130,7 @@ describe('baixar trava (R-05)', () => {
 describe('rastreio da etiqueta', () => {
   test('trilha mostra a trava aplicada e baixada, em ordem de data', async () => {
     const lpn = await unidade('G');
-    const { body } = await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_AVARIA', motivo: 'amassado' });
+    const { body } = await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_LACRE', motivo: 'violado' });
     await chamar(coordenador, 'POST', `/locks/${body.id}/release`, { motivo: 'ok', evidencia: 'Laudo 5' });
     const r = await chamar(operador, 'GET', `/audit/units/${lpn}`);
     assert.equal(r.status, 200);

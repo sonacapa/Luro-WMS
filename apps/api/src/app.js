@@ -10,6 +10,7 @@ import { mapaRouter } from './routes/mapa.js';
 import { tvRouter } from './routes/tv.js';
 import { usuariosRouter } from './routes/usuarios.js';
 import { coletorRouter } from './routes/coletor.js';
+import { avariasRouter } from './routes/avarias.js';
 import { travasRouter } from './routes/travas.js';
 import { agendamentosRouter } from './routes/agendamentos.js';
 import { rastreioRouter } from './routes/rastreio.js';
@@ -59,6 +60,7 @@ export function createApp() {
   app.use('/api/v1', mapaRouter());
   app.use('/api/v1', usuariosRouter());
   app.use('/api/v1', coletorRouter());
+  app.use('/api/v1', avariasRouter());
   app.use('/api/v1', travasRouter());
   app.use('/api/v1', agendamentosRouter());
   app.use('/api/v1', rastreioRouter());

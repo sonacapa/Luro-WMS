@@ -51,17 +51,18 @@ export async function reduzirFoto(arquivo) {
   });
 }
 
-export function Miniatura({ token, desovaId, foto }) {
+// `ler` busca a imagem; sem ele, é uma foto da desova.
+export function Miniatura({ token, desovaId, foto, ler = lerFoto }) {
   const [url, setUrl] = useState(null);
   useEffect(() => {
     let endereco = null; let ativo = true;
-    lerFoto(token, desovaId, foto.id).then((blob) => {
+    ler(token, desovaId, foto.id).then((blob) => {
       if (!ativo) return;
       endereco = URL.createObjectURL(blob);
       setUrl(endereco);
     }).catch(() => {});
     return () => { ativo = false; if (endereco) URL.revokeObjectURL(endereco); };
-  }, [token, desovaId, foto.id]);
+  }, [token, desovaId, foto.id, ler]);
   const legenda = `Foto de ${foto.tiradaPor}, ${quando(foto.tiradaEm)}`;
   return url
     ? <a href={url} target="_blank" rel="noreferrer" title={legenda}><img className="dsv-miniatura" src={url} alt={legenda} /></a>

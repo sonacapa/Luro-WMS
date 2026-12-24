@@ -52,7 +52,7 @@ function ConfirmarDocumento({ token, desova, executar }) {
   return (
     <form className="usr-card dsv-form" onSubmit={enviar}>
       <h2>Confirmar documentação</h2>
-      <p className="dsv-nota">O lacre só pode ser rompido depois desta confirmação.{soMaster ? ' Se a carga for consolidada, registre antes os BLs house na etapa BLs.' : ''}</p>
+      <p className="dsv-nota">O lacre só pode ser rompido depois desta confirmação.{soMaster ? ' Se a carga for consolidada, não confirme: avise o setor que faz a desconsolidação.' : ''}</p>
       <label className="dsv-marcar"><input type="checkbox" required checked={certo} onChange={(e) => setCerto(e.target.checked)} />{soMaster ? 'Carga direta: o BL não tem BLs house' : 'Desconsolidação concluída no sistema da Receita'}</label>
       <label className="dsv-marcar"><input type="checkbox" required checked={semBloqueio} onChange={(e) => setSemBloqueio(e.target.checked)} />Não há bloqueio registrado para a carga</label>
       <Campo rotulo="Consulta ou documento conferido" required value={referencia} onChange={(e) => setReferencia(e.target.value)} />

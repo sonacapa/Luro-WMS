@@ -6,7 +6,6 @@ const chave = () => ({ 'Idempotency-Key': globalThis.crypto.randomUUID() });
 export const listarDesovas = (token, filtro = 'todas') => request(`/devanning${filtro && filtro !== 'todas' ? `?filtro=${filtro}` : ''}`, { token });
 export const reverterDesova = (token, id) => request(`/devanning/${id}/revert`, { method: 'POST', token, body: {} });
 export const criarDesova = (token, dados) => request('/devanning', { method: 'POST', token, body: dados });
-export const desconsolidarBl = (token, id, loteId, lotes) => request(`/devanning/${id}/lotes/${loteId}/desconsolidar`, { method: 'POST', token, body: { lotes } });
 export const detalheDesova = (token, id) => request(`/devanning/${id}`, { token });
 export const liberarLacre = (token, id, dados) => request(`/devanning/${id}/release-seal`, { method: 'POST', token, body: dados });
 export const fecharDesova = (token, id, dados) => request(`/devanning/${id}/close`, { method: 'POST', token, body: dados });

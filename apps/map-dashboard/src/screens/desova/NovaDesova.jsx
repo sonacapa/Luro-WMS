@@ -1,6 +1,6 @@
 // Registro do manifesto do contêiner (coordenação): lacres, transporte e a lista de BLs house, cada um com o seu lote.
 import { useState } from 'react';
-import { criarDesova, desconsolidarBl } from '../../api/desova.js';
+import { criarDesova } from '../../api/desova.js';
 import { ajudaConteiner } from '../../utils/conteiner.js';
 import { Campo, mensagem } from './comum.jsx';
 
@@ -56,37 +56,6 @@ function ListaBls({ lotes, onMudar }) {
   );
 }
 
-// Desconsolidação: troca um BL do contêiner pelos BLs house. Cada um recebe um lote novo, gerado pelo sistema.
-export function Desconsolidar({ token, desova, lote, executar, onFim }) {
-  const novo = { ...LOTE_VAZIO, regime: lote.regime, especie: lote.especie };
-  const [lotes, setLotes] = useState([novo, novo]);
-  const soma = lotes.reduce((a, l) => a + (Number(l.quantidade) || 0), 0);
-  async function enviar(e) {
-    e.preventDefault();
-    const semVolume = lote.etiquetas - lote.conferidas;
-    const avisos = [
-      semVolume > 0 && `${semVolume} etiqueta(s) sem volume registrado serão canceladas. Descarte as que já foram impressas.`,
-      lote.conferidas > 0 && `${lote.conferidas} etiqueta(s) com carga registrada precisarão ser trocadas no coletor.`,
-      lote.conferidas > 0 && lote.regime === 'ENTREPOSTO' && 'Carga de entreposto: confirme que ela ainda não foi admitida no regime.',
-    ].filter(Boolean);
-    if (avisos.length > 0 && !window.confirm(`${avisos.join('\n\n')}\n\nDesconsolidar o BL ${lote.houseBl}?`)) return;
-    if (await executar(() => desconsolidarBl(token, desova.id, lote.id, lotes.map(paraApi)), { mostrarOk: true })) onFim();
-  }
-  return (
-    <form onSubmit={enviar}>
-      <section className="usr-card">
-        <h2>Desconsolidar BL {lote.houseBl}</h2>
-        <p className="dsv-nota">Cada BL house recebe um lote novo. Volumes informados: {soma} de {lote.declarado}.</p>
-        <ListaBls lotes={lotes} onMudar={setLotes} />
-      </section>
-      <div className="dsv-rodape">
-        <button type="button" className="usr-btn usr-btn--secundario" onClick={onFim}>Cancelar</button>
-        <button type="submit" className="usr-btn usr-btn--primario" disabled={soma !== lote.declarado}>Desconsolidar</button>
-      </div>
-    </form>
-  );
-}
-
 export function NovaDesova({ token, onCriada, onCancelar, onErro }) {
   const [d, setD] = useState(VAZIO);
   const [lotes, setLotes] = useState([LOTE_VAZIO]);
@@ -137,7 +106,7 @@ export function NovaDesova({ token, onCriada, onCancelar, onErro }) {
           <button type="button" aria-pressed={desconsolidada} onClick={() => setDesconsolidada(true)}>Com BLs house</button>
           <button type="button" aria-pressed={!desconsolidada} onClick={() => setDesconsolidada(false)}>Só BL master</button>
         </div>
-        <p className="dsv-nota">O sistema gera um lote para cada BL.{desconsolidada ? '' : ' Se a carga for desconsolidada depois, registre os BLs house na etapa BLs.'}</p>
+        <p className="dsv-nota">O sistema gera um lote para cada BL.{desconsolidada ? '' : ' Use só para carga direta, sem BLs house.'}</p>
         {desconsolidada
           ? <ListaBls lotes={lotes} onMudar={setLotes} />
           : <LoteForm indice={0} master lote={lotes[0]} onMudar={(novo) => setLotes([novo, ...lotes.slice(1)])} />}

@@ -5,6 +5,7 @@ import {
   buscarColetor, consultarPosicao, enderecarLpn, listarQuadras, separarEtiqueta, sugestoesPosicao, sugestoesSeparacao, transferirLpn,
 } from '../api/coletor.js';
 import { VisaoCarregar, VisaoInicio, mensagemDe } from './ColetorCarregamento.jsx';
+import { VisaoAvaria } from './ColetorAvaria.jsx';
 import { VisaoTrocar } from './ColetorTrocar.jsx';
 import { aplicarTrava } from '../api/travas.js';
 import '../styles/coletor.css';
@@ -285,11 +286,12 @@ function VisaoTransferir({ token, onResultado }) {
   );
 }
 
-const TIPOS_TRAVA = [['BLOQ_AVARIA', 'Avaria'], ['BLOQ_RFB', 'Receita Federal'], ['BLOQ_ANVISA', 'ANVISA'], ['BLOQ_MAPA', 'MAPA'], ['BLOQ_DTA', 'DTA'], ['BLOQ_LACRE', 'Lacre'], ['BLOQ_COMERCIAL', 'Comercial']];
+// Avaria não está aqui: ela é registrada com foto, peso e medidas em Registrar avaria.
+const TIPOS_TRAVA = [['BLOQ_RFB', 'Receita Federal'], ['BLOQ_ANVISA', 'ANVISA'], ['BLOQ_MAPA', 'MAPA'], ['BLOQ_DTA', 'DTA'], ['BLOQ_LACRE', 'Lacre'], ['BLOQ_COMERCIAL', 'Comercial']];
 
 // Bloqueio rápido de uma etiqueta pelo coletor (a baixa é feita no painel, módulo Travas).
 function BloquearEtiqueta({ token, lpn, onResultado, onFeito }) {
-  const [tipo, setTipo] = useState('BLOQ_AVARIA');
+  const [tipo, setTipo] = useState(TIPOS_TRAVA[0][0]);
   const [motivo, setMotivo] = useState('');
   async function enviar() {
     if (!motivo.trim()) return onResultado({ ok: false, texto: 'Informe o motivo do bloqueio.' });
@@ -359,7 +361,7 @@ function VisaoBuscar({ token, podeTravar, onResultado }) {
 }
 
 function MenuColetor({ onEscolher }) {
-  const cards = [['carregar', 'Carregamento', 'Bipar etiquetas no veículo'], ['liberar', 'Liberar veículos', 'Agendamentos de hoje e futuros'], ['trocar', 'Trocar etiqueta', 'Carga de BL desconsolidado']];
+  const cards = [['carregar', 'Carregamento', 'Bipar etiquetas no veículo'], ['liberar', 'Liberar veículos', 'Agendamentos de hoje e futuros'], ['avaria', 'Registrar avaria', 'Carga avariada no armazém'], ['trocar', 'Trocar etiqueta', 'Carga de BL desconsolidado']];
   return (
     <section className="col-conteudo col-menu" aria-label="Operações">
       {cards.map(([k, t, d]) => (
@@ -383,6 +385,7 @@ export function ColetorScreen({ session, onExit }) {
     separar: <VisaoSeparar token={token} onResultado={setResultado} />,
     enderecar: <VisaoEnderecar token={token} onResultado={setResultado} />,
     transferir: <VisaoTransferir token={token} onResultado={setResultado} />,
+    avaria: <VisaoAvaria token={token} onResultado={setResultado} />,
     trocar: <VisaoTrocar token={token} onResultado={setResultado} />,
     buscar: <VisaoBuscar token={token} podeTravar={['OPERADOR', 'COORDENADOR', 'ADMIN'].includes(session.user.role)} onResultado={setResultado} />,
   };
