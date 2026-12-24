@@ -41,8 +41,8 @@ O `db:seed` também carrega o cenário operacional (`db/seed/seed_operacao.sql`)
 ### Fluxo da desova
 
 1. **BLs:** a coordenação registra o contêiner (lacres manifestados e BLs). O sistema gera um lote de 7 dígitos por BL, que nunca se repete, e um lote novo para cada BL house na desconsolidação. Se a carga já estiver registrada ou armazenada, as etiquetas são trocadas em Coletor > Trocar etiqueta. O conferente gera e imprime as etiquetas.
-2. **Lacre:** o lacre encontrado é comparado com o manifestado. Divergente trava até a coordenação liberar com o fiscal. O rompimento só é aceito com todos os BLs etiquetados.
-3. **Conferir:** ao bipar a etiqueta, o conferente vê o BL e o lote e informa os volumes amarrados nela (padrão 1). Falta, sobra e avaria são registradas no BL. Só etiqueta registrada pode ser endereçada.
+2. **Lacre:** o lacre encontrado é comparado com o manifestado. Divergente trava até a coordenação liberar com o fiscal. O rompimento só é aceito com todos os BLs etiquetados e com a documentação confirmada pela coordenação.
+3. **Conferir:** ao bipar a etiqueta, o conferente vê o BL e o lote, aponta a embalagem, os volumes (padrão 1) e a situação (padrão Normal). Avaria exige foto, motivo, peso e medidas, e só assim vai para a quadra. Carga não identificada deixa o lote pendente até a coordenação regularizar. Só etiqueta registrada pode ser endereçada.
 4. **Vistoria:** 7 pontos do contêiner vazio, cada um com resposta e foto. A coordenação fecha a desova.
 
 As fotos ficam no próprio banco (`devanning_photos`).

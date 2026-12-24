@@ -18,7 +18,7 @@ export function naoEncontrada() {
 
 export async function sessaoTravada(client, id) {
   const { rows } = await client.query(
-    `SELECT id, container_no, seal_number, seal_customs_declared, status, seal_condition, seal_broken_at
+    `SELECT id, container_no, seal_number, seal_customs_declared, status, seal_condition, seal_broken_at, master_bl, customs_checked_at
      FROM devanning_sessions WHERE id = $1 AND master_bl IS NOT NULL FOR UPDATE`,
     [id],
   );
@@ -34,7 +34,8 @@ export async function lotesComProgresso(executor, sessionId) {
             l.dta_number AS dta, l.cargo_description AS mercadoria, l.shipping_marks AS marcas, l.gross_weight_kg::float AS "pesoBruto",
             l.wood_packaging AS "embalagemMadeira", l.imo_class AS imo,
             l.parent_lot_id AS "origemId", (SELECT o.house_bl FROM devanning_lots o WHERE o.id = l.parent_lot_id) AS "desconsolidadoDe",
-            u.contado, u.etiquetado, u.etiquetas, u.conferidas, d.faltas, d.sobras, d.avarias
+            COALESCE((SELECT array_agg(p.kind ORDER BY p.kind) FROM devanning_requests p WHERE p.lot_id = l.id AND p.status = 'ABERTA'), '{}') AS pendencias,
+            u.contado, u.etiquetado, u.etiquetas, u.conferidas, d.faltas, d.sobras, d.avarias, d.divergentes
      FROM devanning_lots l
      CROSS JOIN LATERAL (
        SELECT COALESCE(SUM(volumes) FILTER (WHERE NOT aguarda_conferencia), 0)::float AS contado,
@@ -44,7 +45,8 @@ export async function lotesComProgresso(executor, sessionId) {
      CROSS JOIN LATERAL (
        SELECT COALESCE(SUM(qty_counted) FILTER (WHERE divergence_type = 'FALTA'), 0)::float AS faltas,
               COALESCE(SUM(qty_counted) FILTER (WHERE divergence_type = 'SOBRA'), 0)::float AS sobras,
-              COALESCE(SUM(qty_counted) FILTER (WHERE divergence_type = 'AVARIA'), 0)::float AS avarias
+              COALESCE(SUM(qty_counted) FILTER (WHERE divergence_type = 'AVARIA'), 0)::float AS avarias,
+              COALESCE(SUM(qty_counted) FILTER (WHERE divergence_type = 'DIVERGENCIA'), 0)::float AS divergentes
        FROM devanning_scans WHERE lot_id = l.id AND NOT cancelada) d
      WHERE l.session_id = $1 AND l.deconsolidated_at IS NULL ORDER BY l.house_bl`,
     [sessionId],

@@ -3,6 +3,7 @@
 import { pool } from '../db.js';
 import { DomainError } from '../http/problem.js';
 import { inTransaction } from '../layout/service.js';
+import { impedimentoDaTrava } from './avariada.js';
 
 export const RESULTADO_PERMITIDO = 'ALLOW';
 // Regimes que só podem ficar em zona alfandegada (R-03). Mesma lista do trigger do banco.
@@ -12,6 +13,8 @@ export const CODIGO_CURTO_SQL = "CASE WHEN r.id IS NULL OR (SELECT COUNT(*) FROM
 const STATUS_PARA_ENDERECAR = ['DESOVA_PENDENTE', 'DISPONIVEL'];
 const STATUS_PARA_TRANSFERIR = ['DISPONIVEL', 'RESERVADA_CARGA'];
 const RESULTADO_NEGADO = 'DENY';
+// Carga já embarcada não ocupa mais a posição, mesmo antes de o agendamento ser fechado.
+export const OCUPA_POSICAO_SQL = "u.status NOT IN ('CARREGADA', 'EXPEDIDA', 'CANCELADA')";
 
 export function negado(motivo, campo, mensagem) {
   return { resultado: RESULTADO_NEGADO, motivo, campo, mensagem };
@@ -41,7 +44,7 @@ export async function guardarResultado(client, chave, operacao, ator, dispositiv
 
 export async function unidadePorLpn(client, lpn) {
   const { rows } = await client.query(
-    `SELECT u.id, u.lpn, u.status, u.active_locks_count, u.aguarda_conferencia, u.customs_regime AS regime, u.current_slot_id,
+    `SELECT u.id, u.lpn, u.status, u.active_locks_count, u.aguarda_conferencia, u.customs_regime AS regime, u.current_slot_id, u.lote_codigo AS lote,
             ${CODIGO_CURTO_SQL} AS endereco
      FROM inventory_units u
      LEFT JOIN warehouse_slots s ON s.id = u.current_slot_id
@@ -80,13 +83,17 @@ export async function auditar(client, entidade, entidadeId, acao, ator, disposit
   );
 }
 
-export async function posicaoOcupada(client, slotId) {
+// Uma posição guarda um lote só, com quantas etiquetas couberem. A trava na posição impede dois coletores de guardar lotes diferentes ao mesmo tempo.
+export async function posicaoOcupada(client, slotId, lote) {
   const { rows: zona } = await client.query(
-    'SELECT z.sem_limite_posicao FROM warehouse_slots s JOIN warehouse_zones z ON z.id = s.zone_id WHERE s.id = $1',
+    'SELECT z.sem_limite_posicao FROM warehouse_slots s JOIN warehouse_zones z ON z.id = s.zone_id WHERE s.id = $1 FOR NO KEY UPDATE OF s',
     [slotId],
   );
   if (zona[0]?.sem_limite_posicao) return false;
-  const { rowCount } = await client.query('SELECT 1 FROM inventory_units WHERE current_slot_id = $1', [slotId]);
+  const { rowCount } = await client.query(
+    `SELECT 1 FROM inventory_units u WHERE u.current_slot_id = $1 AND ${OCUPA_POSICAO_SQL} AND ($2::text IS NULL OR u.lote_codigo IS DISTINCT FROM $2) LIMIT 1`,
+    [slotId, lote ?? null],
+  );
   return rowCount > 0;
 }
 
@@ -99,7 +106,7 @@ export async function sugerirPosicoes(tipo = 'RACK', limite = 5, rack = null) {
      JOIN warehouse_zones z ON z.id = s.zone_id
      LEFT JOIN warehouse_racks r ON r.id = s.rack_id
      WHERE s.is_active AND s.slot_type = $1
-       AND (z.sem_limite_posicao OR NOT EXISTS (SELECT 1 FROM inventory_units u WHERE u.current_slot_id = s.id))
+       AND (z.sem_limite_posicao OR NOT EXISTS (SELECT 1 FROM inventory_units u WHERE u.current_slot_id = s.id AND ${OCUPA_POSICAO_SQL}))
        AND ($3::text IS NULL OR r.rack_code = $3)
      ORDER BY s.level_no, s.position_no, s.slot_code
      LIMIT $2`,
@@ -171,7 +178,8 @@ async function validarMovimento(client, { lpn, origem, destino }, origemObrigato
   const unidade = await unidadePorLpn(client, lpn);
   if (!unidade) return negado('LPN_DESCONHECIDO', 'lpn', 'LPN não encontrado no sistema.');
   if (unidade.aguarda_conferencia && unidade.status === 'DESOVA_PENDENTE') return negado('DESOVA_NAO_CONFERIDA', 'lpn', 'Etiqueta ainda não conferida na desova. Bipe na desova antes de endereçar.');
-  if (Number(unidade.active_locks_count) > 0) return negado('UNIDADE_BLOQUEADA', 'lpn', 'LPN bloqueado. Não pode ser movido.');
+  const trava = await impedimentoDaTrava(client, unidade);
+  if (trava) return negado(trava.motivo, 'lpn', trava.mensagem);
   const statusPermitidos = origemObrigatoria ? STATUS_PARA_TRANSFERIR : STATUS_PARA_ENDERECAR;
   if (!statusPermitidos.includes(unidade.status)) {
     return negado('STATUS_INVALIDO', 'lpn', `LPN com status ${unidade.status} não pode ser movido agora.`);
@@ -190,7 +198,7 @@ async function validarMovimento(client, { lpn, origem, destino }, origemObrigato
   const destinoPosicao = await posicaoPorCodigo(client, destino);
   if (!destinoPosicao || !destinoPosicao.is_active) return negado('DESTINO_INVALIDO', 'destino', 'Posição de destino não existe.');
   if (destinoPosicao.id === unidade.current_slot_id) return negado('MESMO_ENDERECO', 'destino', 'O destino é a própria posição do LPN.');
-  if (await posicaoOcupada(client, destinoPosicao.id)) return negado('DESTINO_OCUPADO', 'destino', 'Esta posição já tem carga.');
+  if (await posicaoOcupada(client, destinoPosicao.id, unidade.lote)) return negado('DESTINO_OCUPADO', 'destino', 'Esta posição já tem carga de outro lote.');
   if (REGIMES_ALFANDEGADOS.includes(unidade.regime) && !(await zonaAlfandegada(client, destinoPosicao.id))) {
     return negado('REGIME_EXIGE_ZONA_ALFANDEGADA', 'destino', 'Carga alfandegada só pode ir para zona alfandegada.');
   }
@@ -233,7 +241,7 @@ export async function buscar(termo) {
 export async function listarQuadras() {
   const { rows } = await pool.query(
     `SELECT r.rack_code AS quadra,
-            COUNT(s.id) FILTER (WHERE NOT EXISTS (SELECT 1 FROM inventory_units u WHERE u.current_slot_id = s.id))::int AS livres
+            COUNT(s.id) FILTER (WHERE NOT EXISTS (SELECT 1 FROM inventory_units u WHERE u.current_slot_id = s.id AND ${OCUPA_POSICAO_SQL}))::int AS livres
      FROM warehouse_racks r JOIN warehouse_slots s ON s.rack_id = r.id
      WHERE r.is_active AND s.is_active
      GROUP BY r.rack_code ORDER BY r.rack_code`,

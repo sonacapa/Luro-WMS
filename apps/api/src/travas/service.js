@@ -5,9 +5,9 @@ import { DomainError } from '../http/problem.js';
 import { inTransaction } from '../layout/service.js';
 
 export const TIPOS_TRAVA = ['BLOQ_DTA', 'BLOQ_RFB', 'BLOQ_MAPA', 'BLOQ_ANVISA', 'BLOQ_AVARIA', 'BLOQ_LACRE', 'BLOQ_COMERCIAL'];
-// R-05: travas de órgão só podem ser baixadas por coordenador ou acima, com evidência.
-export const TRAVAS_DE_ORGAO = ['BLOQ_RFB', 'BLOQ_ANVISA', 'BLOQ_MAPA'];
-export const PAPEIS_BAIXA_ORGAO = ['COORDENADOR', 'ADMIN'];
+// R-05: travas de órgão, de avaria e de lacre só podem ser baixadas por coordenador ou acima, com evidência.
+export const TRAVAS_COM_EVIDENCIA = ['BLOQ_RFB', 'BLOQ_ANVISA', 'BLOQ_MAPA', 'BLOQ_AVARIA', 'BLOQ_LACRE'];
+export const PAPEIS_BAIXA_CONTROLADA = ['COORDENADOR', 'ADMIN'];
 
 const MAX_TEXTO = 500;
 
@@ -83,11 +83,11 @@ export async function baixarTrava(id, dados, ator, papel) {
     if (rows.length === 0) throw new DomainError({ status: 404, code: 'TRAVA_NAO_ENCONTRADA', title: 'Trava não encontrada' });
     const trava = rows[0];
     if (!trava.is_active) throw new DomainError({ status: 409, code: 'TRAVA_JA_BAIXADA', title: 'Esta trava já foi baixada' });
-    if (TRAVAS_DE_ORGAO.includes(trava.lock_type)) {
-      if (!PAPEIS_BAIXA_ORGAO.includes(papel)) {
-        throw new DomainError({ status: 403, code: 'PERFIL_SEM_PERMISSAO', title: 'Trava de órgão só pode ser baixada por coordenador ou administrador' });
+    if (TRAVAS_COM_EVIDENCIA.includes(trava.lock_type)) {
+      if (!PAPEIS_BAIXA_CONTROLADA.includes(papel)) {
+        throw new DomainError({ status: 403, code: 'PERFIL_SEM_PERMISSAO', title: 'Trava de órgão, avaria ou lacre só pode ser baixada por coordenador ou administrador' });
       }
-      if (!dados.evidencia) throw invalido('Trava de órgão exige evidência (link ou número do documento de liberação).');
+      if (!dados.evidencia) throw invalido('Esta trava exige evidência (link ou número do documento de liberação).');
     }
     await client.query(
       `UPDATE unit_locks

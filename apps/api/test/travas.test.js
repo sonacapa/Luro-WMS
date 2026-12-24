@@ -90,9 +90,20 @@ describe('aplicar trava', () => {
 describe('baixar trava (R-05)', () => {
   test('operador baixa trava comum e o contador desce', async () => {
     const lpn = await unidade('D');
-    const { body } = await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_AVARIA', motivo: 'avaria' });
-    const r = await chamar(operador, 'POST', `/locks/${body.id}/release`, { motivo: 'reembalado' });
+    const { body } = await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_COMERCIAL', motivo: 'pagamento' });
+    const r = await chamar(operador, 'POST', `/locks/${body.id}/release`, { motivo: 'pago' });
     assert.equal(r.status, 200);
+    assert.equal(await contador(lpn), 0);
+  });
+
+  test('avaria e lacre: operador não baixa; coordenador precisa de evidência', async () => {
+    const lpn = await unidade('H');
+    for (const tipo of ['BLOQ_AVARIA', 'BLOQ_LACRE']) {
+      const { body } = await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo, motivo: 'teste' });
+      assert.equal((await chamar(operador, 'POST', `/locks/${body.id}/release`, { motivo: 'ok', evidencia: 'x' })).status, 403);
+      assert.equal((await chamar(coordenador, 'POST', `/locks/${body.id}/release`, { motivo: 'ok' })).status, 400);
+      assert.equal((await chamar(coordenador, 'POST', `/locks/${body.id}/release`, { motivo: 'ok', evidencia: 'Laudo 5' })).status, 200);
+    }
     assert.equal(await contador(lpn), 0);
   });
 
@@ -118,7 +129,7 @@ describe('rastreio da etiqueta', () => {
   test('trilha mostra a trava aplicada e baixada, em ordem de data', async () => {
     const lpn = await unidade('G');
     const { body } = await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_AVARIA', motivo: 'amassado' });
-    await chamar(operador, 'POST', `/locks/${body.id}/release`, { motivo: 'ok' });
+    await chamar(coordenador, 'POST', `/locks/${body.id}/release`, { motivo: 'ok', evidencia: 'Laudo 5' });
     const r = await chamar(operador, 'GET', `/audit/units/${lpn}`);
     assert.equal(r.status, 200);
     assert.equal(r.body.lpn, lpn);

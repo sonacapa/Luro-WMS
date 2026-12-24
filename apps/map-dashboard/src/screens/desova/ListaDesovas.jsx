@@ -4,7 +4,7 @@ import { SeloStatus, quando } from './comum.jsx';
 
 const limpar = (t) => t.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
-export function ListaDesovas({ lista, filtro, onFiltro, onAbrir }) {
+export function ListaDesovas({ lista, filtro, onFiltro, onAbrir, pendencias }) {
   const [busca, setBusca] = useState('');
   const termo = limpar(busca);
   const visiveis = (lista ?? []).filter((s) => !termo || [s.conteiner, s.masterBl, s.doca ?? ''].some((c) => limpar(c).includes(termo)));
@@ -20,10 +20,11 @@ export function ListaDesovas({ lista, filtro, onFiltro, onAbrir }) {
           placeholder="Bipe ou digite o contêiner" value={busca} onChange={(e) => setBusca(e.target.value)} />
       </form>
       <div className="dsv-alternar" role="group" aria-label="Situação">
-        {[['pendentes', 'Pendentes'], ['fechadas', 'Fechadas']].map(([v, r]) => (
+        {[['pendentes', 'Pendentes'], ['fechadas', 'Fechadas'], ['regularizar', 'Lotes pendentes']].map(([v, r]) => (
           <button key={v} type="button" aria-pressed={filtro === v} onClick={() => onFiltro(v)}>{r}</button>
         ))}
       </div>
+      {filtro === 'regularizar' ? pendencias : <>
       {lista === null && <p className="usr-aviso">Carregando…</p>}
       {lista !== null && visiveis.length === 0 && (
         <p className="usr-aviso">{termo ? `Nenhum contêiner encontrado para "${busca}".` : filtro === 'fechadas' ? 'Nenhuma desova fechada.' : 'Nenhum contêiner pendente de desova.'}</p>
@@ -37,6 +38,7 @@ export function ListaDesovas({ lista, filtro, onFiltro, onAbrir }) {
           </button>
         ))}
       </div>
+      </>}
     </>
   );
 }

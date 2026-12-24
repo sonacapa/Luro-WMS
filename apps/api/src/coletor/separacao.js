@@ -5,6 +5,7 @@ import {
   REGIMES_ALFANDEGADOS, auditar, guardarResultado, negado, permitido, posicaoOcupada, posicaoPorCodigo,
   resultadoGuardado, unidadePorLpn, zonaAlfandegada,
 } from './service.js';
+import { unidadeEmLotePendente } from '../desova/pendencias.js';
 
 export async function estaNaSeparacao(client, slotId) {
   if (!slotId) return false;
@@ -49,6 +50,7 @@ async function validarSeparacao(client, lpnBipado, destinoBipado) {
   const unidade = await unidadePorLpn(client, lpn);
   if (!unidade) return negado('LPN_DESCONHECIDO', 'lpn', 'Etiqueta não encontrada no sistema.');
   if (Number(unidade.active_locks_count) > 0) return negado('UNIDADE_BLOQUEADA', 'lpn', 'Etiqueta bloqueada. Não pode ser separada.');
+  if (await unidadeEmLotePendente(client, unidade.id)) return negado('LOTE_PENDENTE', 'lpn', 'Lote pendente de regularização (carga não identificada). Não pode sair.');
   if (!['DISPONIVEL', 'RESERVADA_CARGA'].includes(unidade.status)) {
     return negado('STATUS_INVALIDO', 'lpn', `Etiqueta com status ${unidade.status} não pode ser separada agora.`);
   }
@@ -61,7 +63,7 @@ async function validarSeparacao(client, lpnBipado, destinoBipado) {
   if (!(await estaNaSeparacao(client, posicao.id))) {
     return negado('DESTINO_NAO_E_SEPARACAO', 'destino', 'O destino precisa ser uma posição da área de separação.');
   }
-  if (await posicaoOcupada(client, posicao.id)) return negado('DESTINO_OCUPADO', 'destino', 'Esta posição já tem carga.');
+  if (await posicaoOcupada(client, posicao.id, unidade.lote)) return negado('DESTINO_OCUPADO', 'destino', 'Esta posição já tem carga de outro lote.');
   if (REGIMES_ALFANDEGADOS.includes(unidade.regime) && !(await zonaAlfandegada(client, posicao.id))) {
     return negado('REGIME_EXIGE_ZONA_ALFANDEGADA', 'destino', 'Carga alfandegada só pode ficar em área alfandegada.');
   }

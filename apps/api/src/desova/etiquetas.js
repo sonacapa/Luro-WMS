@@ -4,10 +4,10 @@ import { inTransaction } from '../layout/service.js';
 import { auditar, guardarResultado, negado, permitido, resultadoGuardado } from '../coletor/service.js';
 import { invalido, lotesComProgresso, sessaoTravada, txt } from './comum.js';
 
-const MAX_VOLUMES_ETIQUETA = 9999;
+export const MAX_VOLUMES_ETIQUETA = 9999;
 const MAX_ETIQUETAS_POR_PEDIDO = 2000;
 
-const volumesValidos = (n) => Number.isInteger(n) && n >= 1 && n <= MAX_VOLUMES_ETIQUETA;
+export const volumesValidos = (n) => Number.isInteger(n) && n >= 1 && n <= MAX_VOLUMES_ETIQUETA;
 
 // Cria as etiquetas de um lote (uma por item de `volumes`), herdando regime, BL house, lote e DTA. Devolve os códigos.
 async function criarEtiquetas(client, sessao, loteId, volumes, ator, dispositivo) {
@@ -107,64 +107,6 @@ async function gerarAvulsa(client, s, loteId, qtd, ator, dispositivo) {
   const [etiqueta] = await criarEtiquetas(client, s, loteId, [qtd], ator, dispositivo);
   return permitido(`Etiqueta ${etiqueta} gerada: ${qtd} volume(s) do BL ${lote.houseBl}.`, {
     etiqueta, contado: lote.contado, declarado: lote.declarado, houseBl: lote.houseBl, lote: lote.lote, regime: lote.regime,
-  });
-}
-
-// Registro do volume: bipa a etiqueta colada e informa quantos volumes ficam amarrados nela (padrão: o da etiqueta, 1).
-// O BL e o lote vêm da própria etiqueta. Passar do manifestado só com `sobra` confirmada, que já fica registrada.
-export function conferirEtiqueta(id, { etiqueta, volumes, sobra }, ator, chave, dispositivo) {
-  return inTransaction(ator, async (client) => {
-    const guardado = await resultadoGuardado(client, chave);
-    if (guardado) return guardado;
-    const s = await sessaoTravada(client, id);
-    const resultado = await validarEConferir(client, s, { lpn: txt(etiqueta, 64)?.toUpperCase(), volumes, sobra: sobra === true, chave }, ator, dispositivo);
-    await guardarResultado(client, chave, 'DESOVA_CONFERENCIA', ator, dispositivo, resultado);
-    return resultado;
-  });
-}
-
-async function validarEConferir(client, s, { lpn, volumes, sobra, chave }, ator, dispositivo) {
-  if (s.status !== 'EM_ANDAMENTO') return negado('DESOVA_NAO_LIBERADA', null, s.status === 'ABERTA' ? 'Confira o lacre antes de desovar.' : 'Desova travada ou fechada.');
-  if (!s.seal_broken_at) return negado('LACRE_NAO_ROMPIDO', null, 'Registre o rompimento do lacre antes de desovar.');
-  if (!lpn) return negado('CAMPOS_VAZIOS', 'etiqueta', 'Bipe a etiqueta do volume.');
-  const { rows } = await client.query(
-    `SELECT u.id, u.devanning_session_id, u.devanning_lot_id, u.status, u.volumes::int AS volumes, u.aguarda_conferencia, u.bl_number
-     FROM inventory_units u WHERE u.lpn = $1 FOR UPDATE`,
-    [lpn],
-  );
-  const u = rows[0];
-  if (!u) return negado('LPN_DESCONHECIDO', 'etiqueta', `Etiqueta ${lpn} não existe no sistema.`);
-  if (u.devanning_session_id !== s.id) return negado('ETIQUETA_DE_OUTRO_CONTEINER', 'etiqueta', `Etiqueta ${lpn} é de outro contêiner (BL ${u.bl_number ?? 'sem BL'}).`);
-  if (u.status === 'CANCELADA') return negado('ETIQUETA_CANCELADA', 'etiqueta', `Etiqueta ${lpn} está cancelada. Não use.`);
-  if (!u.aguarda_conferencia) return negado('ETIQUETA_JA_CONFERIDA', 'etiqueta', `Etiqueta ${lpn} já foi conferida.`);
-  const qtd = volumes === undefined || volumes === null || volumes === '' ? u.volumes : Number(volumes);
-  if (!volumesValidos(qtd)) return negado('VOLUMES_INVALIDOS', 'volumes', `Informe de 1 a ${MAX_VOLUMES_ETIQUETA} volumes.`);
-  const antes = (await lotesComProgresso(client, s.id)).find((l) => l.id === u.devanning_lot_id);
-  const excesso = antes.contado + qtd - antes.declarado;
-  if (excesso > 0 && !sobra) return negado('ACIMA_DO_MANIFESTADO', 'volumes', `BL ${antes.houseBl}: falta registrar ${Math.max(antes.declarado - antes.contado, 0)} de ${antes.declarado} volume(s). Se veio a mais, confirme como sobra.`);
-
-  await client.query(
-    `UPDATE inventory_units SET aguarda_conferencia = FALSE, volumes = $2, conferida_em = NOW(), conferida_por = $3, updated_at = NOW() WHERE id = $1`,
-    [u.id, qtd, ator.login],
-  );
-  if (excesso > antes.sobras) {
-    await client.query(
-      `INSERT INTO devanning_scans (session_id, lot_id, unit_id, lpn, divergence_type, qty_counted, idempotency_key, scanned_by, device_id)
-       VALUES ($1, $2, $3, $4, 'SOBRA', $5, $6, $7, $8)`,
-      [s.id, u.devanning_lot_id, u.id, lpn, excesso - antes.sobras, chave, ator.login, dispositivo],
-    );
-  }
-  if (s.seal_condition !== 'INTEGRO') {
-    await client.query(
-      `INSERT INTO unit_locks (unit_id, lock_type, reference_code, reason, applied_by)
-       VALUES ($1, 'BLOQ_LACRE', $2, 'Lacre não íntegro na desova (aguarda vistoria)', $3) ON CONFLICT DO NOTHING`,
-      [u.id, s.container_no, ator.login],
-    );
-  }
-  await auditar(client, 'inventory_units', lpn, 'ETIQUETA_CONFERIDA_DESOVA', ator, dispositivo, { conteiner: s.container_no, houseBl: u.bl_number, volumes: qtd, volumesNaEtiqueta: u.volumes });
-  const lote = (await lotesComProgresso(client, s.id)).find((l) => l.id === u.devanning_lot_id);
-  return permitido(`${lpn} com ${qtd} volume(s). Lote ${lote.lote}: ${lote.contado} de ${lote.declarado}.`, {
-    etiqueta: lpn, loteId: lote.id, houseBl: lote.houseBl, lote: lote.lote, contado: lote.contado, declarado: lote.declarado,
   });
 }
 

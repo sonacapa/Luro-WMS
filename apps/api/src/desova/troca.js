@@ -130,14 +130,17 @@ async function levarTravasEAvarias(client, u, nova, casa, ator, dispositivo) {
     [u.id, nova.id],
   );
   const { rows } = await client.query(
-    `INSERT INTO devanning_scans (session_id, lot_id, unit_id, lpn, divergence_type, damage_type, qty_counted, notes, idempotency_key, scanned_by, device_id)
-     SELECT session_id, $2, $3, $4, divergence_type, damage_type, qty_counted, notes, gen_random_uuid(), $5, $6
-     FROM devanning_scans WHERE unit_id = $1 AND divergence_type = 'AVARIA' AND NOT cancelada RETURNING id`,
+    `INSERT INTO devanning_scans (session_id, lot_id, unit_id, lpn, divergence_type, damage_type, qty_counted, notes, idempotency_key, scanned_by, device_id,
+                                  weight_kg, length_cm, width_cm, height_cm, measured_by, measured_at)
+     SELECT session_id, $2, $3, $4, divergence_type, damage_type, qty_counted, notes, gen_random_uuid(), $5, $6,
+            weight_kg, length_cm, width_cm, height_cm, measured_by, measured_at
+     FROM devanning_scans WHERE unit_id = $1 AND divergence_type IN ('AVARIA', 'DIVERGENCIA') AND NOT cancelada RETURNING id`,
     [u.id, casa.id, nova.id, nova.lpn, ator.login, dispositivo],
   );
   if (rows.length > 0) {
-    await client.query("UPDATE devanning_scans SET cancelada = TRUE WHERE unit_id = $1 AND divergence_type = 'AVARIA' AND NOT cancelada", [u.id]);
+    await client.query("UPDATE devanning_scans SET cancelada = TRUE WHERE unit_id = $1 AND divergence_type IN ('AVARIA', 'DIVERGENCIA') AND NOT cancelada", [u.id]);
   }
+  await client.query('UPDATE devanning_photos SET unit_id = $2 WHERE unit_id = $1', [u.id, nova.id]);
 }
 
 async function registrarDiferenca(client, sessaoId, loteId, tipo, quantidade, nota, ator, unidade = null) {

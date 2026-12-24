@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { gerarEtiquetasDosLotes } from '../../api/desova.js';
 import { Desconsolidar } from './NovaDesova.jsx';
+import { NOME_PEDIDO } from './FichaMarcante.jsx';
 import { Dados, faltaEtiquetar, kg } from './comum.jsx';
 
 const MADEIRA = { true: 'Sim', false: 'Não' };
@@ -15,6 +16,7 @@ function CartaoBl({ lote, porEtiqueta, onPorEtiqueta, editavel, onImprimir, onDe
         <span className="dsv-direita"><small>Manifestado</small><strong>{lote.declarado} {lote.especie.toLowerCase()}</strong></span>
       </div>
       <p className="dsv-bl__sub"><b>BL {lote.houseBl}</b> · {lote.regime}<br />{lote.consignatario}{lote.desconsolidadoDe && <><br />Desconsolidado do BL {lote.desconsolidadoDe}</>}</p>
+      {lote.pendencias.length > 0 && <p className="usr-aviso usr-aviso--erro">Lote pendente: solicitado {lote.pendencias.map((p) => NOME_PEDIDO[p]).join(' e ')}</p>}
       <details>
         <summary>Dados do manifesto</summary>
         <Dados itens={[

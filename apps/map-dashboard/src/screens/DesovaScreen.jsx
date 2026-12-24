@@ -10,6 +10,7 @@ import { EtapaBls } from './desova/EtapaBls.jsx';
 import { EtapaConferencia } from './desova/EtapaConferencia.jsx';
 import { EtapaLacre } from './desova/EtapaLacre.jsx';
 import { EtapaVistoria } from './desova/EtapaVistoria.jsx';
+import { LotesPendentes } from './desova/LotesPendentes.jsx';
 import { ListaDesovas } from './desova/ListaDesovas.jsx';
 import { NovaDesova } from './desova/NovaDesova.jsx';
 import '../styles/usuarios.css';
@@ -50,10 +51,11 @@ export function DesovaScreen({ session, onBack, onSessionExpired }) {
     if (error instanceof ApiError && error.status === 401) onSessionExpired();
     else setResultado({ ok: false, texto: mensagem(error) });
   }, [onSessionExpired]);
+  const avisar = useCallback((texto) => setResultado({ ok: true, texto }), []);
   const negar = useCallback((texto) => setResultado({ ok: false, texto }), []);
 
   useEffect(() => {
-    if (desova || criando) return undefined;
+    if (desova || criando || filtro === 'regularizar') return undefined;
     let ativo = true;
     setLista(null);
     listarDesovas(token, filtro).then((l) => ativo && setLista(l)).catch((e) => { if (ativo) { setLista([]); falhou(e); } });
@@ -121,7 +123,8 @@ export function DesovaScreen({ session, onBack, onSessionExpired }) {
         )}
       </header>
 
-      {!desova && !criando && <ListaDesovas lista={lista} filtro={filtro} onFiltro={setFiltro} onAbrir={abrir} />}
+      {!desova && !criando && <ListaDesovas lista={lista} filtro={filtro} onFiltro={setFiltro} onAbrir={abrir}
+        pendencias={<LotesPendentes token={token} coordenacao={coordenacao} onAbrir={abrir} onErro={falhou} onOk={avisar} />} />}
       {criando && <NovaDesova token={token} onCriada={abrir} onCancelar={() => setCriando(false)} onErro={negar} />}
       {desova && etapa === 'bls' && <EtapaBls {...comum} onAvancar={() => setEtapa(desova.lacreRompidoEm ? 'conferencia' : 'lacre')} />}
       {desova && etapa === 'lacre' && <EtapaLacre {...comum} onIr={setEtapa} />}

@@ -4,6 +4,7 @@
 import { pool } from '../db.js';
 import { DomainError } from '../http/problem.js';
 import { inTransaction } from '../layout/service.js';
+import { unidadeEmLotePendente } from '../desova/pendencias.js';
 import {
   CODIGO_CURTO_SQL, auditar, guardarResultado, negado, permitido, resultadoGuardado, unidadePorLpn,
 } from './service.js';
@@ -76,7 +77,7 @@ export async function detalheAgendamento(codigo) {
   const { rows: etiquetas } = await pool.query(
     `SELECT u.lpn AS etiqueta, u.lote_codigo AS lote, u.volumes, u.embalagem, ${CODIGO_CURTO_SQL} AS endereco,
             u.status AS "statusUnidade",
-            (z.zone_type = 'SEPARACAO') AS separada,
+            (z.zone_type = 'SEPARACAO' OR u.status = 'EXPEDIDA') AS separada,
             (ai.picked_qty >= ai.expected_qty) AS coletada,
             ai.picked_by AS "coletadaPor", ai.picked_at AS "coletadaEm"
      FROM appointment_items ai
@@ -205,6 +206,7 @@ async function validarColeta(client, agenda, lpn, ator) {
     return negado('ETIQUETA_JA_COLETADA', 'lpn', `Esta etiqueta já foi coletada${itens[0].picked_by ? ` por ${itens[0].picked_by}` : ''}.`);
   }
   if (Number(unidade.active_locks_count) > 0) return negado('UNIDADE_BLOQUEADA', 'lpn', 'Etiqueta bloqueada. Não pode ser carregada.');
+  if (await unidadeEmLotePendente(client, unidade.id)) return negado('LOTE_PENDENTE', 'lpn', 'Lote pendente de regularização (carga não identificada). Não pode sair.');
 
   const { rows } = await client.query(
     `SELECT COALESCE(SUM(expected_qty), 0) AS total, COALESCE(SUM(picked_qty), 0) AS coletado
@@ -257,8 +259,8 @@ export async function lotesDoAgendamento(codigo) {
     `SELECT COALESCE(u.lote_codigo, 'SEM LOTE') AS lote,
             COALESCE(SUM(u.volumes), 0) AS volumes,
             COUNT(*)::int AS etiquetas,
-            COUNT(*) FILTER (WHERE z.zone_type = 'SEPARACAO')::int AS "etiquetasSeparadas",
-            COALESCE(SUM(u.volumes) FILTER (WHERE z.zone_type = 'SEPARACAO'), 0) AS "volumesSeparados"
+            COUNT(*) FILTER (WHERE z.zone_type = 'SEPARACAO' OR u.status = 'EXPEDIDA')::int AS "etiquetasSeparadas",
+            COALESCE(SUM(u.volumes) FILTER (WHERE z.zone_type = 'SEPARACAO' OR u.status = 'EXPEDIDA'), 0) AS "volumesSeparados"
      FROM appointment_items ai
      JOIN load_appointments la ON la.id = ai.appointment_id
      JOIN inventory_units u ON u.id = ai.unit_id
@@ -290,7 +292,7 @@ export async function etiquetasPendentesDoLote(codigo, lote) {
      LEFT JOIN warehouse_racks r ON r.id = s.rack_id
      WHERE la.appointment_code = $1
        AND (CASE WHEN $3 THEN u.lote_codigo IS NULL ELSE u.lote_codigo = $2 END)
-       AND (z.zone_type IS NULL OR z.zone_type <> 'SEPARACAO')
+       AND (z.zone_type IS NULL OR z.zone_type <> 'SEPARACAO') AND u.status <> 'EXPEDIDA'
      ORDER BY u.lpn`,
     [codigo, lote, semLote],
   );

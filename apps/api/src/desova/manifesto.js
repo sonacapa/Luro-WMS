@@ -3,6 +3,7 @@ import { DomainError } from '../http/problem.js';
 import { inTransaction } from '../layout/service.js';
 import { auditar } from '../coletor/service.js';
 import { invalido, lotesComProgresso, sessaoTravada, txt } from './comum.js';
+import { desfazerConfirmacao } from './documento.js';
 import { cancelarUnidades } from './etiquetas.js';
 import { concluirTroca, trocasPendentes } from './troca.js';
 
@@ -132,6 +133,7 @@ export function desconsolidarBl(id, loteId, body, ator) {
     const s = await sessaoTravada(client, id);
     const original = (await lotesComProgresso(client, id)).find((l) => l.id === loteId);
     if (!original) throw new DomainError({ status: 404, code: 'LOTE_INVALIDO', title: 'BL não encontrado nesta desova' });
+    if (original.pendencias.length > 0) throw conflito('LOTE_PENDENTE', `O lote ${original.lote} está pendente. Regularize antes de desconsolidar o BL ${original.houseBl}`);
     await exigirCargaLivre(client, original);
     const soma = novos.reduce((a, l) => a + l.quantidade, 0);
     if (soma !== original.declarado) throw invalido(`Os BLs house somam ${soma} volume(s), mas o BL ${original.houseBl} tem ${original.declarado}.`);
@@ -141,6 +143,8 @@ export function desconsolidarBl(id, loteId, body, ator) {
     const { rows: etiquetas } = await client.query("SELECT id, lpn FROM inventory_units WHERE devanning_lot_id = $1 AND aguarda_conferencia AND status <> 'CANCELADA'", [loteId]);
     await cancelarUnidades(client, etiquetas, 'BL desconsolidado', ator, { conteiner: s.container_no });
     await client.query('UPDATE devanning_lots SET deconsolidated_at = NOW(), deconsolidated_by = $2 WHERE id = $1', [loteId, ator.login]);
+    // Mudou a composição dos BLs antes de abrir: a coordenação confirma a documentação de novo.
+    if (!s.seal_broken_at) await desfazerConfirmacao(client, id);
     // Falta e sobra passam a ser apuradas em cada BL house.
     await client.query("UPDATE devanning_scans SET cancelada = TRUE WHERE lot_id = $1 AND divergence_type IN ('FALTA', 'SOBRA') AND NOT cancelada", [loteId]);
     const lotes = await inserirLotes(client, id, novos, loteId);

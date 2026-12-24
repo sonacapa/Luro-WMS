@@ -48,13 +48,35 @@ async function novaDesova(lotes = [{ houseBl: 'HBL1', ceHouse: 'CEH1', consignat
 
 // JPEG mínimo: a API confere só a assinatura do arquivo.
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0xff, 0xd9]);
-const coletor = (id, acao, corpo, token = conferente) => chamar(token, 'POST', `/collector/desovas/${id}/${acao}`, corpo ?? {}, true);
+const pedir = (id, acao, corpo, token = conferente) => chamar(token, 'POST', `/collector/desovas/${id}/${acao}`, corpo ?? {}, true);
+// Nos testes que não tratam da ficha, a embalagem vai como CAIXA e as fotos obrigatórias são tiradas ao romper o lacre.
+// A documentação é confirmada pela coordenação antes de romper; os testes da própria regra usam `pedir`.
+async function confirmarDocumento(id, extra = {}, token = coord) {
+  const { body: d } = await chamar(coord, 'GET', `/devanning/${id}`);
+  const tipo = d.lotes.length === 1 && d.lotes[0].houseBl === d.masterBl ? 'DIRETO' : 'CONSOLIDADO';
+  return chamar(token, 'POST', `/devanning/${id}/documento`, { tipo, semBloqueio: true, referencia: 'Consulta 1', ...extra });
+}
+async function coletor(id, acao, corpo, token = conferente) {
+  if (acao === 'romper-lacre') await confirmarDocumento(id);
+  const r = await pedir(id, acao, acao === 'conferencia' ? { embalagem: 'CAIXA', ...corpo } : corpo, token);
+  if (acao === 'romper-lacre' && r.body.resultado === 'ALLOW') await fotosDaDesova(id);
+  return r;
+}
+async function fotosDaDesova(id) {
+  assert.equal((await enviarFoto(id, 'DESOVA')).status, 201);
+  const { body: d } = await chamar(coord, 'GET', `/devanning/${id}`);
+  for (const l of d.lotes) assert.equal((await enviarFoto(id, 'CARGA', JPEG, 'image/jpeg', `&lote=${l.id}`)).status, 201);
+}
 
-async function enviarFoto(id, tipo, corpo = JPEG, contentType = 'image/jpeg') {
-  const r = await fetch(`${base}/api/v1/collector/desovas/${id}/fotos?tipo=${tipo}`, {
+async function enviarFoto(id, tipo, corpo = JPEG, contentType = 'image/jpeg', extra = '') {
+  const r = await fetch(`${base}/api/v1/collector/desovas/${id}/fotos?tipo=${tipo}${extra}`, {
     method: 'POST', headers: { Authorization: `Bearer ${conferente}`, 'Content-Type': contentType }, body: corpo,
   });
   return { status: r.status, body: await r.json().catch(() => null) };
+}
+async function completarAvaria(id, a) {
+  assert.equal((await pedir(id, `divergencias/${a.id}/medicao`, { peso: 10, comprimento: 30, largura: 20, altura: 10 })).status, 200);
+  assert.equal((await enviarFoto(id, 'AVARIA', JPEG, 'image/jpeg', `&etiqueta=${a.etiqueta}`)).status, 201);
 }
 async function etiquetarTudo(id, volumesPorEtiqueta = 1) {
   const d = await chamar(coord, 'GET', `/devanning/${id}`);
@@ -94,6 +116,8 @@ after(async () => {
   await pool.query('DELETE FROM appointment_items WHERE unit_id = ANY($1)', [ids]);
   await pool.query('DELETE FROM load_appointments WHERE appointment_code = ANY($1)', [agendamentos]);
   await pool.query('DELETE FROM devanning_scans WHERE session_id = ANY($1)', [sessoes]);
+  await pool.query('DELETE FROM devanning_requests WHERE session_id = ANY($1)', [sessoes]);
+  await pool.query('DELETE FROM devanning_photos WHERE session_id = ANY($1)', [sessoes]);
   await pool.query('DELETE FROM inventory_units WHERE id = ANY($1)', [ids]);
   await pool.query('DELETE FROM seal_events WHERE session_id = ANY($1)', [sessoes]);
   await pool.query('DELETE FROM devanning_sessions WHERE id = ANY($1)', [sessoes]);
@@ -280,6 +304,8 @@ describe('desconsolidação', () => {
     assert.equal((await unidade(nova)).active_locks_count, 1);
     assert.equal((await unidade(e1)).active_locks_count, 0);
     await trocar({ etiqueta: e3, loteId: h1.id });
+    const doBl = (await detalhe(id)).divergencias.filter((x) => x.tipo === 'AVARIA');
+    for (const a of doBl) await completarAvaria(id, a);
     await trocar({ etiqueta: e2, loteId: h2.id });
     assert.deepEqual((await detalhe(id)).lotes.map((l) => [l.houseBl, l.contado, l.avarias, l.conferido]), [['H1', 4, 2, true], ['H2', 1, 0, true]]);
     await fechar(id, 'avaria registrada');
@@ -546,6 +572,209 @@ describe('conferência e fechamento', () => {
   });
 });
 
+describe('ficha do marcante', () => {
+  const detalhe = async (id) => (await chamar(coord, 'GET', `/devanning/${id}`)).body;
+  const unidade = async (lpn) => (await pool.query('SELECT status, volumes::int AS volumes, embalagem, active_locks_count AS travas FROM inventory_units WHERE lpn = $1', [lpn])).rows[0];
+  const dez = () => aberta([{ houseBl: `F-${RUN}`, ceHouse: 'C', consignatario: 'X', regime: 'IMPORTACAO', quantidade: 10 }], 10);
+  const medidas = { peso: 12.5, comprimento: 60, largura: 40, altura: 35.5 };
+
+  test('a embalagem é sempre apontada; sem situação informada vale normal, sem ocorrência', async () => {
+    const { id, etiquetas: [e] } = await dez();
+    assert.equal((await pedir(id, 'conferencia', { etiqueta: e })).body.motivo, 'EMBALAGEM_OBRIGATORIA');
+    assert.equal((await pedir(id, 'conferencia', { etiqueta: e, embalagem: 'NADA' })).body.motivo, 'EMBALAGEM_OBRIGATORIA');
+    assert.equal((await pedir(id, 'conferencia', { etiqueta: e, embalagem: 'PALETE', situacao: 'X' })).body.motivo, 'SITUACAO_INVALIDA');
+    assert.equal((await pedir(id, 'conferencia', { etiqueta: e, embalagem: 'PALETE' })).body.contado, 10);
+    assert.deepEqual(await unidade(e), { status: 'DESOVA_PENDENTE', volumes: 10, embalagem: 'PALETE', travas: 0 });
+    assert.equal((await detalhe(id)).divergencias.length, 0);
+  });
+
+  test('sem a foto da desova não coleta; sem a foto da carga não fecha', async () => {
+    const { body } = await novaDesova();
+    const [e] = (await etiquetarTudo(body.id, 3)).body.etiquetas;
+    await pedir(body.id, 'lacre', { lacre: 'LACRE123' });
+    assert.equal((await enviarFoto(body.id, 'DESOVA')).status, 409, 'contêiner ainda fechado');
+    await confirmarDocumento(body.id);
+    await pedir(body.id, 'romper-lacre');
+    assert.equal((await coletor(body.id, 'conferencia', { etiqueta: e })).body.motivo, 'FOTO_DESOVA_PENDENTE');
+    await enviarFoto(body.id, 'DESOVA');
+    assert.equal((await coletor(body.id, 'conferencia', { etiqueta: e })).body.resultado, 'ALLOW');
+    await vistoriar(body.id);
+    const fechar = () => chamar(coord, 'POST', `/devanning/${body.id}/close`, {});
+    assert.equal((await fechar()).body.motivo, 'FOTO_CARGA_PENDENTE');
+    await enviarFoto(body.id, 'CARGA', JPEG, 'image/jpeg', `&lote=${(await detalhe(body.id)).lotes[0].id}`);
+    assert.equal((await fechar()).body.resultado, 'ALLOW');
+  });
+
+  test('falta na ficha: parte da etiqueta, ou a etiqueta inteira que não veio', async () => {
+    const a = await dez();
+    assert.equal((await coletor(a.id, 'conferencia', { etiqueta: a.etiquetas[0], situacao: 'FALTA', volumes: 8, faltam: 3 })).body.motivo, 'QUANTIDADE_ACIMA_DA_DIFERENCA');
+    await coletor(a.id, 'conferencia', { etiqueta: a.etiquetas[0], situacao: 'FALTA', volumes: 8, faltam: 2 });
+    let [l] = (await detalhe(a.id)).lotes;
+    assert.deepEqual([l.contado, l.faltas, l.conferido], [8, 2, true]);
+    const b = await aberta();
+    assert.equal((await pedir(b.id, 'conferencia', { etiqueta: b.etiquetas[0], situacao: 'FALTA', volumes: 0 })).body.resultado, 'ALLOW');
+    [l] = (await detalhe(b.id)).lotes;
+    assert.deepEqual([l.contado, l.faltas, (await unidade(b.etiquetas[0])).status], [0, 1, 'CANCELADA']);
+  });
+
+  test('sobra na ficha registra só o que passou do manifestado', async () => {
+    const { id, etiquetas: [e] } = await dez();
+    await coletor(id, 'conferencia', { etiqueta: e, situacao: 'SOBRA', volumes: 12 });
+    const [l] = (await detalhe(id)).lotes;
+    assert.deepEqual([l.contado, l.sobras, l.conferido], [12, 2, true]);
+  });
+
+  test('avaria parcial separa os avariados em outra etiqueta travada; não fecha sem peso, medidas e foto', async () => {
+    const { id, etiquetas: [e] } = await dez();
+    assert.equal((await coletor(id, 'conferencia', { etiqueta: e, situacao: 'AVARIA', tipoAvaria: 'MOLHADA' })).body.motivo, 'OBSERVACAO_OBRIGATORIA');
+    const ficha = { etiqueta: e, situacao: 'AVARIA', tipoAvaria: 'MOLHADA', observacao: 'caixa molhada' };
+    assert.equal((await coletor(id, 'conferencia', { ...ficha, avariados: 11 })).body.motivo, 'AVARIA_ACIMA_DA_ETIQUETA');
+    assert.equal((await coletor(id, 'conferencia', { ...ficha, peso: -1 })).body.motivo, 'MEDIDA_INVALIDA');
+    const r = await coletor(id, 'conferencia', { ...ficha, avariados: 2 });
+    assert.equal(r.body.etiquetaNova, true);
+    const nova = r.body.etiquetaAvariada;
+    assert.deepEqual([await unidade(e), await unidade(nova)], [
+      { status: 'DESOVA_PENDENTE', volumes: 8, embalagem: 'CAIXA', travas: 0 }, { status: 'DESOVA_PENDENTE', volumes: 2, embalagem: 'CAIXA', travas: 1 }]);
+    let d = await detalhe(id);
+    assert.deepEqual([d.lotes[0].contado, d.lotes[0].avarias], [10, 2]);
+    await vistoriar(id);
+    const fechar = () => chamar(coord, 'POST', `/devanning/${id}/close`, { justificativa: 'caixas molhadas' });
+    assert.equal((await fechar()).body.motivo, 'AVARIA_INCOMPLETA');
+    const medir = (corpo) => pedir(id, `divergencias/${d.divergencias[0].id}/medicao`, corpo);
+    assert.equal((await medir({ peso: 1 })).status, 400);
+    assert.equal((await medir(medidas)).status, 200);
+    assert.match((await fechar()).body.mensagem, new RegExp(nova), 'ainda falta a foto');
+    await enviarFoto(id, 'AVARIA', JPEG, 'image/jpeg', `&etiqueta=${nova}`);
+    d = await detalhe(id);
+    assert.deepEqual([d.divergencias[0].peso, d.divergencias[0].altura, d.fotos.find((f) => f.tipo === 'AVARIA').etiqueta], [12.5, 35.5, nova]);
+    assert.equal((await chamar(conferente, 'POST', `/collector/desovas/${id}/divergencias/${d.divergencias[0].id}/cancelar`)).status, 403);
+    assert.equal((await fechar()).body.resultado, 'ALLOW');
+  });
+
+  test('avaria da etiqueta inteira não gera outra etiqueta e já pode ir com peso e medidas', async () => {
+    const { id, etiquetas: [e] } = await dez();
+    const r = await coletor(id, 'conferencia', { etiqueta: e, situacao: 'AVARIA', tipoAvaria: 'AMASSADA', observacao: 'amassada na porta', ...medidas });
+    assert.deepEqual([r.body.etiquetaAvariada, r.body.etiquetaNova], [e, false]);
+    assert.equal((await detalhe(id)).divergencias[0].comprimento, 60);
+  });
+
+  test('divergência exige descrição, não trava e pede justificativa no fechamento', async () => {
+    const { id, etiquetas: [e] } = await dez();
+    assert.equal((await coletor(id, 'conferencia', { etiqueta: e, situacao: 'DIVERGENCIA' })).body.motivo, 'OBSERVACAO_OBRIGATORIA');
+    await coletor(id, 'conferencia', { etiqueta: e, situacao: 'DIVERGENCIA', observacao: 'marca diferente' });
+    assert.equal((await unidade(e)).travas, 0);
+    await vistoriar(id);
+    assert.equal((await chamar(coord, 'POST', `/devanning/${id}/close`, {})).body.motivo, 'JUSTIFICATIVA_OBRIGATORIA');
+  });
+
+  test('lote pendente: o contêiner fecha e a carga é armazenada, mas só sai depois de regularizar', async () => {
+    const { id, lote, etiquetas: [e] } = await dez();
+    assert.equal((await coletor(id, 'conferencia', { etiqueta: e, solicitacao: 'X' })).body.motivo, 'PEDIDO_INVALIDO');
+    await coletor(id, 'conferencia', { etiqueta: e, solicitacao: 'PACKING_LIST_BL', observacao: 'sem marca na caixa' });
+    assert.deepEqual((await detalhe(id)).lotes[0].pendencias, ['PACKING_LIST_BL']);
+    await enviarFoto(id, 'IDENTIFICACAO', JPEG, 'image/jpeg', `&etiqueta=${e}`);
+    await vistoriar(id);
+    assert.equal((await chamar(coord, 'POST', `/devanning/${id}/close`, {})).body.motivo, 'JUSTIFICATIVA_OBRIGATORIA');
+    assert.equal((await chamar(coord, 'POST', `/devanning/${id}/close`, { justificativa: 'aguarda packing list' })).body.resultado, 'ALLOW');
+    const { rows: [p] } = await pool.query(`SELECT s.slot_code FROM warehouse_slots s JOIN warehouse_zones z ON z.id = s.zone_id WHERE z.is_bonded AND s.slot_type = 'RACK'
+      AND s.is_active AND NOT EXISTS (SELECT 1 FROM inventory_units u WHERE u.current_slot_id = s.id) ORDER BY s.slot_code LIMIT 1`);
+    assert.equal((await chamar(conferente, 'POST', '/collector/enderecamento', { lpn: e, destino: p.slot_code }, true)).body.resultado, 'ALLOW');
+    const agendar = () => chamar(coord, 'POST', '/appointments', { placa: 'XYZ1A23', agendadoPara: new Date().toISOString(), lotes: [lote.lote] });
+    const negada = await agendar();
+    assert.equal(negada.status, 400);
+    assert.match(negada.body.detail, /pendente/);
+    assert.equal((await chamar(conferente, 'POST', '/collector/separacao', { lpn: e, destino: 'X' }, true)).body.motivo, 'LOTE_PENDENTE');
+    const desc = await chamar(coord, 'POST', `/devanning/${id}/lotes/${lote.id}/desconsolidar`, { lotes: [{ houseBl: 'Z', ceHouse: 'C', consignatario: 'X', regime: 'IMPORTACAO', quantidade: 10 }] });
+    assert.equal(desc.body.code, 'LOTE_PENDENTE');
+
+    const pend = (await chamar(coord, 'GET', '/devanning/pendencias')).body.find((x) => x.desovaId === id);
+    assert.deepEqual([pend.lote, pend.tipo, pend.etiqueta, pend.observacao, pend.fotos.length], [lote.lote, 'PACKING_LIST_BL', e, 'sem marca na caixa', 1]);
+    const regularizar = (token, resposta) => chamar(token, 'POST', `/devanning/pendencias/${pend.id}/regularizar`, { resposta });
+    assert.equal((await regularizar(conferente, 'ok')).status, 403);
+    assert.equal((await regularizar(coord, ' ')).status, 400);
+    assert.equal((await regularizar(coord, 'packing list recebido')).body.aindaPendente, false);
+    assert.equal((await regularizar(coord, 'de novo')).status, 409);
+    const ag = await agendar();
+    assert.equal(ag.status, 201, ag.body?.detail);
+    agendamentos.push(ag.body.agendamento);
+  });
+
+  test('pendência aberta depois do agendamento barra a coleta', async () => {
+    const { id, etiquetas: [e] } = await dez();
+    await coletor(id, 'conferencia', { etiqueta: e, solicitacao: 'DESPACHANTE' });
+    const { rows: [ag] } = await pool.query(`INSERT INTO load_appointments (appointment_code, plate, status, scheduled_window_at)
+      VALUES ($1, 'XYZ1A23', 'CARREGANDO', NOW()) RETURNING id, appointment_code`, [`TST-${RUN}`.toUpperCase()]);
+    agendamentos.push(ag.appointment_code);
+    await pool.query('INSERT INTO appointment_items (appointment_id, unit_id, expected_qty, picked_qty) SELECT $1, id, 1, 0 FROM inventory_units WHERE lpn = $2', [ag.id, e]);
+    assert.equal((await chamar(conferente, 'POST', '/collector/coleta', { agendamento: ag.appointment_code, lpn: e }, true)).body.motivo, 'LOTE_PENDENTE');
+  });
+});
+
+describe('carga avariada na quadra', () => {
+  test('só é guardada com foto, motivo, peso e medidas, e continua travada para a saída', async () => {
+    const { id, lote, etiquetas: [e] } = await aberta([{ houseBl: 'HBL-AV', ceHouse: 'C', consignatario: 'X', regime: 'DTA', quantidade: 1 }]);
+    await coletor(id, 'conferencia', { etiqueta: e, situacao: 'AVARIA', tipoAvaria: 'MOLHADA', observacao: 'caixa molhada' });
+    const { rows: livres } = await pool.query(`SELECT s.slot_code FROM warehouse_slots s JOIN warehouse_zones z ON z.id = s.zone_id WHERE z.is_bonded AND s.slot_type = 'RACK'
+      AND s.is_active AND NOT EXISTS (SELECT 1 FROM inventory_units u WHERE u.current_slot_id = s.id) ORDER BY s.slot_code DESC LIMIT 2`);
+    const guardar = () => chamar(conferente, 'POST', '/collector/enderecamento', { lpn: e, destino: livres[0].slot_code }, true);
+    const negada = (await guardar()).body;
+    assert.equal(negada.motivo, 'AVARIA_INCOMPLETA');
+    assert.match(negada.mensagem, /foto, peso, medidas/);
+    const [a] = (await chamar(coord, 'GET', `/devanning/${id}`)).body.divergencias;
+    await completarAvaria(id, a);
+    const trava = await chamar(coord, 'POST', `/units/${e}/locks`, { tipo: 'BLOQ_RFB', motivo: 'retida' });
+    assert.equal((await guardar()).body.motivo, 'UNIDADE_BLOQUEADA', 'trava de órgão continua impedindo');
+    await chamar(coord, 'POST', `/locks/${trava.body.id}/release`, { motivo: 'ok', evidencia: 'Ofício 1' });
+    assert.equal((await guardar()).body.resultado, 'ALLOW');
+    const mover = await chamar(conferente, 'POST', '/collector/transferencia', { lpn: e, origem: livres[0].slot_code, destino: livres[1].slot_code }, true);
+    assert.equal(mover.body.resultado, 'ALLOW', mover.body.mensagem);
+    assert.equal((await chamar(conferente, 'POST', '/collector/separacao', { lpn: e, destino: 'X' }, true)).body.motivo, 'UNIDADE_BLOQUEADA');
+    assert.equal((await chamar(coord, 'POST', '/appointments', { placa: 'XYZ1A23', agendadoPara: new Date().toISOString(), lotes: [lote.lote] })).status, 400);
+  });
+
+  test('trava de avaria aplicada fora da desova, sem registro, não deixa mover', async () => {
+    const { id, etiquetas: [e] } = await aberta([{ houseBl: 'HBL-AV2', ceHouse: 'C', consignatario: 'X', regime: 'DTA', quantidade: 1 }]);
+    await coletor(id, 'conferencia', { etiqueta: e });
+    await chamar(conferente, 'POST', `/units/${e}/locks`, { tipo: 'BLOQ_AVARIA', motivo: 'caiu' });
+    assert.equal((await chamar(conferente, 'POST', '/collector/enderecamento', { lpn: e, destino: 'X' }, true)).body.motivo, 'AVARIA_SEM_REGISTRO');
+  });
+});
+
+describe('documentação antes de abrir', () => {
+  const pronta = async (lotes) => {
+    const { body } = await novaDesova(lotes);
+    await etiquetarTudo(body.id);
+    await pedir(body.id, 'lacre', { lacre: 'LACRE123' });
+    return body.id;
+  };
+  test('o lacre só é rompido depois que a coordenação confirma', async () => {
+    const id = await pronta();
+    assert.equal((await pedir(id, 'romper-lacre')).body.motivo, 'DOCUMENTO_NAO_CONFIRMADO');
+    assert.equal((await chamar(coord, 'GET', `/devanning/${id}`)).body.documentoPendente, true);
+    assert.equal((await confirmarDocumento(id, {}, conferente)).status, 403);
+    assert.equal((await confirmarDocumento(id, { semBloqueio: false })).status, 400);
+    assert.equal((await confirmarDocumento(id, { referencia: ' ' })).status, 400);
+    assert.equal((await confirmarDocumento(id, { tipo: 'DIRETO' })).body.code, 'CARGA_CONSOLIDADA');
+    assert.equal((await confirmarDocumento(id)).status, 200);
+    assert.equal((await pedir(id, 'romper-lacre')).body.resultado, 'ALLOW');
+    assert.equal((await confirmarDocumento(id)).body.code, 'LACRE_JA_ROMPIDO');
+  });
+
+  test('só com BL master não vale como consolidada, e desconsolidar pede nova confirmação', async () => {
+    const id = await pronta([{ houseBl: 'MBL-1', ceHouse: 'C', consignatario: 'X', regime: 'IMPORTACAO', quantidade: 2 }]);
+    assert.equal((await confirmarDocumento(id, { tipo: 'CONSOLIDADO' })).body.code, 'DESCONSOLIDACAO_PENDENTE');
+    assert.equal((await confirmarDocumento(id)).body.tipo, 'DIRETO');
+    const { body: d } = await chamar(coord, 'GET', `/devanning/${id}`);
+    await chamar(coord, 'POST', `/devanning/${id}/lotes/${d.lotes[0].id}/desconsolidar`, { lotes: [{ houseBl: 'H9', ceHouse: 'C', consignatario: 'X', regime: 'IMPORTACAO', quantidade: 2 }] });
+    assert.equal((await chamar(coord, 'GET', `/devanning/${id}`)).body.documentoPendente, true);
+  });
+
+  test('carga nacional não depende da confirmação', async () => {
+    const id = await pronta([{ houseBl: 'NAC', ceHouse: 'C', consignatario: 'X', regime: 'NACIONAL', quantidade: 1 }]);
+    assert.equal((await pedir(id, 'romper-lacre')).body.resultado, 'ALLOW');
+  });
+});
+
 describe('vistoria e fotos', () => {
   test('ponto com problema exige descrição; foto precisa ser JPEG e pode ser lida de volta', async () => {
     const { id, etiquetas } = await aberta();
@@ -574,14 +803,21 @@ describe('cadeia completa com o mesmo código de etiqueta', () => {
     await vistoriar(id);
     assert.equal((await chamar(coord, 'POST', `/devanning/${id}/close`, {})).body.resultado, 'ALLOW', 'desova exata fecha sem justificativa');
 
-    // Endereçamento em posição alfandegada livre (carga DTA), com o mesmo código da desova.
-    for (const lpn of [e1, e2]) {
-      const { rows } = await pool.query(`SELECT s.slot_code FROM warehouse_slots s JOIN warehouse_zones z ON z.id = s.zone_id
+    // Endereçamento em posição alfandegada livre (carga DTA): as duas etiquetas do lote cabem na mesma posição.
+    const { rows } = await pool.query(`SELECT s.slot_code FROM warehouse_slots s JOIN warehouse_zones z ON z.id = s.zone_id
         WHERE z.is_bonded AND s.slot_type = 'RACK' AND s.is_active AND NOT EXISTS (SELECT 1 FROM inventory_units u WHERE u.current_slot_id = s.id)
         ORDER BY s.slot_code LIMIT 1`);
+    for (const lpn of [e1, e2]) {
       const r = await chamar(conferente, 'POST', '/collector/enderecamento', { lpn, destino: rows[0].slot_code }, true);
       assert.equal(r.body.resultado, 'ALLOW', r.body.mensagem);
     }
+
+    const naPosicao = async () => (await chamar(coord, 'GET', '/warehouse/map')).body.slots.filter((s) => s.endereco === rows[0].slot_code);
+    assert.deepEqual((await naPosicao()).map((s) => [s.etiquetas, s.volumes]), [[2, 2]], 'uma linha por posição, com o total');
+    const outra = await aberta([{ houseBl: 'OUTRO', ceHouse: 'C', consignatario: 'X', regime: 'DTA', quantidade: 1 }]);
+    await coletor(outra.id, 'conferencia', { etiqueta: outra.etiquetas[0] });
+    const guardarOutro = () => chamar(conferente, 'POST', '/collector/enderecamento', { lpn: outra.etiquetas[0], destino: rows[0].slot_code }, true);
+    assert.equal((await guardarOutro()).body.motivo, 'DESTINO_OCUPADO', 'outro lote não divide a posição');
 
     // Agendamento pelo lote: reserva exatamente as etiquetas da desova.
     const ag = await chamar(coord, 'POST', '/appointments', { placa: 'XYZ1A23', agendadoPara: new Date().toISOString(), lotes: [lote.lote] });
@@ -597,6 +833,20 @@ describe('cadeia completa com o mesmo código de etiqueta', () => {
     }
     const fechado = await chamar(coord, 'POST', `/appointments/${ag.body.agendamento}/close`);
     assert.equal(fechado.body.resultado, 'ALLOW', fechado.body.mensagem);
+
+    // Expedida: a posição fica livre. Voltar o status devolve a carga à posição, menos se outro lote já entrou nela.
+    const posicoes = async () => (await pool.query('SELECT s.slot_code FROM inventory_units u LEFT JOIN warehouse_slots s ON s.id = u.current_slot_id WHERE u.lpn = ANY($1)', [[e1, e2]])).rows.map((x) => x.slot_code);
+    assert.deepEqual(await posicoes(), [null, null]);
+    const voltar = () => chamar(admin, 'POST', `/appointments/${ag.body.agendamento}/revert`);
+    await voltar();
+    assert.deepEqual(await posicoes(), [rows[0].slot_code, rows[0].slot_code]);
+    assert.equal((await chamar(coord, 'POST', `/appointments/${ag.body.agendamento}/close`)).body.resultado, 'ALLOW');
+    assert.equal((await guardarOutro()).body.resultado, 'ALLOW');
+    await voltar(); await voltar(); await voltar();
+    assert.deepEqual(await posicoes(), [null, null]);
+    await chamar(conferente, 'POST', '/collector/iniciar', { agendamento: ag.body.agendamento }, true);
+    for (const lpn of [e1, e2]) await chamar(conferente, 'POST', '/collector/coleta', { agendamento: ag.body.agendamento, lpn }, true);
+    assert.equal((await chamar(coord, 'POST', `/appointments/${ag.body.agendamento}/close`)).body.resultado, 'ALLOW');
 
     // Trilha: origem (contêiner, BL) e destino (agendamento) amarrados, e cada etapa registrada.
     const trilha = await chamar(coord, 'GET', `/audit/units/${e1}`);

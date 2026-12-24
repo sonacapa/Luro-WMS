@@ -2,7 +2,8 @@
 import { pool } from '../db.js';
 import { DomainError } from '../http/problem.js';
 import { inTransaction } from '../layout/service.js';
-import { auditar } from '../coletor/service.js';
+import { OCUPA_POSICAO_SQL, auditar } from '../coletor/service.js';
+import { lotePendente } from '../desova/pendencias.js';
 
 const PLACA_PATTERN = /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/;
 const MAX_TEXTO = 80;
@@ -60,6 +61,7 @@ export function criarAgendamento(dados, ator) {
       // Depois de travar as etiquetas: enxerga a desconsolidação que terminou enquanto este pedido esperava.
       const { rowCount: desconsolidado } = await client.query('SELECT 1 FROM devanning_lots WHERE lote_codigo = $1 AND deconsolidated_at IS NOT NULL', [lote]);
       if (desconsolidado > 0) throw invalido(`O lote ${lote} foi desconsolidado. Agende pelos lotes dos BLs house.`);
+      if (await lotePendente(client, lote)) throw invalido(`O lote ${lote} está pendente de regularização e não pode sair.`);
       if (unidades.length === 0) throw invalido(`Lote ${lote} não tem etiquetas disponíveis.`);
       for (const u of unidades) {
         await client.query("UPDATE inventory_units SET status = 'RESERVADA_CARGA', updated_at = NOW() WHERE id = $1", [u.id]);
@@ -153,7 +155,7 @@ export function fecharAgendamento(codigo, ator) {
       [a.id],
     );
     const { rowCount } = await client.query(
-      `UPDATE inventory_units SET status = 'EXPEDIDA', last_movement_at = NOW(), updated_at = NOW()
+      `UPDATE inventory_units SET status = 'EXPEDIDA', current_slot_id = NULL, last_movement_at = NOW(), updated_at = NOW()
        WHERE status = 'CARREGADA' AND id IN (SELECT unit_id FROM appointment_items WHERE appointment_id = $1)`,
       [a.id],
     );
@@ -185,7 +187,11 @@ export function reverterAgendamento(codigo, ator) {
     switch (a.status) {
       case 'FINALIZADO':
         para = 'CONFERIDO';
-        await client.query(`UPDATE inventory_units SET status = 'CARREGADA', updated_at = NOW() WHERE status = 'EXPEDIDA' AND id IN (${itens})`, [a.id]);
+        // Volta para a posição de onde saiu no carregamento.
+        await client.query(
+          `UPDATE inventory_units u SET status = 'CARREGADA', updated_at = NOW(),
+                  current_slot_id = (SELECT m.from_slot_id FROM unit_movements m WHERE m.unit_id = u.id AND m.movement_type = 'CARGA' ORDER BY m.id DESC LIMIT 1)
+           WHERE u.status = 'EXPEDIDA' AND u.id IN (${itens})`, [a.id]);
         break;
       case 'CONFERIDO':
         para = 'CARREGANDO';
@@ -194,6 +200,12 @@ export function reverterAgendamento(codigo, ator) {
       case 'CARREGANDO':
         para = a.called_to_dock_at ? 'EM_DOCA' : 'NO_PATIO';
         await client.query('UPDATE appointment_items SET picked_qty = 0, picked_by = NULL, picked_at = NULL WHERE appointment_id = $1', [a.id]);
+        // Se outro lote já ocupou a posição, a etiqueta volta sem endereço e precisa ser separada de novo.
+        await client.query(
+          `UPDATE inventory_units c SET current_slot_id = NULL
+           FROM warehouse_slots s JOIN warehouse_zones z ON z.id = s.zone_id
+           WHERE s.id = c.current_slot_id AND NOT z.sem_limite_posicao AND c.status = 'CARREGADA' AND c.id IN (${itens})
+             AND EXISTS (SELECT 1 FROM inventory_units u WHERE u.current_slot_id = c.current_slot_id AND u.id <> c.id AND ${OCUPA_POSICAO_SQL} AND u.lote_codigo IS DISTINCT FROM c.lote_codigo)`, [a.id]);
         await client.query(`UPDATE inventory_units SET status = 'RESERVADA_CARGA', updated_at = NOW() WHERE status = 'CARREGADA' AND id IN (${itens})`, [a.id]);
         await client.query('UPDATE load_appointments SET loading_started_at = NULL, loading_started_by = NULL, loading_finished_at = NULL WHERE id = $1', [a.id]);
         break;

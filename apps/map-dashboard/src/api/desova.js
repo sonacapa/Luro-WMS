@@ -19,6 +19,10 @@ export const gerarEtiquetasDosLotes = (token, id, lotes) => request(`/collector/
 export const romperLacre = (token, id) => request(`/collector/desovas/${id}/romper-lacre`, { method: 'POST', token, body: {}, headers: chave() });
 export const conferirEtiqueta = (token, id, dados) => request(`/collector/desovas/${id}/conferencia`, { method: 'POST', token, body: dados, headers: chave() });
 export const cancelarDivergencia = (token, id, divergenciaId) => request(`/collector/desovas/${id}/divergencias/${divergenciaId}/cancelar`, { method: 'POST', token, body: {} });
+export const confirmarDocumento = (token, id, dados) => request(`/devanning/${id}/documento`, { method: 'POST', token, body: dados });
+export const medirAvaria = (token, id, avariaId, medidas) => request(`/collector/desovas/${id}/divergencias/${avariaId}/medicao`, { method: 'POST', token, body: medidas });
+export const listarPendencias = (token) => request('/devanning/pendencias', { token });
+export const regularizarPendencia = (token, id, resposta) => request(`/devanning/pendencias/${id}/regularizar`, { method: 'POST', token, body: { resposta } });
 export const registrarPonto = (token, id, dados) => request(`/collector/desovas/${id}/vistoria`, { method: 'POST', token, body: dados });
 
 // Fotos trafegam como JPEG, não como JSON.
@@ -31,8 +35,8 @@ async function requisitarFoto(caminho, opcoes) {
   const erro = await resposta.json().catch(() => null);
   throw new ApiError({ status: resposta.status, code: erro?.code ?? 'ERRO_DESCONHECIDO', message: erro?.title ?? 'Não foi possível concluir a operação com a foto.' });
 }
-export async function enviarFoto(token, id, { tipo, loteId }, jpeg) {
-  const busca = new URLSearchParams({ tipo, ...(loteId ? { lote: loteId } : {}) });
+export async function enviarFoto(token, id, { tipo, loteId, etiqueta }, jpeg) {
+  const busca = new URLSearchParams({ tipo, ...(loteId ? { lote: loteId } : {}), ...(etiqueta ? { etiqueta } : {}) });
   const r = await requisitarFoto(`/collector/desovas/${id}/fotos?${busca}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'image/jpeg' }, body: jpeg });
   return r.json();
 }

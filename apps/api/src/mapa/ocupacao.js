@@ -1,5 +1,7 @@
 // Mapa de ocupação: uma linha por posição do layout, com a carga que está nela (spec, seções 5.11 e 9.2).
+// Posição com várias etiquetas do mesmo lote mostra a primeira, a quantidade de etiquetas e a soma dos volumes.
 import { pool } from '../db.js';
+import { OCUPA_POSICAO_SQL } from '../coletor/service.js';
 
 const OCUPACAO_SQL = `
   SELECT z.zone_code AS zona,
@@ -18,16 +20,20 @@ const OCUPACAO_SQL = `
          la.veiculo,
          la.plate AS placa,
          u.lote_codigo AS lote,
-         u.volumes,
+         u.total_volumes AS volumes,
+         COALESCE(u.etiquetas, 0) AS etiquetas,
          la.status AS status_agendamento,
-         EXISTS (SELECT 1 FROM unit_locks l WHERE l.unit_id = u.id AND l.is_active) AS bloqueada
+         COALESCE(u.alguma_bloqueada, FALSE) AS bloqueada
   FROM warehouse_slots s
   JOIN warehouse_zones z ON z.id = s.zone_id
   LEFT JOIN warehouse_racks r ON r.id = s.rack_id
   LEFT JOIN warehouse_streets st ON st.id = r.street_id
-  LEFT JOIN inventory_units u ON u.current_slot_id = s.id
-  LEFT JOIN appointment_items ai ON ai.unit_id = u.id
-  LEFT JOIN load_appointments la ON la.id = ai.appointment_id AND la.status NOT IN ('CANCELADO', 'FINALIZADO')
+  LEFT JOIN LATERAL (
+    SELECT u.*, COUNT(*) OVER ()::int AS etiquetas, SUM(u.volumes) OVER () AS total_volumes, bool_or(u.active_locks_count > 0) OVER () AS alguma_bloqueada
+    FROM inventory_units u WHERE u.current_slot_id = s.id AND ${OCUPA_POSICAO_SQL} ORDER BY u.lpn LIMIT 1) u ON TRUE
+  LEFT JOIN LATERAL (
+    SELECT a.* FROM appointment_items ai JOIN load_appointments a ON a.id = ai.appointment_id
+    WHERE ai.unit_id = u.id AND a.status NOT IN ('CANCELADO', 'FINALIZADO') ORDER BY a.scheduled_window_at DESC LIMIT 1) la ON TRUE
   WHERE s.slot_type = 'RACK' AND s.is_active
   ORDER BY z.zone_code, st.street_code, r.rack_code, s.level_no, s.position_no`;
 
@@ -61,6 +67,7 @@ export async function listarOcupacao() {
       veiculo: row.veiculo,
       placa: row.placa,
       lote: row.lote,
+      etiquetas: row.etiquetas,
       volumes: row.volumes === null ? null : Number(row.volumes),
       statusAgendamento: row.status_agendamento,
       bloqueada: row.bloqueada,

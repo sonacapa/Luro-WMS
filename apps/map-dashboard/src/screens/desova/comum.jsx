@@ -38,7 +38,7 @@ export function Dados({ itens }) {
 }
 
 // Reduz a foto da câmera antes de enviar (rede do galpão) e converte para JPEG.
-async function reduzirFoto(arquivo) {
+export async function reduzirFoto(arquivo) {
   const bitmap = await createImageBitmap(arquivo);
   const escala = Math.min(1, LADO_MAXIMO_FOTO / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');
@@ -51,7 +51,7 @@ async function reduzirFoto(arquivo) {
   });
 }
 
-function Miniatura({ token, desovaId, foto }) {
+export function Miniatura({ token, desovaId, foto }) {
   const [url, setUrl] = useState(null);
   useEffect(() => {
     let endereco = null; let ativo = true;
@@ -68,16 +68,41 @@ function Miniatura({ token, desovaId, foto }) {
     : <span className="dsv-miniatura" aria-label={legenda} />;
 }
 
-export function FotoCampo({ token, desova, tipo, loteId, rotulo, somenteLeitura, onFeito, onErro }) {
+// Foto escolhida antes de gravar a ficha: fica na tela e só é enviada depois do registro.
+export function EscolherFoto({ rotulo, foto, onFoto, onErro }) {
+  const [url, setUrl] = useState(null);
+  useEffect(() => {
+    if (!foto) { setUrl(null); return undefined; }
+    const endereco = URL.createObjectURL(foto);
+    setUrl(endereco);
+    return () => URL.revokeObjectURL(endereco);
+  }, [foto]);
+  async function escolher(e) {
+    const arquivo = e.target.files?.[0];
+    e.target.value = '';
+    if (!arquivo) return;
+    try { onFoto(await reduzirFoto(arquivo)); } catch { onErro('Não foi possível ler a foto. Tire outra.'); }
+  }
+  return (
+    <div className="dsv-foto">
+      <label className="usr-btn usr-btn--secundario dsv-foto__botao">{foto ? 'Trocar foto' : rotulo}
+        <input type="file" accept="image/*" capture="environment" onChange={escolher} />
+      </label>
+      {url && <img className="dsv-miniatura" src={url} alt="Foto escolhida" />}
+    </div>
+  );
+}
+
+export function FotoCampo({ token, desova, tipo, loteId, etiqueta, rotulo, somenteLeitura, onFeito, onErro }) {
   const [enviando, setEnviando] = useState(false);
-  const fotos = desova.fotos.filter((f) => f.tipo === tipo && (!loteId || f.loteId === loteId));
+  const fotos = desova.fotos.filter((f) => f.tipo === tipo && (!loteId || f.loteId === loteId) && (!etiqueta || f.etiqueta === etiqueta));
   async function escolher(e) {
     const arquivo = e.target.files?.[0];
     e.target.value = '';
     if (!arquivo) return;
     setEnviando(true);
     try {
-      await enviarFoto(token, desova.id, { tipo, loteId }, await reduzirFoto(arquivo));
+      await enviarFoto(token, desova.id, { tipo, loteId, etiqueta }, await reduzirFoto(arquivo));
       await onFeito();
     } catch (error) {
       onErro(error instanceof ApiError ? error.message : 'Não foi possível ler a foto. Tire outra.');

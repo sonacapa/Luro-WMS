@@ -1,4 +1,4 @@
-// Travas (bloqueios): aplicar por etiqueta e baixar com motivo. Trava de órgão (RFB, ANVISA, MAPA)
+// Travas (bloqueios): aplicar por etiqueta e baixar com motivo. Trava de órgão (RFB, ANVISA, MAPA), de avaria e de lacre
 // só é baixada por coordenador ou administrador, com evidência (regra R-05).
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../api/client.js';
@@ -9,7 +9,7 @@ const TIPOS = [
   ['BLOQ_RFB', 'Receita Federal'], ['BLOQ_ANVISA', 'ANVISA'], ['BLOQ_MAPA', 'MAPA'], ['BLOQ_DTA', 'DTA'],
   ['BLOQ_AVARIA', 'Avaria'], ['BLOQ_LACRE', 'Lacre'], ['BLOQ_COMERCIAL', 'Comercial'],
 ];
-const DE_ORGAO = ['BLOQ_RFB', 'BLOQ_ANVISA', 'BLOQ_MAPA'];
+const SO_COORDENACAO = ['BLOQ_RFB', 'BLOQ_ANVISA', 'BLOQ_MAPA', 'BLOQ_AVARIA', 'BLOQ_LACRE'];
 const rotulo = (tipo) => TIPOS.find(([t]) => t === tipo)?.[1] ?? tipo;
 const mensagem = (e) => (e instanceof ApiError ? e.message : 'Não foi possível concluir a operação.');
 
@@ -44,11 +44,11 @@ function NovaTrava({ token, onFeito, onErro }) {
   );
 }
 
-function LinhaTrava({ trava, token, podeOrgao, onFeito, onErro }) {
+function LinhaTrava({ trava, token, coordenacao, onFeito, onErro }) {
   const [abrir, setAbrir] = useState(false);
   const [motivo, setMotivo] = useState('');
   const [evidencia, setEvidencia] = useState('');
-  const orgao = DE_ORGAO.includes(trava.tipo);
+  const controlada = SO_COORDENACAO.includes(trava.tipo);
   async function baixar(e) {
     e.preventDefault();
     try { await baixarTrava(token, trava.id, { motivo, evidencia }); onFeito(); } catch (error) { onErro(mensagem(error)); }
@@ -56,19 +56,19 @@ function LinhaTrava({ trava, token, podeOrgao, onFeito, onErro }) {
   return (
     <tr>
       <td data-rotulo="Etiqueta"><span className="usr-login">{trava.lpn}</span></td>
-      <td data-rotulo="Tipo"><span className={`usr-badge ${orgao ? 'usr-badge--pendente' : 'usr-badge--inativo'}`}>{rotulo(trava.tipo)}</span></td>
+      <td data-rotulo="Tipo"><span className={`usr-badge ${controlada ? 'usr-badge--pendente' : 'usr-badge--inativo'}`}>{rotulo(trava.tipo)}</span></td>
       <td data-rotulo="Referência">{trava.referencia ?? '—'}</td>
       <td data-rotulo="Motivo">{trava.motivo}</td>
       <td data-rotulo="Aplicada">{trava.aplicadaPor} · {new Date(trava.aplicadaEm).toLocaleString('pt-BR')}</td>
       <td data-rotulo="Ações">
-        {!abrir && (orgao && !podeOrgao
+        {!abrir && (controlada && !coordenacao
           ? <span className="usr-badge usr-badge--inativo">só coordenador baixa</span>
           : <button type="button" className="usr-btn usr-btn--secundario" onClick={() => setAbrir(true)}>Baixar</button>)}
         {abrir && (
           <form className="usr-acoes" onSubmit={baixar}>
             <input className="usr-input" placeholder="Motivo da baixa" value={motivo} onChange={(e) => setMotivo(e.target.value)} required />
-            <input className="usr-input" placeholder={orgao ? 'Evidência (obrigatória)' : 'Evidência (opcional)'} value={evidencia}
-              onChange={(e) => setEvidencia(e.target.value)} required={orgao} />
+            <input className="usr-input" placeholder={controlada ? 'Evidência (obrigatória)' : 'Evidência (opcional)'} value={evidencia}
+              onChange={(e) => setEvidencia(e.target.value)} required={controlada} />
             <button type="submit" className="usr-btn usr-btn--primario">Confirmar</button>
             <button type="button" className="usr-btn usr-btn--secundario" onClick={() => setAbrir(false)}>Cancelar</button>
           </form>
@@ -81,7 +81,7 @@ function LinhaTrava({ trava, token, podeOrgao, onFeito, onErro }) {
 export function TravasScreen({ session, onBack, onSessionExpired }) {
   const [travas, setTravas] = useState([]);
   const [erro, setErro] = useState('');
-  const podeOrgao = ['COORDENADOR', 'ADMIN'].includes(session.user.role);
+  const coordenacao = ['COORDENADOR', 'ADMIN'].includes(session.user.role);
   const podeAplicar = ['OPERADOR', 'COORDENADOR', 'ADMIN'].includes(session.user.role);
 
   const carregar = useCallback(async () => {
@@ -106,7 +106,7 @@ export function TravasScreen({ session, onBack, onSessionExpired }) {
           <tbody>
             {travas.length === 0 && <tr><td colSpan={6} className="usr-aviso">Nenhuma trava ativa.</td></tr>}
             {travas.map((t) => (
-              <LinhaTrava key={t.id} trava={t} token={session.token} podeOrgao={podeOrgao} onFeito={carregar} onErro={setErro} />
+              <LinhaTrava key={t.id} trava={t} token={session.token} coordenacao={coordenacao} onFeito={carregar} onErro={setErro} />
             ))}
           </tbody>
         </table>

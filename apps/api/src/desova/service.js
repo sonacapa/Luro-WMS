@@ -10,12 +10,13 @@ import { DomainError } from '../http/problem.js';
 import { inTransaction } from '../layout/service.js';
 import { CODIGO_CURTO_SQL, auditar, guardarResultado, negado, permitido, resultadoGuardado } from '../coletor/service.js';
 import { invalido, lotesComProgresso, naoEncontrada, sessaoTravada, txt } from './comum.js';
+import { desfazerConfirmacao, exigeDocumento } from './documento.js';
 import { cancelarUnidades } from './etiquetas.js';
+import { inserirOcorrencia, podeSeparar, recusaDaAvaria, registrarAvaria } from './avaria.js';
+import { faltaRegistrar } from './ficha.js';
 import { pontosPendentes, vistoriaDaDesova } from './vistoria.js';
 
 const TIPOS_DIVERGENCIA = ['SOBRA', 'FALTA', 'AVARIA'];
-const TIPOS_AVARIA = ['AMASSADA', 'MOLHADA', 'RASGADA', 'CONTAMINADA', 'OUTRA'];
-
 
 const STATUS_SESSAO = `CASE s.status WHEN 'ABERTA' THEN 'AGUARDANDO_LACRE' WHEN 'DIVERGENCIA' THEN 'LACRE_DIVERGENTE'
                          WHEN 'EM_ANDAMENTO' THEN 'EM_ANDAMENTO' WHEN 'CONCLUIDA' THEN 'FECHADA' ELSE s.status::text END`;
@@ -48,6 +49,7 @@ export async function detalheDesova(id) {
             s.container_type AS "tipoConteiner", s.carrier_name AS armador, s.vessel_name AS navio, s.voyage AS viagem,
             s.origin_port AS "portoOrigem", s.gross_weight_kg::float AS "pesoBruto", s.tare_kg::float AS tara,
             s.seal_condition AS "condicaoLacre", s.seal_fiscal AS fiscal, s.seal_release_reason AS "motivoLiberacao",
+            s.customs_check_type AS "documentoTipo", s.customs_check_reference AS "documentoReferencia", s.customs_checked_by AS "documentoPor", s.customs_checked_at AS "documentoEm",
             s.dock_code AS doca, s.scheduled_at AS previsto, ${STATUS_SESSAO} AS status, s.closed_at AS "fechadaEm",
             s.closed_by AS "fechadaPor", s.close_justification AS justificativa
      FROM devanning_sessions s WHERE s.id = $1 AND s.master_bl IS NOT NULL`,
@@ -57,13 +59,13 @@ export async function detalheDesova(id) {
   const lotes = await lotesComProgresso(pool, id);
   const { rows: divergencias } = await pool.query(
     `SELECT d.id, l.house_bl AS "houseBl", d.divergence_type AS tipo, d.damage_type AS "tipoAvaria", d.qty_counted::float AS quantidade, d.notes AS observacao,
-            NULLIF(d.lpn, '-') AS etiqueta, d.scanned_by AS "registradaPor", d.scanned_at AS "registradaEm"
+            NULLIF(d.lpn, '-') AS etiqueta, d.weight_kg::float AS peso, d.length_cm::float AS comprimento, d.width_cm::float AS largura, d.height_cm::float AS altura, d.scanned_by AS "registradaPor", d.scanned_at AS "registradaEm"
      FROM devanning_scans d LEFT JOIN devanning_lots l ON l.id = d.lot_id WHERE d.session_id = $1 AND NOT d.cancelada ORDER BY d.scanned_at DESC`,
     [id],
   );
   const { rows: etiquetas } = await pool.query(
     `SELECT u.lpn AS etiqueta, l.id AS "loteId", l.house_bl AS "houseBl", l.lote_codigo AS lote, l.consignee_name AS consignatario,
-            u.aguarda_conferencia AS "aguardaConferencia", u.conferida_em AS "conferidaEm", u.conferida_por AS "conferidaPor", u.volumes::float AS volumes, u.customs_regime AS regime,
+            u.aguarda_conferencia AS "aguardaConferencia", u.conferida_em AS "conferidaEm", u.conferida_por AS "conferidaPor", u.volumes::float AS volumes, u.embalagem, u.customs_regime AS regime,
             u.active_locks_count AS travas, u.status, u.created_at AS "geradaEm", ${CODIGO_CURTO_SQL} AS endereco,
             (l.deconsolidated_at IS NOT NULL AND u.status <> 'CANCELADA') AS "trocaPendente"
      FROM inventory_units u JOIN devanning_lots l ON l.id = u.devanning_lot_id
@@ -72,7 +74,7 @@ export async function detalheDesova(id) {
     [id],
   );
   const { pontos, fotos } = await vistoriaDaDesova(pool, id);
-  return { ...rows[0], lotes, divergencias, etiquetas, pontos, fotos };
+  return { ...rows[0], documentoPendente: exigeDocumento(lotes) && !rows[0].documentoEm && !rows[0].lacreRompidoEm, lotes, divergencias, etiquetas, pontos, fotos };
 }
 
 // Condição do lacre: os dois lacres manifestados (origem e aduaneiro, se houver) precisam bater com os encontrados.
@@ -127,7 +129,8 @@ export function romperLacre(id, ator, chave, dispositivo) {
     const guardado = await resultadoGuardado(client, chave);
     if (guardado) return guardado;
     const s = await sessaoTravada(client, id);
-    const semEtiqueta = (await lotesComProgresso(client, id)).filter((l) => l.etiquetado < l.declarado - l.faltas);
+    const lotes = await lotesComProgresso(client, id);
+    const semEtiqueta = lotes.filter((l) => l.etiquetado < l.declarado - l.faltas);
     let resultado;
     if (s.status !== 'EM_ANDAMENTO') {
       resultado = negado('DESOVA_NAO_LIBERADA', null, s.status === 'ABERTA' ? 'Confira o lacre antes de romper.' : 'Desova travada ou fechada: não rompa o lacre.');
@@ -135,6 +138,8 @@ export function romperLacre(id, ator, chave, dispositivo) {
       resultado = negado('LACRE_JA_ROMPIDO', null, 'O rompimento do lacre já foi registrado.');
     } else if (semEtiqueta.length > 0) {
       resultado = negado('ETIQUETAS_PENDENTES', null, `Gere as etiquetas antes de abrir o contêiner. Falta etiqueta em: ${semEtiqueta.map((l) => l.houseBl).join(', ')}.`);
+    } else if (exigeDocumento(lotes) && !s.customs_checked_at) {
+      resultado = negado('DOCUMENTO_NAO_CONFIRMADO', null, 'Não abra o contêiner. A coordenação precisa confirmar a desconsolidação e que não há bloqueio.');
     } else {
       await client.query('UPDATE devanning_sessions SET seal_broken_at = NOW(), seal_broken_by = $2 WHERE id = $1', [id, ator.login]);
       if (s.seal_condition !== 'ROMPIDO') await registrarEventoDeLacre(client, id, s.seal_number, 'ROMPIDO', ator, dispositivo);
@@ -161,7 +166,15 @@ export function liberarLacre(id, { fiscal, motivo }, ator) {
   });
 }
 
-export function registrarDivergencia(id, { loteId, tipo, tipoAvaria, quantidade, observacao, etiqueta }, ator, chave, dispositivo) {
+async function etiquetaDoLote(client, lpn, loteId) {
+  const { rows } = await client.query(
+    `SELECT id, lpn, status, volumes::int AS volumes, aguarda_conferencia AS aguarda, devanning_lot_id AS "loteId"
+     FROM inventory_units WHERE lpn = $1 AND devanning_lot_id = $2 AND status <> 'CANCELADA' FOR UPDATE`, [lpn, loteId]);
+  return rows[0] ?? null;
+}
+
+export function registrarDivergencia(id, dados, ator, chave, dispositivo) {
+  const { loteId, tipo, quantidade, observacao, etiqueta } = dados;
   return inTransaction(ator, async (client) => {
     const guardado = await resultadoGuardado(client, chave);
     if (guardado) return guardado;
@@ -175,10 +188,8 @@ export function registrarDivergencia(id, { loteId, tipo, tipoAvaria, quantidade,
       resultado = negado('TIPO_INVALIDO', 'tipo', 'Tipo de divergência inválido.');
     } else if (!Number.isInteger(qtd) || qtd < 1) {
       resultado = negado('QUANTIDADE_INVALIDA', 'quantidade', 'Quantidade deve ser um número inteiro maior que zero.');
-    } else if (tipo === 'AVARIA' && !obs) {
-      resultado = negado('OBSERVACAO_OBRIGATORIA', 'observacao', 'Descreva a avaria.');
-    } else if (tipo === 'AVARIA' && tipoAvaria && !TIPOS_AVARIA.includes(tipoAvaria)) {
-      resultado = negado('TIPO_AVARIA_INVALIDO', 'tipoAvaria', 'Tipo de avaria inválido.');
+    } else if (tipo === 'AVARIA' && recusaDaAvaria(dados, null)) {
+      resultado = recusaDaAvaria(dados, null);
     } else {
       const lote = (await lotesComProgresso(client, id)).find((l) => l.id === loteId);
       const limite = lote && { FALTA: -lote.diferenca - lote.faltas, SOBRA: lote.diferenca - lote.sobras }[tipo];
@@ -189,32 +200,22 @@ export function registrarDivergencia(id, { loteId, tipo, tipoAvaria, quantidade,
       } else if (tipo === 'AVARIA' && !txt(etiqueta)) {
         resultado = negado('ETIQUETA_OBRIGATORIA', 'etiqueta', 'Bipe a etiqueta do volume avariado para ele ficar travado.');
       } else {
-        let unitId = null;
         const lpn = txt(etiqueta, 64)?.toUpperCase() ?? null;
-        if (lpn) {
-          const { rows } = await client.query("SELECT id FROM inventory_units WHERE lpn = $1 AND devanning_lot_id = $2 AND status <> 'CANCELADA'", [lpn, loteId]);
-          unitId = rows[0]?.id ?? null;
-        }
+        const u = lpn ? await etiquetaDoLote(client, lpn, loteId) : null;
         // Sem esta recusa, a avaria seria registrada sem travar a etiqueta e o conferente não saberia.
-        if (lpn && !unitId) {
-          resultado = negado('ETIQUETA_INVALIDA', 'etiqueta', `A etiqueta ${lpn} não é do BL ${lote.houseBl}.`);
-          await guardarResultado(client, chave, 'DESOVA_DIVERGENCIA', ator, dispositivo, resultado);
-          return resultado;
+        const recusa = lpn && !u ? negado('ETIQUETA_INVALIDA', 'etiqueta', `A etiqueta ${lpn} não é do BL ${lote.houseBl}.`)
+          : tipo !== 'AVARIA' ? null
+            : recusaDaAvaria(dados, u.aguarda ? null : u.volumes)
+              ?? (!u.aguarda && qtd < u.volumes && !podeSeparar(u.status) ? negado('STATUS_INVALIDO', 'etiqueta', `Etiqueta ${lpn} está com status ${u.status} e não pode ser separada.`) : null);
+        if (recusa) {
+          await guardarResultado(client, chave, 'DESOVA_DIVERGENCIA', ator, dispositivo, recusa);
+          return recusa;
         }
-        await client.query(
-          `INSERT INTO devanning_scans (session_id, lot_id, unit_id, lpn, divergence_type, qty_counted, notes, idempotency_key, scanned_by, device_id, damage_type)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-          [id, loteId, unitId, lpn ?? '-', tipo, qtd, obs, chave, ator.login, dispositivo, tipo === 'AVARIA' ? tipoAvaria || null : null],
-        );
-        if (tipo === 'AVARIA' && unitId) {
-          await client.query(
-            `INSERT INTO unit_locks (unit_id, lock_type, reference_code, reason, applied_by)
-             VALUES ($1, 'BLOQ_AVARIA', $2, $3, $4) ON CONFLICT DO NOTHING`,
-            [unitId, s.container_no, `Avaria na desova: ${obs}`, ator.login],
-          );
-        }
+        const avaria = tipo === 'AVARIA' ? await registrarAvaria(client, s, u, dados, ator, dispositivo) : null;
+        if (!avaria) await inserirOcorrencia(client, s, { loteId, unidade: u, tipo, quantidade: qtd, observacao: obs }, ator, dispositivo);
         await auditar(client, 'devanning_sessions', s.container_no, `DIVERGENCIA_${tipo}`, ator, dispositivo, { houseBl: lote.houseBl, quantidade: qtd, etiqueta: lpn });
-        resultado = permitido(`${tipo.charAt(0) + tipo.slice(1).toLowerCase()} de ${qtd} volume(s) registrada no BL ${lote.houseBl}.`);
+        resultado = permitido(`${tipo.charAt(0) + tipo.slice(1).toLowerCase()} de ${qtd} volume(s) registrada no BL ${lote.houseBl}.${avaria?.separada ? ` Cole a etiqueta ${avaria.etiqueta} nos volumes avariados.` : ''}`,
+          avaria ? { etiquetaAvariada: avaria.etiqueta, etiquetaNova: avaria.separada } : {});
       }
     }
     await guardarResultado(client, chave, 'DESOVA_DIVERGENCIA', ator, dispositivo, resultado);
@@ -223,10 +224,12 @@ export function registrarDivergencia(id, { loteId, tipo, tipoAvaria, quantidade,
 }
 
 // Desfaz um registro de falta, sobra ou avaria lançado por engano. Não apaga; a trava de avaria sai pela tela de Travas.
-export function cancelarDivergencia(id, divergenciaId, ator) {
+export function cancelarDivergencia(id, divergenciaId, ator, coordenacao) {
   return inTransaction(ator, async (client) => {
     const s = await sessaoTravada(client, id);
     if (s.status !== 'EM_ANDAMENTO') throw new DomainError({ status: 409, code: 'STATUS_INVALIDO', title: 'A desova não está em andamento' });
+    const { rowCount: avaria } = await client.query("SELECT 1 FROM devanning_scans WHERE id = $1 AND session_id = $2 AND divergence_type = 'AVARIA'", [divergenciaId, id]);
+    if (avaria > 0 && !coordenacao) throw new DomainError({ status: 403, code: 'SO_COORDENACAO_DESFAZ', title: 'Avaria registrada: só a coordenação desfaz' });
     const { rows } = await client.query(
       'UPDATE devanning_scans SET cancelada = TRUE WHERE id = $1 AND session_id = $2 AND NOT cancelada RETURNING divergence_type AS tipo, qty_counted::float AS quantidade',
       [divergenciaId, id],
@@ -252,12 +255,14 @@ export function fecharDesova(id, { justificativa }, ator) {
       const lista = pendentes.map((l) => `${l.houseBl}: contado ${l.contado} de ${l.declarado}`).join('; ');
       return negado('LOTES_NAO_CONFERIDOS', null, `Diferença sem falta/sobra registrada — ${lista}.`);
     }
+    const falta = await faltaRegistrar(client, id);
+    if (falta) return falta;
     const pontos = await pontosPendentes(client, id);
     if (pontos.length > 0) return negado('VISTORIA_PENDENTE', null, `Vistoria de 7 pontos incompleta. Falta resposta ou foto em: ${pontos.join(', ')}.`);
     const { pontos: respostas } = await vistoriaDaDesova(client, id);
-    const temDivergencia = respostas.some((p) => !p.ok) || lotes.some((l) => l.faltas > 0 || l.sobras > 0 || l.avarias > 0) || s.seal_condition !== 'INTEGRO';
+    const temDivergencia = respostas.some((p) => !p.ok) || lotes.some((l) => l.faltas > 0 || l.sobras > 0 || l.avarias > 0 || l.divergentes > 0 || l.pendencias.length > 0) || s.seal_condition !== 'INTEGRO';
     const just = txt(justificativa, 1000);
-    if (temDivergencia && !just) return negado('JUSTIFICATIVA_OBRIGATORIA', 'justificativa', 'Há divergência, problema na vistoria ou lacre não íntegro: informe a justificativa.');
+    if (temDivergencia && !just) return negado('JUSTIFICATIVA_OBRIGATORIA', 'justificativa', 'Há ocorrência, lote pendente, problema na vistoria ou lacre não íntegro: informe a justificativa.');
     await client.query(
       "UPDATE devanning_sessions SET status = 'CONCLUIDA', closed_at = NOW(), closed_by = $2, close_justification = $3 WHERE id = $1",
       [id, ator.login, just],
@@ -299,10 +304,12 @@ export function reverterDesova(id, ator) {
       await client.query('UPDATE devanning_inspections SET cancelada = TRUE WHERE session_id = $1', [id]);
       await client.query('UPDATE devanning_photos SET cancelada = TRUE WHERE session_id = $1', [id]);
       await client.query('UPDATE devanning_scans SET cancelada = TRUE WHERE session_id = $1', [id]);
+      await client.query("UPDATE devanning_requests SET status = 'CANCELADA' WHERE session_id = $1 AND status = 'ABERTA'", [id]);
       await client.query(
         `UPDATE devanning_sessions SET status = 'ABERTA', seal_found = NULL, seal_condition = NULL,
            seal_customs_found = NULL, seal_broken_at = NULL, seal_broken_by = NULL,
            seal_released_by = NULL, seal_fiscal = NULL, seal_release_reason = NULL WHERE id = $1`, [id]);
+      await desfazerConfirmacao(client, id);
       await auditar(client, 'devanning_sessions', s.container_no, 'DESOVA_STATUS_REVERTIDO', ator, null,
         { de: s.status === 'DIVERGENCIA' ? 'LACRE_DIVERGENTE' : 'EM_ANDAMENTO', para: 'AGUARDANDO_LACRE', etiquetasCanceladas: ids.length });
       return { id, status: 'AGUARDANDO_LACRE', mensagem: `Desova voltou para aguardando lacre. ${ids.length} etiqueta(s) cancelada(s).` };

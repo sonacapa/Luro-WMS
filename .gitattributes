@@ -1,0 +1,2 @@
+# A soma de verificação das migrações depende da quebra de linha: sempre LF.
+*.sql text eol=lf

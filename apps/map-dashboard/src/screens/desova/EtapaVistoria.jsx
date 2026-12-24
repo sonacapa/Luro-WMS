@@ -40,7 +40,7 @@ function Ponto({ token, desova, numero, nome, executar, recarregar, onErro }) {
 export function EtapaVistoria({ token, desova, coordenacao, executar, recarregar, onErro }) {
   const [justificativa, setJustificativa] = useState('');
   const feitos = PONTOS.filter((_, i) => desova.pontos.some((p) => p.ponto === i + 1) && desova.fotos.some((f) => f.tipo === `PONTO_${i + 1}`)).length;
-  const exigeJustificativa = desova.condicaoLacre !== 'INTEGRO' || desova.divergencias.length > 0 || desova.pontos.some((p) => !p.ok);
+  const exigeJustificativa = desova.condicaoLacre !== 'INTEGRO' || desova.divergencias.length > 0 || desova.lotes.some((l) => l.pendencias.length > 0) || desova.pontos.some((p) => !p.ok);
   const fechada = desova.status === 'FECHADA';
   return (
     <>
@@ -50,7 +50,7 @@ export function EtapaVistoria({ token, desova, coordenacao, executar, recarregar
       {!fechada && feitos === PONTOS.length && (coordenacao ? (
         <form className="usr-card dsv-form" onSubmit={(e) => { e.preventDefault(); executar(() => fecharDesova(token, desova.id, { justificativa }), { mostrarOk: true }); }}>
           <h2>Fechar desova</h2>
-          <Campo rotulo={exigeJustificativa ? 'Justificativa (há divergência, problema ou lacre não íntegro)' : 'Observação (opcional)'} required={exigeJustificativa} value={justificativa} onChange={(e) => setJustificativa(e.target.value)} />
+          <Campo rotulo={exigeJustificativa ? 'Justificativa (há ocorrência, lote pendente, problema ou lacre não íntegro)' : 'Observação (opcional)'} required={exigeJustificativa} value={justificativa} onChange={(e) => setJustificativa(e.target.value)} />
           <button type="submit" className="usr-btn usr-btn--primario">Fechar desova</button>
         </form>
       ) : <p className="usr-aviso">Vistoria completa. Falta a coordenação fechar a desova.</p>)}
