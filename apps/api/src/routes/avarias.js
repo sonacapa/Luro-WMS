@@ -22,7 +22,7 @@ export function avariasRouter() {
   r.get('/units/:lpn/avarias', requireAuth, requireRole(...LEITURA), async (req, res) => res.json(await avariasDaEtiqueta(req.params.lpn.trim().toUpperCase())));
   r.get('/avarias/:id/foto', requireAuth, requireRole(...LEITURA), async (req, res) => {
     if (!UUID.test(req.params.id)) throw new DomainError({ status: 404, code: 'FOTO_NAO_ENCONTRADA', title: 'Foto não encontrada' });
-    const imagem = await fotoDaAvaria(req.params.id);
+    const imagem = await fotoDaAvaria(req.params.id, req.query.tamanho === 'miniatura');
     res.set({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' }).type('image/jpeg').send(imagem);
   });
   return r;

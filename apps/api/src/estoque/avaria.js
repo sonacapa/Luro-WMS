@@ -5,9 +5,7 @@ import { DomainError } from '../http/problem.js';
 import { inTransaction } from '../layout/service.js';
 import { CODIGO_CURTO_SQL, auditar, guardarResultado, negado, permitido, resultadoGuardado } from '../coletor/service.js';
 import { lerMedidas, recusaDaAvaria, separarAvariados } from '../desova/avaria.js';
-import { txt } from '../desova/comum.js';
-
-const INICIO_JPEG = Buffer.from([0xff, 0xd8, 0xff]);
+import { deBase64, ehJpeg, miniaturaValida, txt } from '../desova/comum.js';
 
 async function etiquetaDoEstoque(executor, lpn, travar = false) {
   const { rows } = await executor.query(
@@ -42,7 +40,7 @@ function recusaDosDados(dados, foto, u) {
   const recusa = recusaDaAvaria(dados, u.volumes);
   if (recusa) return recusa;
   if (Object.values(lerMedidas(dados)).some((m) => m === null)) return negado('MEDIDAS_OBRIGATORIAS', 'peso', 'Informe o peso em kg e comprimento, largura e altura em cm.');
-  if (!foto.subarray(0, 3).equals(INICIO_JPEG)) return negado('FOTO_OBRIGATORIA', 'foto', 'Tire a foto da carga avariada.');
+  if (!ehJpeg(foto)) return negado('FOTO_OBRIGATORIA', 'foto', 'Tire a foto da carga avariada.');
   if (u.travadaPorAvaria && Number(dados.quantidade) < u.volumes) {
     return negado('ETIQUETA_TRAVADA', 'quantidade', 'Esta etiqueta já está travada por avaria. Registre a etiqueta inteira ou peça para a coordenação liberar.');
   }
@@ -51,7 +49,7 @@ function recusaDosDados(dados, foto, u) {
 
 export function registrarAvariaNoArmazem(codigo, dados, ator, chave, dispositivo) {
   const lpn = txt(codigo, 64)?.toUpperCase();
-  const foto = Buffer.from(typeof dados.foto === 'string' ? dados.foto : '', 'base64');
+  const foto = deBase64(dados.foto);
   return inTransaction(ator, async (client) => {
     const guardado = await resultadoGuardado(client, chave);
     if (guardado) return guardado;
@@ -71,9 +69,9 @@ async function gravar(client, u, dados, foto, ator, dispositivo) {
   const alvo = separar ? await separarAvariados(client, u, quantidade, { conteiner: u.conteiner, status, slotId: u.slotId }, ator, dispositivo) : u;
   const m = lerMedidas(dados);
   await client.query(
-    `INSERT INTO unit_damages (unit_id, slot_id, damage_type, qty, notes, weight_kg, length_cm, width_cm, height_cm, photo_jpeg, reported_by, device_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-    [alvo.id, u.slotId, dados.tipoAvaria, quantidade, motivo, m.peso, m.comprimento, m.largura, m.altura, foto, ator.login, dispositivo],
+    `INSERT INTO unit_damages (unit_id, slot_id, damage_type, qty, notes, weight_kg, length_cm, width_cm, height_cm, photo_jpeg, reported_by, device_id, thumb_jpeg)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+    [alvo.id, u.slotId, dados.tipoAvaria, quantidade, motivo, m.peso, m.comprimento, m.largura, m.altura, foto, ator.login, dispositivo, miniaturaValida(deBase64(dados.miniatura))],
   );
   if (!u.travadaPorAvaria) {
     await client.query("INSERT INTO unit_locks (unit_id, lock_type, reason, applied_by) VALUES ($1, 'BLOQ_AVARIA', $2, $3)", [alvo.id, `Avaria no armazém: ${motivo}`, ator.login]);
@@ -114,8 +112,8 @@ export async function avariasDaEtiqueta(lpn) {
   return rows;
 }
 
-export async function fotoDaAvaria(id) {
-  const { rows } = await pool.query('SELECT photo_jpeg FROM unit_damages WHERE id = $1', [id]);
+export async function fotoDaAvaria(id, pequena = false) {
+  const { rows } = await pool.query(`SELECT ${pequena ? 'COALESCE(thumb_jpeg, photo_jpeg)' : 'photo_jpeg'} AS photo_jpeg FROM unit_damages WHERE id = $1`, [id]);
   if (rows.length === 0) throw new DomainError({ status: 404, code: 'FOTO_NAO_ENCONTRADA', title: 'Foto não encontrada' });
   return rows[0].photo_jpeg;
 }

@@ -2,9 +2,10 @@
 import { useState } from 'react';
 import { SeloStatus, quando } from './comum.jsx';
 
+const TAMANHO_CONTEINER = 11;
 const limpar = (t) => t.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
-export function ListaDesovas({ lista, filtro, onFiltro, onAbrir, pendencias }) {
+export function ListaDesovas({ lista, filtro, onFiltro, onAbrir, pendencias, onBuscarFinalizado }) {
   const [busca, setBusca] = useState('');
   const termo = limpar(busca);
   const visiveis = (lista ?? []).filter((s) => !termo || [s.conteiner, s.masterBl, s.doca ?? ''].some((c) => limpar(c).includes(termo)));
@@ -12,6 +13,7 @@ export function ListaDesovas({ lista, filtro, onFiltro, onAbrir, pendencias }) {
     e.preventDefault();
     const exato = visiveis.find((s) => s.conteiner === termo);
     if (exato || visiveis.length === 1) onAbrir((exato ?? visiveis[0]).id);
+    else if (filtro === 'fechadas' && termo.length === TAMANHO_CONTEINER) onBuscarFinalizado(termo);
   }
   return (
     <>
@@ -20,15 +22,16 @@ export function ListaDesovas({ lista, filtro, onFiltro, onAbrir, pendencias }) {
           placeholder="Bipe ou digite o contêiner" value={busca} onChange={(e) => setBusca(e.target.value)} />
       </form>
       <div className="dsv-alternar" role="group" aria-label="Situação">
-        {[['pendentes', 'Pendentes'], ['fechadas', 'Fechadas'], ['regularizar', 'Lotes pendentes']].map(([v, r]) => (
+        {[['pendentes', 'Pendentes'], ['fechadas', 'Finalizadas'], ['regularizar', 'Lotes pendentes']].map(([v, r]) => (
           <button key={v} type="button" aria-pressed={filtro === v} onClick={() => onFiltro(v)}>{r}</button>
         ))}
       </div>
       {filtro === 'regularizar' ? pendencias : <>
       {lista === null && <p className="usr-aviso">Carregando…</p>}
       {lista !== null && visiveis.length === 0 && (
-        <p className="usr-aviso">{termo ? `Nenhum contêiner encontrado para "${busca}".` : filtro === 'fechadas' ? 'Nenhuma desova fechada.' : 'Nenhum contêiner liberado para desova. Eles aparecem aqui quando a documentação de importação libera.'}</p>
+        <p className="usr-aviso">{termo ? `Nenhum contêiner encontrado para "${busca}".` : filtro === 'fechadas' ? 'Nenhuma desova finalizada nas últimas 48 horas.' : 'Nenhum contêiner liberado para desova. Eles aparecem aqui quando a documentação de importação libera.'}</p>
       )}
+      {filtro === 'fechadas' && <p className="dsv-nota">Últimas 48 horas. Para ver uma mais antiga, digite o número completo do contêiner e tecle Enter.</p>}
       <div className="dsv-fila">
         {visiveis.map((s) => (
           <button key={s.id} type="button" className="dsv-item" onClick={() => onAbrir(s.id)}>

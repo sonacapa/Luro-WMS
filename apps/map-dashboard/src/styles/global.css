@@ -269,3 +269,10 @@ a:focus-visible {
   .etiqueta-impressao:last-child { break-after: auto; }
   @page { size: 10cm 6cm; margin: 0.3cm; }
 }
+
+/* Celular e coletor: o topo quebra em linhas em vez de passar da tela. */
+@media (max-width: 700px) {
+  .topbar, .topbar__user { flex-wrap: wrap; }
+  .topbar { height: auto; gap: 0.5rem; }
+  .topbar__user { width: 100%; }
+}

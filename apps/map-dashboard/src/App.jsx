@@ -8,9 +8,8 @@ import { TrocarSenhaScreen } from './screens/TrocarSenhaScreen.jsx';
 import { UsuariosScreen } from './screens/UsuariosScreen.jsx';
 import { ColetorScreen } from './screens/ColetorScreen.jsx';
 import { TravasScreen } from './screens/TravasScreen.jsx';
-import { AgendamentosScreen } from './screens/AgendamentosScreen.jsx';
+import { AgendaScreen } from './screens/AgendaScreen.jsx';
 import { RastreioScreen } from './screens/RastreioScreen.jsx';
-import { DocumentacaoScreen } from './screens/DocumentacaoScreen.jsx';
 import { RegistroScreen } from './screens/RegistroScreen.jsx';
 import { DesovaScreen } from './screens/DesovaScreen.jsx';
 import { LuRoLogo } from './components/LuRoLogo.jsx';
@@ -43,7 +42,6 @@ const VIEW_TRAVAS = 'travas';
 const VIEW_AGENDAMENTOS = 'agendamentos';
 const VIEW_RASTREIO = 'rastreio';
 const VIEW_DESOVAS = 'desovas';
-const VIEW_DOCUMENTACAO = 'documentacao';
 const VIEW_REGISTRO = 'registro';
 // Quem registra contêiner e acompanha a liberação. Liberar é só da documentação e do administrador (DocumentacaoScreen).
 const DOCUMENTACAO_USERS = ['DOCUMENTACAO', 'COORDENADOR', 'ADMIN'];
@@ -57,7 +55,7 @@ function roleLabel(role) {
   return ROLE_LABELS[role] ?? role;
 }
 
-function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, onOpenPassword, onOpenColetor, onOpenTravas, onOpenAgendamentos, onOpenRastreio, onOpenDesovas, onOpenDocumentacao, onOpenRegistro }) {
+function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, onOpenPassword, onOpenColetor, onOpenAgendamentos, onOpenDesovas }) {
   const role = session.user.role;
 
   async function handleLogout() {
@@ -96,7 +94,7 @@ function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, on
             <button type="button" className="modulo" onClick={onOpenLayout}>
               <span className="modulo__icone" aria-hidden="true">▦</span>
               <strong>Layout do armazém</strong>
-              <span>Mapa 2D e 3D, ocupação, busca de lotes e relatório.</span>
+              <span>Mapa, ocupação, busca de lotes, travas, rastreio e registro de ações.</span>
             </button>
           )}
           {COLETOR_USERS.includes(role) && (
@@ -113,13 +111,6 @@ function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, on
               <span>Indicadores dos carregamentos do dia para o galpão.</span>
             </button>
           )}
-          {DOCUMENTACAO_USERS.includes(role) && (
-            <button type="button" className="modulo" onClick={onOpenDocumentacao}>
-              <span className="modulo__icone" aria-hidden="true">☑</span>
-              <strong>Agendamento de desova</strong>
-              <span>Registrar contêiner, conferir a documentação e liberar para desova.</span>
-            </button>
-          )}
           {COLETOR_USERS.includes(role) && (
             <button type="button" className="modulo" onClick={onOpenDesovas}>
               <span className="modulo__icone" aria-hidden="true">⬚</span>
@@ -127,32 +118,11 @@ function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, on
               <span>Contêineres liberados: etiquetas, lacre, conferência e vistoria do contêiner.</span>
             </button>
           )}
-          {AGENDA_USERS.includes(role) && (
+          {[...AGENDA_USERS, 'DOCUMENTACAO'].includes(role) && (
             <button type="button" className="modulo" onClick={onOpenAgendamentos}>
               <span className="modulo__icone" aria-hidden="true">🗓</span>
               <strong>Agendamentos</strong>
-              <span>Criar agendamentos, chamar para doca, fechar e expedir.</span>
-            </button>
-          )}
-          {TRAVAS_USERS.includes(role) && (
-            <button type="button" className="modulo" onClick={onOpenTravas}>
-              <span className="modulo__icone" aria-hidden="true">⛔</span>
-              <strong>Travas</strong>
-              <span>Aplicar e baixar bloqueios (RFB, ANVISA, MAPA, DTA, avaria).</span>
-            </button>
-          )}
-          {TRAVAS_USERS.includes(role) && (
-            <button type="button" className="modulo" onClick={onOpenRastreio}>
-              <span className="modulo__icone" aria-hidden="true">⌕</span>
-              <strong>Rastreio de etiqueta</strong>
-              <span>Trilha completa: movimentos, separação, carga e travas, com data e hora.</span>
-            </button>
-          )}
-          {REGISTRO_USERS.includes(role) && (
-            <button type="button" className="modulo" onClick={onOpenRegistro}>
-              <span className="modulo__icone" aria-hidden="true">≡</span>
-              <strong>Registro de ações</strong>
-              <span>Quem fez o quê, quando e em qual contêiner ou etiqueta.</span>
+              <span>{DOCUMENTACAO_USERS.includes(role) ? 'Liberar contêineres para desova e agendar carregamentos.' : 'Carregamentos agendados e situação de cada um.'}</span>
             </button>
           )}
           {role === 'ADMIN' && (
@@ -194,7 +164,6 @@ export default function App() {
   const openAgendamentos = useCallback(() => setView(VIEW_AGENDAMENTOS), []);
   const openRastreio = useCallback(() => setView(VIEW_RASTREIO), []);
   const openDesovas = useCallback(() => setView(VIEW_DESOVAS), []);
-  const openDocumentacao = useCallback(() => setView(VIEW_DOCUMENTACAO), []);
   const openRegistro = useCallback(() => setView(VIEW_REGISTRO), []);
   const passwordChanged = useCallback(() => {
     setSession((atual) => (atual ? { ...atual, mustChangePassword: false } : atual));
@@ -221,7 +190,9 @@ export default function App() {
   }
 
   if (view === VIEW_LAYOUT) {
-    return <LayoutScreen session={session} onBack={goHome} />;
+    const role = session.user.role;
+    const atalhos = [TRAVAS_USERS.includes(role) && ['Travas', openTravas], TRAVAS_USERS.includes(role) && ['Rastreio', openRastreio], REGISTRO_USERS.includes(role) && ['Registro de ações', openRegistro]].filter(Boolean);
+    return <LayoutScreen session={session} onBack={goHome} atalhos={atalhos} />;
   }
 
   if (view === VIEW_USUARIOS && session.user.role === 'ADMIN') {
@@ -236,24 +207,21 @@ export default function App() {
     return <DesovaScreen session={session} onBack={goHome} onSessionExpired={endSession} />;
   }
 
-  if (view === VIEW_DOCUMENTACAO && DOCUMENTACAO_USERS.includes(session.user.role)) {
-    return <DocumentacaoScreen session={session} onBack={goHome} onSessionExpired={endSession} />;
-  }
-
   if (view === VIEW_REGISTRO && REGISTRO_USERS.includes(session.user.role)) {
-    return <RegistroScreen session={session} onBack={goHome} onSessionExpired={endSession} />;
+    return <RegistroScreen session={session} onBack={openLayout} onSessionExpired={endSession} />;
   }
 
   if (view === VIEW_RASTREIO && TRAVAS_USERS.includes(session.user.role)) {
-    return <RastreioScreen session={session} onBack={goHome} />;
+    return <RastreioScreen session={session} onBack={openLayout} />;
   }
 
-  if (view === VIEW_AGENDAMENTOS && AGENDA_USERS.includes(session.user.role)) {
-    return <AgendamentosScreen session={session} onBack={goHome} onSessionExpired={endSession} />;
+  if (view === VIEW_AGENDAMENTOS && [...AGENDA_USERS, 'DOCUMENTACAO'].includes(session.user.role)) {
+    return <AgendaScreen session={session} onBack={goHome} onSessionExpired={endSession}
+      abas={[DOCUMENTACAO_USERS.includes(session.user.role) && 'desova', AGENDA_USERS.includes(session.user.role) && 'carregamento'].filter(Boolean)} />;
   }
 
   if (view === VIEW_TRAVAS && TRAVAS_USERS.includes(session.user.role)) {
-    return <TravasScreen session={session} onBack={goHome} onSessionExpired={endSession} />;
+    return <TravasScreen session={session} onBack={openLayout} onSessionExpired={endSession} />;
   }
 
   if (view === VIEW_SENHA) {
@@ -269,12 +237,8 @@ export default function App() {
       onOpenUsers={openUsers}
       onOpenPassword={openPassword}
       onOpenColetor={openColetor}
-      onOpenTravas={openTravas}
       onOpenAgendamentos={openAgendamentos}
-      onOpenRastreio={openRastreio}
       onOpenDesovas={openDesovas}
-      onOpenDocumentacao={openDocumentacao}
-      onOpenRegistro={openRegistro}
     />
   );
 }

@@ -181,3 +181,7 @@
   width: 100%;
   box-sizing: border-box;
 }
+
+@media (max-width: 700px) {
+  .layout-screen__head, .layout-screen__actions { flex-wrap: wrap; height: auto; gap: 0.5rem; }
+}

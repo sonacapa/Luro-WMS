@@ -3,7 +3,7 @@
 import { confirmar } from '../components/Dialogo.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../api/client.js';
-import { detalheDesova, listarDesovas, reverterDesova } from '../api/desova.js';
+import { buscarFinalizados, detalheDesova, listarDesovas, reverterDesova } from '../api/desova.js';
 import { FolhaEtiquetas } from '../components/CodigoBarras.jsx';
 import { Resultado } from './ColetorScreen.jsx';
 import { COORDENACAO, SeloStatus, faltaEtiquetar, mensagem } from './desova/comum.jsx';
@@ -70,6 +70,14 @@ export function DesovaScreen({ session, onBack, onSessionExpired }) {
       setImprimir(null); setDesova(d); setEtapa(etapaAtual(d));
     } catch (error) { falhou(error); }
   }
+  async function buscarFinalizado(conteiner) {
+    try {
+      const achados = await buscarFinalizados(token, conteiner);
+      if (achados.length === 1) await abrir(achados[0].id);
+      else if (achados.length > 1) setLista(achados);
+      else negar(`Nenhuma desova finalizada do contêiner ${conteiner}.`);
+    } catch (error) { falhou(error); }
+  }
   async function recarregar() {
     const d = await detalheDesova(token, desova.id);
     if (aberta.current === d.id) setDesova(d);
@@ -124,7 +132,7 @@ export function DesovaScreen({ session, onBack, onSessionExpired }) {
         )}
       </header>
 
-      {!desova && <ListaDesovas lista={lista} filtro={filtro} onFiltro={setFiltro} onAbrir={abrir}
+      {!desova && <ListaDesovas lista={lista} filtro={filtro} onFiltro={setFiltro} onAbrir={abrir} onBuscarFinalizado={buscarFinalizado}
         pendencias={<LotesPendentes token={token} coordenacao={coordenacao} onAbrir={abrir} onErro={falhou} onOk={avisar} />} />}
       {desova && etapa === 'bls' && <EtapaBls {...comum} onAvancar={() => setEtapa(desova.lacreRompidoEm ? 'conferencia' : 'lacre')} />}
       {desova && etapa === 'lacre' && <EtapaLacre {...comum} onIr={setEtapa} />}

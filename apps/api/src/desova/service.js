@@ -27,12 +27,13 @@ const FILTROS = {
   pendentes: `${ABERTAS} AND (s.customs_checked_at IS NOT NULL OR s.seal_broken_at IS NOT NULL)`,
   documentacao: `${ABERTAS} AND s.customs_checked_at IS NULL AND s.seal_broken_at IS NULL`,
   liberadas: `${ABERTAS} AND s.customs_checked_at IS NOT NULL AND s.seal_broken_at IS NULL`,
-  fechadas: "AND s.status = 'CONCLUIDA'",
+  // Finalizado sai da lista em 48 horas. Nada é apagado: buscando o número do contêiner, ele aparece.
+  fechadas: "AND s.status = 'CONCLUIDA' AND s.closed_at >= NOW() - INTERVAL '48 hours'",
 };
 
-export async function listarDesovas({ abertas = false, filtro = null } = {}) {
+export async function listarDesovas({ abertas = false, filtro = null, conteiner = null } = {}) {
   const chave = abertas ? 'pendentes' : filtro;
-  const situacao = Object.hasOwn(FILTROS, chave ?? '') ? FILTROS[chave] : '';
+  const situacao = conteiner && filtro === 'fechadas' ? "AND s.status = 'CONCLUIDA' AND s.container_no = $1" : Object.hasOwn(FILTROS, chave ?? '') ? FILTROS[chave] : '';
   // Agenda: a próxima desova primeiro. Histórico: a mais recente primeiro.
   const ordem = situacao.startsWith(ABERTAS) ? 'ASC' : 'DESC';
   const { rows } = await pool.query(
@@ -47,6 +48,7 @@ export async function listarDesovas({ abertas = false, filtro = null } = {}) {
      WHERE s.master_bl IS NOT NULL ${situacao}
      ORDER BY COALESCE(s.scheduled_at, s.opened_at) ${ordem}
      LIMIT 200`,
+    situacao.includes('$1') ? [conteiner] : [],
   );
   return rows;
 }

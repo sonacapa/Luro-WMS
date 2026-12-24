@@ -3,13 +3,12 @@ import { pool } from '../db.js';
 import { DomainError } from '../http/problem.js';
 import { inTransaction } from '../layout/service.js';
 import { auditar } from '../coletor/service.js';
-import { TOTAL_PONTOS, invalido, lotesComProgresso, sessaoTravada, txt } from './comum.js';
+import { TOTAL_PONTOS, ehJpeg, invalido, lotesComProgresso, miniaturaValida, sessaoTravada, txt } from './comum.js';
 
 const TIPOS_FOTO = ['LACRE', 'DESOVA', 'CARGA', 'AVARIA', 'IDENTIFICACAO', ...Array.from({ length: TOTAL_PONTOS }, (_, i) => `PONTO_${i + 1}`)];
 const MAX_FOTOS_POR_ALVO = 50;
 // A desova é fotografada do cheio ao vazio, a cada retirada.
 const MAX_FOTOS_DESOVA = 300;
-const INICIO_JPEG = Buffer.from([0xff, 0xd8, 0xff]);
 
 function exigirNaoFechada(s) {
   if (s.status === 'CONCLUIDA') throw new DomainError({ status: 409, code: 'DESOVA_FECHADA', title: 'Desova fechada: não aceita mais registros' });
@@ -64,9 +63,9 @@ export async function fotoVazioPendente(executor, id) {
   return rowCount === 0;
 }
 
-export function guardarFoto(id, { tipo, loteId, etiqueta, nota, imagem }, ator, dispositivo) {
+export function guardarFoto(id, { tipo, loteId, etiqueta, nota, imagem, miniatura }, ator, dispositivo) {
   if (!TIPOS_FOTO.includes(tipo)) throw invalido('Tipo de foto inválido.');
-  if (!Buffer.isBuffer(imagem) || !imagem.subarray(0, 3).equals(INICIO_JPEG)) throw invalido('Envie a foto em JPEG.');
+  if (!ehJpeg(imagem)) throw invalido('Envie a foto em JPEG.');
   return inTransaction(ator, async (client) => {
     const s = await sessaoTravada(client, id);
     exigirNaoFechada(s);
@@ -85,17 +84,17 @@ export function guardarFoto(id, { tipo, loteId, etiqueta, nota, imagem }, ator, 
       if (rowCount === 0) throw invalido('Lote não pertence a esta desova.');
     }
     const { rows } = await client.query(
-      `INSERT INTO devanning_photos (session_id, lot_id, kind, image_jpeg, taken_by, unit_id, stage, volumes_out, notes) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      `INSERT INTO devanning_photos (session_id, lot_id, kind, image_jpeg, taken_by, unit_id, stage, volumes_out, notes, thumb_jpeg) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        RETURNING id, kind AS tipo, lot_id AS "loteId", taken_by AS "tiradaPor", taken_at AS "tiradaEm", stage AS etapa, volumes_out AS "volumesFora", notes AS nota`,
-      [id, loteId ?? null, tipo, imagem, ator.login, unidadeId, etapa ?? null, volumesFora ?? null, txt(nota, 200)],
+      [id, loteId ?? null, tipo, imagem, ator.login, unidadeId, etapa ?? null, volumesFora ?? null, txt(nota, 200), miniaturaValida(miniatura)],
     );
     await auditar(client, 'devanning_sessions', s.container_no, 'FOTO_DESOVA', ator, dispositivo, { tipo, foto: rows[0].id, etiqueta: etiqueta ?? null, etapa, volumesFora, saiu: rows[0].nota });
     return { ...rows[0], etiqueta: etiqueta ?? null };
   });
 }
 
-export async function lerFoto(id, fotoId) {
-  const { rows } = await pool.query('SELECT image_jpeg FROM devanning_photos WHERE id = $1 AND session_id = $2', [fotoId, id]);
+export async function lerFoto(id, fotoId, pequena = false) {
+  const { rows } = await pool.query(`SELECT ${pequena ? 'COALESCE(thumb_jpeg, image_jpeg)' : 'image_jpeg'} AS image_jpeg FROM devanning_photos WHERE id = $1 AND session_id = $2`, [fotoId, id]);
   if (rows.length === 0) throw new DomainError({ status: 404, code: 'FOTO_NAO_ENCONTRADA', title: 'Foto não encontrada' });
   return rows[0].image_jpeg;
 }

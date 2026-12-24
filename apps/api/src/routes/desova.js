@@ -15,6 +15,7 @@ import { listarPendencias, regularizarPendencia } from '../desova/pendencias.js'
 import { cancelarEtiqueta, gerarEtiqueta, gerarEtiquetasDosLotes } from '../desova/etiquetas.js';
 import { criarDesova, desconsolidarBl, parseNovaDesova } from '../desova/manifesto.js';
 import { consultarTroca, trocarEtiqueta } from '../desova/troca.js';
+import { deBase64 } from '../desova/comum.js';
 import { guardarFoto, lerFoto, registrarPonto } from '../desova/vistoria.js';
 
 const LIMITE_FOTO = '2mb';
@@ -39,7 +40,7 @@ function chave(req) {
 
 export function desovaRouter() {
   const r = Router();
-  r.get('/devanning', requireAuth, requireRole(...LEITURA), async (req, res) => res.json(await listarDesovas({ abertas: req.query.abertas === '1', filtro: req.query.filtro ?? null })));
+  r.get('/devanning', requireAuth, requireRole(...LEITURA), async (req, res) => res.json(await listarDesovas({ abertas: req.query.abertas === '1', filtro: req.query.filtro ?? null, conteiner: typeof req.query.conteiner === 'string' ? req.query.conteiner.toUpperCase().slice(0, 20) : null })));
   r.get('/devanning/pendencias', requireAuth, requireRole(...LEITURA), async (req, res) => res.json(await listarPendencias()));
   r.post('/devanning/pendencias/:id/regularizar', requireAuth, requireRole(...COORD), async (req, res) => res.json(await regularizarPendencia(idDe(req), req.body ?? {}, ator(req))));
   r.post('/devanning/:id/revert', requireAuth, requireRole('ADMIN'), async (req, res) => res.json(await reverterDesova(idDe(req), ator(req))));
@@ -94,11 +95,13 @@ export function desovaRouter() {
   r.post('/collector/desovas/:id/fotos', requireAuth, requireRole(...COLETOR), express.raw({ type: 'image/jpeg', limit: LIMITE_FOTO }), async (req, res) => {
     const loteId = UUID.test(req.query.lote ?? '') ? req.query.lote : null;
     const etiqueta = typeof req.query.etiqueta === 'string' && req.query.etiqueta ? req.query.etiqueta.toUpperCase().slice(0, 64) : null;
-    res.status(201).json(await guardarFoto(idDe(req), { tipo: req.query.tipo, loteId, etiqueta, nota: req.query.nota, imagem: req.body }, ator(req), dispositivo(req)));
+    // A foto vem como JPEG puro ou, com a miniatura, em JSON.
+    const enviado = Buffer.isBuffer(req.body) ? { imagem: req.body } : { imagem: deBase64(req.body?.imagem), miniatura: deBase64(req.body?.miniatura) };
+    res.status(201).json(await guardarFoto(idDe(req), { tipo: req.query.tipo, loteId, etiqueta, nota: req.query.nota, ...enviado }, ator(req), dispositivo(req)));
   });
   r.get('/devanning/:id/fotos/:fotoId', requireAuth, requireRole(...LEITURA), async (req, res) => {
     if (!UUID.test(req.params.fotoId)) throw new DomainError({ status: 404, code: 'FOTO_NAO_ENCONTRADA', title: 'Foto não encontrada' });
-    const imagem = await lerFoto(idDe(req), req.params.fotoId);
+    const imagem = await lerFoto(idDe(req), req.params.fotoId, req.query.tamanho === 'miniatura');
     res.set({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' }).type('image/jpeg').send(imagem);
   });
   return r;

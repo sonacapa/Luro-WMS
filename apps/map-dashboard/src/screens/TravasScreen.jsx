@@ -48,7 +48,7 @@ function NovaTrava({ token, onFeito, onErro }) {
   );
 }
 
-const lerFoto = (token, caminho) => lerFotoAvaria(token, caminho);
+const lerFoto = (token, caminho, _id, pequena) => lerFotoAvaria(token, caminho, pequena);
 
 // O que foi registrado da avaria, para a coordenação conferir antes de baixar a trava.
 function Avarias({ token, lpn, onErro }) {

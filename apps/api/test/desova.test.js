@@ -927,6 +927,30 @@ describe('voltar status da desova (admin)', () => {
     assert.equal((await chamar(admin, 'POST', `/devanning/${body.id}/revert`)).status, 409, 'não há status antes de aguardando lacre');
   });
 
+  test('finalizado sai da lista depois de 48 horas, mas aparece pelo número', async () => {
+    const { id, etiquetas } = await aberta();
+    for (const etiqueta of etiquetas) await coletor(id, 'conferencia', { etiqueta });
+    await vistoriar(id);
+    await chamar(coord, 'POST', `/devanning/${id}/close`, {});
+    const tem = async (extra = '') => (await chamar(conferente, 'GET', `/devanning?filtro=fechadas${extra}`)).body.some((s) => s.id === id);
+    assert.equal(await tem(), true);
+    await pool.query("UPDATE devanning_sessions SET closed_at = NOW() - INTERVAL '49 hours' WHERE id = $1", [id]);
+    assert.equal(await tem(), false);
+    const { body: d } = await chamar(coord, 'GET', `/devanning/${id}`);
+    assert.equal(await tem(`&conteiner=${d.conteiner}`), true);
+  });
+
+  test('foto guarda a miniatura; sem miniatura a lista usa a foto inteira', async () => {
+    const { id } = await aberta();
+    const mini = Buffer.concat([JPEG, Buffer.from([1])]);
+    const baixar = async (foto, q = '') => Buffer.from(await (await fetch(`${base}/api/v1/devanning/${id}/fotos/${foto}${q}`, { headers: { Authorization: `Bearer ${conferente}` } })).arrayBuffer());
+    const { body: com } = await chamar(conferente, 'POST', `/collector/desovas/${id}/fotos?tipo=DESOVA`, { imagem: JPEG.toString('base64'), miniatura: mini.toString('base64') });
+    assert.deepEqual([await baixar(com.id), await baixar(com.id, '?tamanho=miniatura')], [JPEG, mini]);
+    const { body: sem } = await enviarFoto(id, 'DESOVA');
+    assert.deepEqual(await baixar(sem.id, '?tamanho=miniatura'), JPEG);
+    assert.equal((await chamar(conferente, 'POST', `/collector/desovas/${id}/fotos?tipo=DESOVA`, { imagem: 'eA==' })).status, 400);
+  });
+
   test('lista filtra pendentes', async () => {
     const lista = await chamar(coord, 'GET', '/devanning?filtro=pendentes');
     assert.ok(lista.body.every((s) => s.status !== 'FECHADA'));

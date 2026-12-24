@@ -45,7 +45,7 @@ function ReadOnlyMap({ zones, loadError, limparErro }) {
   );
 }
 
-export function LayoutScreen({ session, onBack }) {
+export function LayoutScreen({ session, onBack, atalhos = [] }) {
   const canEdit = LAYOUT_EDITORS.includes(session.user.role);
   const frameRef = useRef(null);
   // Envia o token ao editor por mensagem (não vai na URL). O editor usa para ler o estoque do banco.
@@ -59,6 +59,7 @@ export function LayoutScreen({ session, onBack }) {
       <header className="layout-screen__head">
         <h1>Layout do armazém</h1>
         <div className="layout-screen__actions">
+          {atalhos.map(([nome, abrir]) => <button key={nome} type="button" className="ghost-button" onClick={abrir}>{nome}</button>)}
           <button type="button" className="ghost-button" onClick={onBack}>Voltar</button>
         </div>
       </header>

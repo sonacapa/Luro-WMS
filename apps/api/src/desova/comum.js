@@ -12,6 +12,13 @@ export function txt(v, max = 120) {
   return t ? t.slice(0, max) : null;
 }
 
+const INICIO_JPEG = Buffer.from([0xff, 0xd8, 0xff]);
+const MAX_MINIATURA = 60 * 1024;
+export const ehJpeg = (b) => Buffer.isBuffer(b) && b.subarray(0, 3).equals(INICIO_JPEG);
+export const deBase64 = (v) => Buffer.from(typeof v === 'string' ? v : '', 'base64');
+// Miniatura é opcional: sem ela (ou inválida), a lista usa a própria foto.
+export const miniaturaValida = (b) => (ehJpeg(b) && b.length <= MAX_MINIATURA ? b : null);
+
 export function naoEncontrada() {
   return new DomainError({ status: 404, code: 'DESOVA_NAO_ENCONTRADA', title: 'Desova não encontrada' });
 }
