@@ -1,10 +1,5 @@
 /* Coletor (celular e leitor de código de barras). Tema claro branco e roxo, alto contraste, alvos de toque de 48 px ou mais. */
 .col-app { box-sizing: border-box; min-height: 100vh; background: #f6f5fb; color: #1e1b4b; font-size: 1.05rem; padding-bottom: 1.5rem; }
-.col-topo { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 0.8rem; min-height: 64px; padding: 0.4rem 0.75rem; background: #fff; border-bottom: 1px solid #e4e0f2; border-top: 4px solid #7a68c4; }
-.col-topo > div { min-width: 0; }
-.col-topo h1 { margin: 0; font-size: 1.2rem; color: #2d2753; }
-.col-topo small { display: block; color: #6b6280; font-size: 0.8rem; }
-.col-voltar { flex: none; min-height: 52px; padding: 0 0.9rem; border-radius: 12px; border: 2px solid #7a68c4; background: #fff; color: #2d2753; font: inherit; font-weight: 700; cursor: pointer; }
 .col-conteudo { padding: 1rem; display: grid; gap: 0.9rem; }
 .col-titulo { margin: 0; font-size: 1.35rem; color: #2d2753; }
 .col-subtitulo { margin: 0.5rem 0 0; font-size: 1.1rem; color: #2d2753; }

@@ -2,8 +2,10 @@
 // Coordenador e admin editam com o editor de layout, adaptado da base warehouse_layout_editor (MIT; ver public/layout-editor/NOTICE.md).
 // Os outros perfis veem o mapa somente leitura, a partir da API.
 // Limitação atual: o editor guarda o layout no navegador (localStorage), não no banco. Ainda não está ligado à API.
+import { Cabecalho } from '../components/Cabecalho.jsx';
 import { AvisoCentral } from '../components/Dialogo.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ApiError } from '../api/client.js';
 import { fetchLayout } from '../api/layout.js';
 import { flattenRacks, layoutBounds } from '../layout/geometry.js';
 import { RackMap } from './RackMap.jsx';
@@ -13,8 +15,8 @@ import '../styles/layout.css';
 const LAYOUT_EDITORS = ['COORDENADOR', 'ADMIN'];
 const EDITOR_URL = '/layout-editor/index.html';
 
-function useLayout(token) {
-  const [zones, setZones] = useState([]);
+function useLayout(token, onSessionExpired) {
+  const [zones, setZones] = useState(null);
   const [loadError, setLoadError] = useState('');
 
   const reload = useCallback(async () => {
@@ -22,9 +24,12 @@ function useLayout(token) {
       setZones(await fetchLayout(token));
       setLoadError('');
     } catch (error) {
+      if (error instanceof ApiError && error.status === 401) return onSessionExpired();
+      setZones([]);
       setLoadError(error.message);
     }
-  }, [token]);
+    return undefined;
+  }, [token, onSessionExpired]);
 
   useEffect(() => {
     reload();
@@ -34,35 +39,30 @@ function useLayout(token) {
 }
 
 function ReadOnlyMap({ zones, loadError, limparErro }) {
-  const racks = useMemo(() => flattenRacks(zones), [zones]);
+  const racks = useMemo(() => flattenRacks(zones ?? []), [zones]);
   const bounds = useMemo(() => layoutBounds(racks), [racks]);
   return (
     <section className="layout-screen__map layout-screen__map--full" aria-label="Mapa do armazém">
       <AvisoCentral texto={loadError} onFechar={limparErro} />
-      <RackMap racks={racks} bounds={bounds} />
+      {zones === null ? <p className="layout-hint" role="status">Carregando o mapa…</p> : <RackMap racks={racks} bounds={bounds} />}
       <p className="layout-hint">{racks.length} racks · somente leitura. Edição: coordenador ou admin.</p>
     </section>
   );
 }
 
-export function LayoutScreen({ session, onBack, atalhos = [] }) {
+export function LayoutScreen({ session, onBack, onSessionExpired, atalhos = [] }) {
   const canEdit = LAYOUT_EDITORS.includes(session.user.role);
   const frameRef = useRef(null);
   // Envia o token ao editor por mensagem (não vai na URL). O editor usa para ler o estoque do banco.
   const enviarToken = useCallback(() => {
     frameRef.current?.contentWindow?.postMessage({ tipo: 'luro:token', token: session.token, papel: session.user.role }, window.location.origin);
   }, [session.token, session.user.role]);
-  const { zones, loadError, limparErro } = useLayout(session.token);
+  const { zones, loadError, limparErro } = useLayout(session.token, onSessionExpired);
 
   return (
     <div className="layout-screen">
-      <header className="layout-screen__head">
-        <h1>Layout do armazém</h1>
-        <div className="layout-screen__actions">
-          {atalhos.map(([nome, abrir]) => <button key={nome} type="button" className="ghost-button" onClick={abrir}>{nome}</button>)}
-          <button type="button" className="ghost-button" onClick={onBack}>Voltar</button>
-        </div>
-      </header>
+      <Cabecalho titulo="Layout do armazém" onSair={onBack}
+        acoes={atalhos.length > 0 && atalhos.map(([nome, abrir]) => <button key={nome} type="button" onClick={abrir}>{nome}</button>)} />
 
       {canEdit ? (
         <iframe

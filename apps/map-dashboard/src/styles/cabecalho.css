@@ -1,0 +1,18 @@
+/* Topo comum das telas (components/Cabecalho.jsx) */
+.cab { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; min-height: 64px; box-sizing: border-box; padding: 0.4rem 0.75rem; background: #fff; border-top: 4px solid var(--focus); border-bottom: 1px solid var(--border); }
+.cab__voltar { flex: none; min-height: 48px; padding: 0 0.9rem; border-radius: 12px; border: 2px solid var(--focus); background: #fff; color: var(--navy); font: inherit; font-weight: 700; cursor: pointer; }
+.cab__titulo { flex: 1; min-width: 0; }
+.cab__titulo h1 { margin: 0; font-size: 1.2rem; line-height: 1.2; color: var(--navy); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.cab__titulo small { display: block; color: var(--muted); font-size: 0.8rem; }
+.cab__acoes { display: flex; gap: 0.5rem; }
+.cab__acoes button { min-height: 48px; padding: 0 1rem; border-radius: 12px; border: 1px solid var(--border-control); background: #fff; color: var(--navy); font: inherit; font-weight: 700; cursor: pointer; }
+.cab__acoes .cab__novo { border-color: var(--focus); background: var(--focus); color: #fff; }
+.cab__extra { flex: 0 0 100%; }
+.cab__extra > * { max-width: 860px; margin: 0 auto; }
+.cab__abas { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-bottom: 1px solid var(--border); }
+.cab__abas button { min-height: 44px; border: 0; border-bottom: 4px solid transparent; background: none; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
+.cab__abas button[aria-current='page'] { border-color: var(--navy); color: var(--navy); }
+@media (max-width: 700px) {
+  .cab__consultas { flex-basis: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .cab__consultas button { min-height: 44px; padding: 0 0.3rem; font-size: 0.9rem; }
+}

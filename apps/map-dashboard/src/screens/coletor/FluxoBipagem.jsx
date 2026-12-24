@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../api/client.js';
 import { sinal } from '../../utils/sinal.js';
 import { mensagemDe } from '../ColetorCarregamento.jsx';
-import { useVoltar } from './voltar.js';
+import { useLeitor } from './leitor.js';
+import { useVoltar } from '../../utils/voltar.js';
 
 const INICIO = { indice: 0, valores: {}, dados: {} };
 
@@ -19,6 +20,7 @@ export function FluxoBipagem({ passos, enviar, Cartao, bloqueado, onErro }) {
   const vivo = useRef(true);
   const chave = useRef(null);
   const passo = passos[fluxo.indice];
+  useLeitor(campo);
   const ultimo = fluxo.indice === passos.length - 1;
 
   useEffect(() => { vivo.current = true; return () => { vivo.current = false; }; }, []);
@@ -37,12 +39,12 @@ export function FluxoBipagem({ passos, enviar, Cartao, bloqueado, onErro }) {
     const assinatura = JSON.stringify(valores);
     if (chave.current?.assinatura !== assinatura) chave.current = { assinatura, id: globalThis.crypto.randomUUID() };
     try {
-      const r = await enviar(valores, chave.current.id);
+      const r = await enviar(valores, chave.current.id, fluxo.dados);
       chave.current = null;
       if (!vivo.current) return;
       if (r.resultado === 'ALLOW') { sinal(true); setFeito(r.mensagem); setFluxo(INICIO); return; }
-      const errado = passos.findIndex((p) => p.chave === r.campo);
-      if (errado >= 0 && errado !== fluxo.indice) irPara(errado);
+      // Problema na carga (e não na posição): volta para bipar a etiqueta e ver a situação atual.
+      if (r.campo !== passo.chave) irPara(0);
       negar(r.mensagem);
     } catch (error) {
       if (error instanceof ApiError) chave.current = null;
@@ -93,7 +95,7 @@ export function FluxoBipagem({ passos, enviar, Cartao, bloqueado, onErro }) {
         <p className="col-ajuda">{typeof passo.ajuda === 'function' ? passo.ajuda(fluxo.dados) : passo.ajuda}</p>
         <button type="submit" className="col-botao" disabled={!texto.trim() || ocupado}>{ocupado ? 'Conferindo…' : ultimo ? 'Confirmar' : 'Continuar'}</button>
       </form>
-      {passo.Extra && <passo.Extra onEscolher={sugerir} />}
+      {passo.Extra && <div onClick={() => campo.current?.focus({ preventScroll: true })}><passo.Extra onEscolher={sugerir} /></div>}
     </section>
   );
 }

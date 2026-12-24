@@ -8,14 +8,13 @@
 </head>
 <body>
   <header class="barra">
-    <strong class="barra__titulo">Layout do armazém</strong>
     <div class="barra__modo" role="group" aria-label="Modo de visualização">
       <button type="button" class="modo ativa" data-modo="2d" aria-pressed="true" title="Plano 2D">2D</button>
       <button type="button" class="modo" data-modo="3d" aria-pressed="false" title="Vista 3D">3D</button>
     </div>
-    <div class="barra__modo" role="group" aria-label="Opções do layout">
-      <button type="button" id="visualizar" class="modo ativa" aria-pressed="true" title="Ver o layout salvo (somente leitura)">Visualizar layout</button>
-      <button type="button" id="desenhar" class="modo" aria-pressed="false" title="Criar ou alterar o layout à mão (D)">Desenhar layout</button>
+    <div class="barra__modo" role="group" aria-label="Opções do layout" id="modosLayout">
+      <button type="button" id="visualizar" class="modo ativa" aria-pressed="true" title="Ver o layout salvo (somente leitura)">Visualizar</button>
+      <button type="button" id="desenhar" class="modo" aria-pressed="false" title="Criar ou alterar o layout à mão (D)">Desenhar</button>
     </div>
     <div class="barra__filtros" role="group" aria-label="Filtrar o mapa pelas cargas">
       <button type="button" class="filtro ativa" data-filtro="todas" aria-pressed="true">Todas</button>
@@ -27,7 +26,7 @@
     </div>
     <div class="barra__direita">
       <input id="buscaCarga" type="search" placeholder="Buscar lote ou endereço" autocomplete="off" aria-label="Buscar por lote ou endereço" />
-      <button type="button" id="relatorio" title="Baixar o estoque em planilha (CSV)">Relatório do estoque</button>
+      <button type="button" id="relatorio" title="Baixar o estoque em planilha (CSV)">Baixar estoque</button>
     </div>
     <div class="barra__ferramentas" id="ferramentas" role="toolbar" aria-label="Ferramentas de desenho" hidden>
       <button type="button" class="ferramenta" data-ferramenta="rua" title="Desenhar rua arrastando (U)">Desenhar rua (U)</button>

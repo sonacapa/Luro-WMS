@@ -1,9 +1,11 @@
 // Módulo Desova: fila de contêineres e as 4 etapas (BLs e etiquetas, lacre, conferência, vistoria).
 // A mesma tela serve ao coletor do conferente e ao computador da coordenação.
+import { Cabecalho } from '../components/Cabecalho.jsx';
 import { confirmar } from '../components/Dialogo.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../api/client.js';
 import { buscarFinalizados, detalheDesova, listarDesovas, reverterDesova } from '../api/desova.js';
+import { useVoltar } from '../utils/voltar.js';
 import { FolhaEtiquetas } from '../components/CodigoBarras.jsx';
 import { Resultado } from './ColetorScreen.jsx';
 import { COORDENACAO, SeloStatus, faltaEtiquetar, mensagem } from './desova/comum.jsx';
@@ -45,6 +47,7 @@ export function DesovaScreen({ session, onBack, onSessionExpired }) {
 
   // Contêiner aberto agora: resposta que chega depois de voltar para a fila é ignorada.
   const aberta = useRef(null);
+  const pedido = useRef(0);
 
   const falhou = useCallback((error) => {
     if (error instanceof ApiError && error.status === 401) onSessionExpired();
@@ -64,8 +67,11 @@ export function DesovaScreen({ session, onBack, onSessionExpired }) {
   useEffect(() => { window.scrollTo(0, 0); }, [etapa, desova?.id]);
 
   async function abrir(id) {
+    pedido.current += 1;
+    const meu = pedido.current;
     try {
       const d = await detalheDesova(token, id);
+      if (pedido.current !== meu) return;
       aberta.current = id;
       setImprimir(null); setDesova(d); setEtapa(etapaAtual(d));
     } catch (error) { falhou(error); }
@@ -101,6 +107,7 @@ export function DesovaScreen({ session, onBack, onSessionExpired }) {
     try {
       const r = await reverterDesova(token, desova.id);
       const d = await recarregar();
+      if (aberta.current !== d.id) return;
       setEtapa(etapaAtual(d));
       setResultado({ ok: true, texto: r.mensagem });
     } catch (error) { falhou(error); }
@@ -108,21 +115,17 @@ export function DesovaScreen({ session, onBack, onSessionExpired }) {
   async function pedirImpressao(escolher) {
     try {
       const d = await recarregar();
-      setImprimir(d.etiquetas.filter((e) => e.status !== 'CANCELADA' && escolher(e)));
+      if (aberta.current === d.id) setImprimir(d.etiquetas.filter((e) => e.status !== 'CANCELADA' && escolher(e)));
     } catch (error) { falhou(error); }
   }
 
-  const voltar = desova ? () => { aberta.current = null; setDesova(null); } : onBack;
+  useVoltar(Boolean(desova), () => { aberta.current = null; setDesova(null); }, 0);
   const comum = { token, desova, coordenacao, executar, recarregar, onMudar: mudar, onFoto: comFoto, onErro: negar, onImprimir: pedirImpressao };
 
   return (
-    <main className="usr-page dsv">
-      <header className="dsv-topo">
-        <button type="button" className="usr-btn usr-btn--secundario" onClick={voltar}>Voltar</button>
-        <div className="dsv-topo__titulo">
-          <h1 className={desova ? 'dsv-codigo' : ''}>{desova ? desova.conteiner : 'Desova'}</h1>
-          {desova && <small>{desova.doca ?? 'Sem doca'} <SeloStatus status={desova.status} /></small>}
-        </div>
+    <>
+      <Cabecalho titulo={desova ? desova.conteiner : 'Desova'} onSair={() => { pedido.current += 1; onBack(); }}
+        subtitulo={desova && <>{desova.doca ?? 'Sem doca'} <SeloStatus status={desova.status} /></>}>
         {desova && (
           <nav className="dsv-etapas" aria-label="Etapas da desova">
             {ETAPAS.map(([id, nome], i) => (
@@ -130,8 +133,8 @@ export function DesovaScreen({ session, onBack, onSessionExpired }) {
             ))}
           </nav>
         )}
-      </header>
-
+      </Cabecalho>
+      <main className="usr-page dsv">
       {!desova && <ListaDesovas lista={lista} filtro={filtro} onFiltro={setFiltro} onAbrir={abrir} onBuscarFinalizado={buscarFinalizado}
         pendencias={<LotesPendentes token={token} coordenacao={coordenacao} onAbrir={abrir} onErro={falhou} onOk={avisar} />} />}
       {desova && etapa === 'bls' && <EtapaBls {...comum} onAvancar={() => setEtapa(desova.lacreRompidoEm ? 'conferencia' : 'lacre')} />}
@@ -139,10 +142,11 @@ export function DesovaScreen({ session, onBack, onSessionExpired }) {
       {desova && etapa === 'conferencia' && <EtapaConferencia {...comum} pausado={Boolean(resultado)} onAvancar={() => setEtapa('vistoria')} />}
       {desova && etapa === 'vistoria' && <EtapaVistoria {...comum} />}
       {desova && user.role === 'ADMIN' && desova.status !== 'AGUARDANDO_LACRE' && (
-        <button type="button" className="usr-btn usr-btn--perigo" onClick={reverter}>Voltar status (administrador)</button>
+        <button type="button" className="usr-btn usr-btn--perigo" onClick={reverter}>Desfazer status (administrador)</button>
       )}
       <Resultado resultado={resultado} onFechar={() => setResultado(null)} />
       {desova && imprimir && <FolhaEtiquetas etiquetas={imprimir} conteiner={desova.conteiner} />}
-    </main>
+      </main>
+    </>
   );
 }

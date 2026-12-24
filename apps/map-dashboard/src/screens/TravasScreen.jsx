@@ -1,10 +1,12 @@
 // Travas (bloqueios): aplicar por etiqueta e baixar com motivo. Trava de órgão (RFB, ANVISA, MAPA), de avaria e de lacre
 // só é baixada por coordenador ou administrador, com evidência (regra R-05).
+import { Cabecalho } from '../components/Cabecalho.jsx';
 import { AvisoCentral } from '../components/Dialogo.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../api/client.js';
 import { aplicarTrava, baixarTrava, listarTravas } from '../api/travas.js';
 import { lerFotoAvaria, listarAvarias } from '../api/avarias.js';
+import { useVoltar } from '../utils/voltar.js';
 import { Miniatura, quando } from './desova/comum.jsx';
 import '../styles/usuarios.css';
 import '../styles/desova.css';
@@ -19,22 +21,23 @@ const mensagem = (e) => (e instanceof ApiError ? e.message : 'Não foi possível
 
 function NovaTrava({ token, onFeito, onErro }) {
   const [dados, setDados] = useState({ lpn: '', tipo: 'BLOQ_RFB', referencia: '', motivo: '', evidencia: '' });
+  const [enviando, setEnviando] = useState(false);
   const alterar = (c) => (e) => setDados((d) => ({ ...d, [c]: e.target.value }));
   async function enviar(e) {
     e.preventDefault();
+    if (enviando) return;
+    setEnviando(true);
     try {
       await aplicarTrava(token, dados.lpn.trim().toUpperCase(), {
         tipo: dados.tipo, referencia: dados.referencia, motivo: dados.motivo, evidencia: dados.evidencia,
       });
-      setDados((d) => ({ ...d, lpn: '', referencia: '', motivo: '', evidencia: '' }));
       onFeito();
-    } catch (error) { onErro(mensagem(error)); }
+    } catch (error) { onErro(mensagem(error)); setEnviando(false); }
   }
   return (
     <section className="usr-card">
-      <h2>Aplicar trava</h2>
       <form className="usr-form-grid" onSubmit={enviar} autoComplete="off">
-        <label className="usr-field">Etiqueta (LPN)<input className="usr-input" value={dados.lpn} onChange={alterar('lpn')} required /></label>
+        <label className="usr-field">Etiqueta<input className="usr-input" autoFocus placeholder="Bipe ou digite" value={dados.lpn} onChange={alterar('lpn')} required /></label>
         <label className="usr-field">Tipo
           <select className="usr-input" value={dados.tipo} onChange={alterar('tipo')}>
             {TIPOS.filter(([v]) => v !== 'BLOQ_AVARIA').map(([v, r]) => <option key={v} value={v}>{r}</option>)}
@@ -42,7 +45,7 @@ function NovaTrava({ token, onFeito, onErro }) {
         </label>
         <label className="usr-field">Referência (nº do processo)<input className="usr-input" value={dados.referencia} onChange={alterar('referencia')} /></label>
         <label className="usr-field">Motivo<input className="usr-input" value={dados.motivo} onChange={alterar('motivo')} required /></label>
-        <button type="submit" className="usr-btn usr-btn--primario">Aplicar</button>
+        <button type="submit" className="usr-btn usr-btn--primario" disabled={enviando}>Aplicar</button>
       </form>
     </section>
   );
@@ -80,7 +83,7 @@ function LinhaTrava({ trava, token, coordenacao, onFeito, onErro }) {
       <td data-rotulo="Etiqueta"><span className="usr-login">{trava.lpn}</span></td>
       <td data-rotulo="Tipo"><span className={`usr-badge ${controlada ? 'usr-badge--pendente' : 'usr-badge--inativo'}`}>{rotulo(trava.tipo)}</span></td>
       <td data-rotulo="Referência">{trava.referencia ?? '—'}</td>
-      <td data-rotulo="Motivo">{trava.motivo}{trava.tipo === 'BLOQ_AVARIA' && <div><Avarias token={token} lpn={trava.lpn} onErro={onErro} /></div>}</td>
+      <td data-rotulo="Motivo"><div>{trava.motivo}{trava.tipo === 'BLOQ_AVARIA' && <div><Avarias token={token} lpn={trava.lpn} onErro={onErro} /></div>}</div></td>
       <td data-rotulo="Aplicada">{trava.aplicadaPor} · {new Date(trava.aplicadaEm).toLocaleString('pt-BR')}</td>
       <td data-rotulo="Ações">
         {!abrir && (controlada && !coordenacao
@@ -101,38 +104,43 @@ function LinhaTrava({ trava, token, coordenacao, onFeito, onErro }) {
 }
 
 export function TravasScreen({ session, onBack, onSessionExpired }) {
-  const [travas, setTravas] = useState([]);
+  const [travas, setTravas] = useState(null);
+  const [aplicando, setAplicando] = useState(false);
   const [erro, setErro] = useState('');
   const coordenacao = ['COORDENADOR', 'ADMIN'].includes(session.user.role);
   const podeAplicar = ['OPERADOR', 'COORDENADOR', 'ADMIN'].includes(session.user.role);
 
   const carregar = useCallback(async () => {
-    try { setTravas(await listarTravas(session.token)); setErro(''); } catch (error) {
+    try { setTravas(await listarTravas(session.token)); } catch (error) {
       if (error instanceof ApiError && error.status === 401) return onSessionExpired();
+      setTravas((t) => t ?? []);
       setErro(mensagem(error));
     }
+    return undefined;
   }, [session.token, onSessionExpired]);
   useEffect(() => { carregar(); }, [carregar]);
+  useVoltar(aplicando, () => setAplicando(false), 0);
 
   return (
-    <main className="usr-page">
-      <header className="usr-header">
-        <h1>Travas</h1>
-        <button type="button" className="usr-btn usr-btn--secundario" onClick={onBack}>Voltar</button>
-      </header>
-      {podeAplicar && <NovaTrava token={session.token} onFeito={carregar} onErro={setErro} />}
+    <>
+      <Cabecalho titulo={aplicando ? 'Aplicar trava' : 'Travas'} onSair={onBack}
+        acoes={podeAplicar && !aplicando && <button type="button" className="cab__novo" onClick={() => setAplicando(true)}>Aplicar</button>} />
+      <main className="usr-page">
+      {aplicando && <NovaTrava token={session.token} onFeito={() => { setAplicando(false); carregar(); }} onErro={setErro} />}
       <AvisoCentral texto={erro} onFechar={() => setErro('')} />
-      <section className="usr-card" style={{ padding: 0, overflow: 'hidden' }}>
+      {!aplicando && <section className="usr-card usr-card--tabela">
         <table className="usr-tabela">
           <thead><tr><th>Etiqueta</th><th>Tipo</th><th>Referência</th><th>Motivo</th><th>Aplicada</th><th>Ações</th></tr></thead>
           <tbody>
-            {travas.length === 0 && <tr><td colSpan={6} className="usr-aviso">Nenhuma trava ativa.</td></tr>}
-            {travas.map((t) => (
+            {travas === null && <tr><td colSpan={6} className="usr-aviso">Carregando…</td></tr>}
+            {travas?.length === 0 && <tr><td colSpan={6} className="usr-aviso">Nenhuma trava ativa.</td></tr>}
+            {travas?.map((t) => (
               <LinhaTrava key={t.id} trava={t} token={session.token} coordenacao={coordenacao} onFeito={carregar} onErro={setErro} />
             ))}
           </tbody>
         </table>
-      </section>
-    </main>
+      </section>}
+      </main>
+    </>
   );
 }

@@ -12,6 +12,7 @@ import { AgendaScreen } from './screens/AgendaScreen.jsx';
 import { RastreioScreen } from './screens/RastreioScreen.jsx';
 import { RegistroScreen } from './screens/RegistroScreen.jsx';
 import { DesovaScreen } from './screens/DesovaScreen.jsx';
+import { useVoltarDoAparelho } from './utils/voltar.js';
 import { LuRoLogo } from './components/LuRoLogo.jsx';
 
 const ROLE_LABELS = {
@@ -43,6 +44,8 @@ const VIEW_AGENDAMENTOS = 'agendamentos';
 const VIEW_RASTREIO = 'rastreio';
 const VIEW_DESOVAS = 'desovas';
 const VIEW_REGISTRO = 'registro';
+// Telas abertas a partir do Layout voltam para ele; as outras voltam ao início.
+const DENTRO_DO_LAYOUT = [VIEW_TRAVAS, VIEW_RASTREIO, VIEW_REGISTRO];
 // Quem registra contêiner e acompanha a liberação. Liberar é só da documentação e do administrador (DocumentacaoScreen).
 const DOCUMENTACAO_USERS = ['DOCUMENTACAO', 'COORDENADOR', 'ADMIN'];
 const REGISTRO_USERS = ['COORDENADOR', 'ADMIN', 'AUDITOR', 'GESTOR'];
@@ -101,14 +104,7 @@ function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, on
             <button type="button" className="modulo" onClick={onOpenColetor}>
               <span className="modulo__icone" aria-hidden="true">⌁</span>
               <strong>Coletor</strong>
-              <span>Separação, carregamento por etiqueta, endereçamento e busca.</span>
-            </button>
-          )}
-          {TV_OPENERS.includes(role) && (
-            <button type="button" className="modulo" onClick={onOpenTv}>
-              <span className="modulo__icone" aria-hidden="true">▣</span>
-              <strong>Modo TV</strong>
-              <span>Indicadores dos carregamentos do dia para o galpão.</span>
+              <span>Armazenar, transferir, separar, carregar e buscar.</span>
             </button>
           )}
           {COLETOR_USERS.includes(role) && (
@@ -116,6 +112,13 @@ function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, on
               <span className="modulo__icone" aria-hidden="true">⬚</span>
               <strong>Desova</strong>
               <span>Contêineres liberados: etiquetas, lacre, conferência e vistoria do contêiner.</span>
+            </button>
+          )}
+          {TV_OPENERS.includes(role) && (
+            <button type="button" className="modulo" onClick={onOpenTv}>
+              <span className="modulo__icone" aria-hidden="true">▣</span>
+              <strong>Modo TV</strong>
+              <span>Indicadores dos carregamentos do dia para o galpão.</span>
             </button>
           )}
           {[...AGENDA_USERS, 'DOCUMENTACAO'].includes(role) && (
@@ -129,7 +132,7 @@ function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, on
             <button type="button" className="modulo" onClick={onOpenUsers}>
               <span className="modulo__icone" aria-hidden="true">◉</span>
               <strong>Usuários</strong>
-              <span>Cadastro, papéis, redefinição de senha e desativação.</span>
+              <span>Cadastro, perfis e senhas.</span>
             </button>
           )}
         </div>
@@ -170,6 +173,9 @@ export default function App() {
     setView(VIEW_HOME);
   }, []);
 
+  const contaDaTv = session?.user.role === TV_ACCOUNT;
+  useVoltarDoAparelho(Boolean(session) && !session.mustChangePassword && view !== VIEW_HOME && !contaDaTv, DENTRO_DO_LAYOUT.includes(view) ? openLayout : goHome);
+
   if (!session) {
     return <LoginScreen onSignedIn={handleSignedIn} />;
   }
@@ -179,11 +185,10 @@ export default function App() {
   }
 
   if (view === VIEW_TV) {
-    const isTvAccount = session.user.role === TV_ACCOUNT;
     return (
       <TvScreen
         session={session}
-        onExit={isTvAccount ? undefined : goHome}
+        onExit={contaDaTv ? undefined : goHome}
         onSessionExpired={endSession}
       />
     );
@@ -191,8 +196,8 @@ export default function App() {
 
   if (view === VIEW_LAYOUT) {
     const role = session.user.role;
-    const atalhos = [TRAVAS_USERS.includes(role) && ['Travas', openTravas], TRAVAS_USERS.includes(role) && ['Rastreio', openRastreio], REGISTRO_USERS.includes(role) && ['Registro de ações', openRegistro]].filter(Boolean);
-    return <LayoutScreen session={session} onBack={goHome} atalhos={atalhos} />;
+    const atalhos = [TRAVAS_USERS.includes(role) && ['Travas', openTravas], TRAVAS_USERS.includes(role) && ['Rastreio', openRastreio], REGISTRO_USERS.includes(role) && ['Registro', openRegistro]].filter(Boolean);
+    return <LayoutScreen session={session} onBack={goHome} onSessionExpired={endSession} atalhos={atalhos} />;
   }
 
   if (view === VIEW_USUARIOS && session.user.role === 'ADMIN') {
@@ -212,7 +217,7 @@ export default function App() {
   }
 
   if (view === VIEW_RASTREIO && TRAVAS_USERS.includes(session.user.role)) {
-    return <RastreioScreen session={session} onBack={openLayout} />;
+    return <RastreioScreen session={session} onBack={openLayout} onSessionExpired={endSession} />;
   }
 
   if (view === VIEW_AGENDAMENTOS && [...AGENDA_USERS, 'DOCUMENTACAO'].includes(session.user.role)) {

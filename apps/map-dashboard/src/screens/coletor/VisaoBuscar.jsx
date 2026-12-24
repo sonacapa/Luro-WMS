@@ -4,7 +4,8 @@ import { buscarColetor } from '../../api/coletor.js';
 import { aplicarTrava } from '../../api/travas.js';
 import { mensagemDe } from '../ColetorCarregamento.jsx';
 import { CartaoCarga } from './CartaoCarga.jsx';
-import { useVoltar } from './voltar.js';
+import { useLeitor } from './leitor.js';
+import { useVoltar } from '../../utils/voltar.js';
 
 // Avaria não está aqui: ela é registrada com foto, peso e medidas em Registrar avaria.
 const TIPOS_TRAVA = [['BLOQ_RFB', 'Receita Federal'], ['BLOQ_ANVISA', 'ANVISA'], ['BLOQ_MAPA', 'MAPA'], ['BLOQ_DTA', 'DTA'], ['BLOQ_LACRE', 'Lacre'], ['BLOQ_COMERCIAL', 'Comercial']];
@@ -42,6 +43,7 @@ export function VisaoBuscar({ token, podeTravar, bloqueado, onResultado }) {
   const [bloqueando, setBloqueando] = useState(null);
   const campo = useRef(null);
   const pedido = useRef(0);
+  useLeitor(campo);
   useEffect(() => { if (!bloqueado && !bloqueando) campo.current?.focus(); }, [bloqueado, bloqueando]);
   useEffect(() => () => { pedido.current += 1; }, []);
   useVoltar(Boolean(achado), () => { pedido.current += 1; setAchado(null); setBloqueando(null); campo.current?.focus(); });

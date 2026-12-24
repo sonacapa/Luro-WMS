@@ -72,7 +72,7 @@ export function NovaDesova({ token, onCriada, onCancelar, onErro }) {
         ...d, previsto: d.previsto ? new Date(d.previsto).toISOString() : null,
         desconsolidada, lotes: (desconsolidada ? lotes : lotes.slice(0, 1)).map(paraApi),
       });
-      onCriada(r.id);
+      await onCriada(r.id);
     } catch (error) { onErro(mensagem(error)); setEnviando(false); }
   }
 

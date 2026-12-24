@@ -7,7 +7,8 @@ import {
   registrarChegada, registroAgendamento, veiculosNoTerminal,
 } from '../api/coletor.js';
 import { sinal } from '../utils/sinal.js';
-import { useVoltar } from './coletor/voltar.js';
+import { useLeitor } from './coletor/leitor.js';
+import { useVoltar } from '../utils/voltar.js';
 
 export const STATUS_LABEL = {
   AGENDADO: 'agendado', NO_PATIO: 'no terminal', EM_DOCA: 'em doca', CARREGANDO: 'carregando',
@@ -183,6 +184,7 @@ export function VisaoCarregar({ token, bloqueado, onResultado, onErro }) {
   const [enviando, setEnviando] = useState(false);
   const campo = useRef(null);
   const ocupado = useRef(false);
+  useLeitor(campo);
   // Veículo aberto agora: resposta que chega depois de sair dele é ignorada.
   const atual = useRef(null);
 

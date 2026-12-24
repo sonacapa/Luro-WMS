@@ -1,7 +1,9 @@
 // Gestão de usuários (CRUD) para o ADM: listar, criar, editar, redefinir senha e excluir (desativar).
+import { Cabecalho } from '../components/Cabecalho.jsx';
 import { AvisoCentral, confirmar } from '../components/Dialogo.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../api/client.js';
+import { useVoltar } from '../utils/voltar.js';
 import {
   atualizarUsuario, criarUsuario, excluirUsuario, listarUsuarios, redefinirSenhaUsuario,
 } from '../api/usuarios.js';
@@ -57,7 +59,6 @@ function FormularioNovo({ token, onCriado }) {
 
   return (
     <section className="usr-card">
-      <h2>Novo usuário</h2>
       <form className="usr-form-grid" onSubmit={enviar} autoComplete="off">
         <label className="usr-field">Login
           <input className="usr-input" value={dados.login} onChange={alterar('login')} required maxLength={40} />
@@ -192,7 +193,7 @@ function LinhaUsuario({ usuario, token, euMesmo, onAlterado, onErro }) {
           <button type="button" className="usr-btn usr-btn--secundario" onClick={() => setModo('editar')}>Editar</button>
           <button type="button" className="usr-btn usr-btn--secundario" onClick={() => setModo('senha')}>Redefinir senha</button>
           {!euMesmo && usuario.isActive && (
-            <button type="button" className="usr-btn usr-btn--perigo" onClick={excluir}>Excluir</button>
+            <button type="button" className="usr-btn usr-btn--perigo" onClick={excluir}>Desativar</button>
           )}
         </div>
       </td>
@@ -201,40 +202,43 @@ function LinhaUsuario({ usuario, token, euMesmo, onAlterado, onErro }) {
 }
 
 export function UsuariosScreen({ session, onBack, onSessionExpired }) {
-  const [usuarios, setUsuarios] = useState([]);
+  const [usuarios, setUsuarios] = useState(null);
+  const [criando, setCriando] = useState(false);
+  useVoltar(criando, () => setCriando(false), 0);
   const [erro, setErro] = useState('');
   const token = session.token;
 
   const carregar = useCallback(async () => {
     try {
       setUsuarios(await listarUsuarios(token));
-      setErro('');
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) return onSessionExpired();
+      setUsuarios((u) => u ?? []);
       setErro(mensagem(error));
     }
+    return undefined;
   }, [token, onSessionExpired]);
 
   useEffect(() => { carregar(); }, [carregar]);
 
   return (
-    <main className="usr-page">
-      <header className="usr-header">
-        <h1>Usuários</h1>
-        <button type="button" className="usr-btn usr-btn--secundario" onClick={onBack}>Voltar</button>
-      </header>
+    <>
+      <Cabecalho titulo={criando ? 'Novo usuário' : 'Usuários'} onSair={onBack}
+        acoes={!criando && <button type="button" className="cab__novo" onClick={() => setCriando(true)}>Novo</button>} />
+      <main className="usr-page">
 
-      <FormularioNovo token={token} onCriado={carregar} />
+      {criando && <FormularioNovo token={token} onCriado={() => { setCriando(false); carregar(); }} />}
 
       <AvisoCentral texto={erro} onFechar={() => setErro('')} />
 
-      <section className="usr-card" style={{ padding: 0, overflow: 'hidden' }}>
+      {!criando && <section className="usr-card usr-card--tabela">
         <table className="usr-tabela">
           <thead>
             <tr><th>Login</th><th>Nome</th><th>Papel</th><th>Situação</th><th>Ações</th></tr>
           </thead>
           <tbody>
-            {usuarios.map((usuario) => (
+            {usuarios === null && <tr><td colSpan={5} className="usr-aviso">Carregando…</td></tr>}
+            {usuarios?.map((usuario) => (
               <LinhaUsuario
                 key={usuario.id}
                 usuario={usuario}
@@ -246,7 +250,8 @@ export function UsuariosScreen({ session, onBack, onSessionExpired }) {
             ))}
           </tbody>
         </table>
-      </section>
-    </main>
+      </section>}
+      </main>
+    </>
   );
 }

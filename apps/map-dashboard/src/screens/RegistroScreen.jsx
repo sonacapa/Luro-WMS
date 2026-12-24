@@ -1,6 +1,7 @@
 // Registro de ações: quem fez o quê e quando, em todo o sistema. Só consulta.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, request } from '../api/client.js';
+import { Cabecalho } from '../components/Cabecalho.jsx';
 import { AvisoCentral } from '../components/Dialogo.jsx';
 import { ACOES } from '../utils/acoes.js';
 import '../styles/usuarios.css';
@@ -15,12 +16,18 @@ export function RegistroScreen({ session, onBack, onSessionExpired }) {
   const [dados, setDados] = useState(null);
   const [erro, setErro] = useState('');
 
+  const pedido = useRef(0);
   const carregar = useCallback(async (antes = null) => {
+    pedido.current += 1;
+    const meu = pedido.current;
     try {
       const r = await request(`/auditoria?${new URLSearchParams({ busca, ...(antes ? { antes } : {}) })}`, { token: session.token });
+      if (pedido.current !== meu) return undefined;
       setDados((d) => ({ ...r, acoes: antes ? [...d.acoes, ...r.acoes] : r.acoes }));
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) return onSessionExpired();
+      if (pedido.current !== meu) return undefined;
+      setDados((d) => d ?? { acoes: [], temMais: false });
       setErro(error instanceof ApiError ? error.message : 'Não foi possível carregar o registro.');
     }
     return undefined;
@@ -28,19 +35,17 @@ export function RegistroScreen({ session, onBack, onSessionExpired }) {
   useEffect(() => { carregar(); }, [carregar]);
 
   return (
-    <main className="usr-page">
-      <header className="usr-header">
-        <h1>Registro de ações</h1>
-        <button type="button" className="usr-btn usr-btn--secundario" onClick={onBack}>Voltar</button>
-      </header>
+    <>
+      <Cabecalho titulo="Registro de ações" onSair={onBack} />
+      <main className="usr-page">
       <section className="usr-card">
-        <form className="usr-acoes" onSubmit={(e) => { e.preventDefault(); setBusca(campo.trim()); }}>
-          <input className="usr-input" style={{ maxWidth: 360 }} aria-label="Pessoa, contêiner, etiqueta ou agendamento" placeholder="Pessoa, contêiner, etiqueta ou agendamento" value={campo} onChange={(e) => setCampo(e.target.value)} />
+        <form className="usr-busca" onSubmit={(e) => { e.preventDefault(); setBusca(campo.trim()); }}>
+          <input className="usr-input" aria-label="Pessoa, contêiner, etiqueta ou agendamento" placeholder="Pessoa ou item" value={campo} onChange={(e) => setCampo(e.target.value)} />
           <button type="submit" className="usr-btn usr-btn--primario">Buscar</button>
         </form>
       </section>
       <AvisoCentral texto={erro} onFechar={() => setErro('')} />
-      <section className="usr-card" style={{ padding: 0, overflow: 'hidden' }}>
+      <section className="usr-card usr-card--tabela">
         <table className="usr-tabela">
           <thead><tr><th>Data e hora</th><th>Quem</th><th>Ação</th><th>Item</th><th>Detalhe</th></tr></thead>
           <tbody>
@@ -52,13 +57,14 @@ export function RegistroScreen({ session, onBack, onSessionExpired }) {
                 <td data-rotulo="Quem">{a.nome ? `${a.nome} (${a.quem})` : a.quem ?? 'sistema'}</td>
                 <td data-rotulo="Ação">{ACOES[a.acao] ?? a.acao}</td>
                 <td data-rotulo="Item">{a.item ?? '—'}</td>
-                <td data-rotulo="Detalhe" style={{ overflowWrap: 'anywhere' }}>{detalhe(a.detalhes) || '—'}</td>
+                <td data-rotulo="Detalhe" style={{ overflowWrap: 'anywhere' }}>{detalhe(a.detalhes)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </section>
       {dados?.temMais && <button type="button" className="usr-btn usr-btn--secundario" onClick={() => carregar(dados.acoes.at(-1).id)}>Ver mais antigas</button>}
-    </main>
+      </main>
+    </>
   );
 }

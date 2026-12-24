@@ -74,6 +74,23 @@ export function criarAgendamento(dados, ator) {
   });
 }
 
+// O que pode ser escolhido ao agendar: lotes com etiqueta livre para sair (mesmas regras da criação) e docas já usadas.
+export async function opcoesDeAgendamento() {
+  const [lotes, docas] = await Promise.all([
+    pool.query(
+      `SELECT u.lote_codigo AS lote, COUNT(*)::int AS etiquetas, MIN(l.consignee_name) AS consignatario
+       FROM inventory_units u LEFT JOIN devanning_lots l ON l.lote_codigo = u.lote_codigo
+       WHERE u.lote_codigo IS NOT NULL AND u.status = 'DISPONIVEL' AND u.active_locks_count = 0
+         AND NOT EXISTS (SELECT 1 FROM appointment_items ai WHERE ai.unit_id = u.id)
+         AND NOT EXISTS (SELECT 1 FROM devanning_lots d WHERE d.lote_codigo = u.lote_codigo AND d.deconsolidated_at IS NOT NULL)
+         AND NOT EXISTS (SELECT 1 FROM devanning_requests p JOIN devanning_lots d ON d.id = p.lot_id WHERE d.lote_codigo = u.lote_codigo AND p.status = 'ABERTA')
+       GROUP BY u.lote_codigo ORDER BY u.lote_codigo`,
+    ),
+    pool.query('SELECT DISTINCT dock_code AS doca FROM load_appointments WHERE dock_code IS NOT NULL ORDER BY 1'),
+  ]);
+  return { lotes: lotes.rows, docas: docas.rows.map((d) => d.doca) };
+}
+
 export async function listarAgendamentos() {
   const { rows } = await pool.query(
     `SELECT la.appointment_code AS agendamento, la.plate AS placa, la.transportadora, la.veiculo, la.dock_code AS doca,

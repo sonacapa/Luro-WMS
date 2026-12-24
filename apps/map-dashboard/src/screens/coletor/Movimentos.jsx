@@ -20,13 +20,13 @@ const passoEtiqueta = (token, operacao, ajuda) => ({
   },
 });
 
-// Confere se a leitura é uma posição, e dos tipos aceitos. `iguala` é a posição em que a carga precisa estar.
-async function conferirPosicao(token, valor, { tipos, recusa, iguala }) {
+// Confere se a leitura é uma posição, e dos tipos aceitos. `atual` é onde a carga já está.
+async function conferirPosicao(token, valor, { tipos, recusa, atual }) {
   if (pareceEtiqueta(valor)) return { motivo: 'Isto é uma etiqueta. Bipe a posição.' };
   const p = await consultarPosicao(token, valor);
   if (!p.existe) return { motivo: `Posição ${valor} não existe.` };
   if (tipos && !tipos.includes(p.tipo)) return { motivo: recusa };
-  if (iguala && p.codigoCurto !== iguala) return { motivo: `A carga está em ${iguala}, não em ${p.codigoCurto}.` };
+  if (atual && p.codigoCurto === atual) return { motivo: `A carga já está em ${atual}. Bipe outra posição.` };
   return {};
 }
 
@@ -88,12 +88,11 @@ const FLUXOS = {
   transferir: (token) => ({
     passos: [
       passoEtiqueta(token, 'TRANSFERIR', 'Carga que já está guardada e vai mudar de lugar.'),
-      { chave: 'origem', curto: 'De', rotulo: 'Bipe a posição onde a carga está', ajuda: ({ carga }) => `Pelo sistema, ela está em ${carga.endereco}.`,
-        conferir: (v, { carga }) => conferirPosicao(token, v, { iguala: carga.endereco }) },
-      { chave: 'destino', curto: 'Para', rotulo: 'Bipe a nova posição', ajuda: 'Cada posição recebe um lote só.',
-        conferir: (v) => conferirPosicao(token, v, {}), Extra: (p) => <PosicoesLivres token={token} {...p} /> },
+      { chave: 'destino', curto: 'Nova posição', rotulo: 'Bipe a nova posição', ajuda: ({ carga }) => `Sai de ${carga.endereco}. Cada posição recebe um lote só.`,
+        conferir: (v, { carga }) => conferirPosicao(token, v, { atual: carga.endereco }), Extra: (p) => <PosicoesLivres token={token} {...p} /> },
     ],
-    enviar: (valores, chave) => transferirLpn(token, valores, chave),
+    // A origem é a que o sistema mostrou: se alguém moveu a carga nesse meio tempo, o servidor nega.
+    enviar: (valores, chave, { carga }) => transferirLpn(token, { ...valores, origem: carga.endereco }, chave),
   }),
   separar: (token) => ({
     passos: [

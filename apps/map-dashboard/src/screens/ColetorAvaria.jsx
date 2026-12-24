@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { consultarParaAvaria, registrarAvariaNoArmazem } from '../api/avarias.js';
 import { FolhaEtiquetas } from '../components/CodigoBarras.jsx';
 import { mensagemDe } from './ColetorCarregamento.jsx';
-import { useVoltar } from './coletor/voltar.js';
+import { useLeitor } from './coletor/leitor.js';
+import { useVoltar } from '../utils/voltar.js';
 import { AVARIA_VAZIA, CamposAvaria } from './desova/FichaMarcante.jsx';
 import { Campo, EscolherFoto } from './desova/comum.jsx';
 import '../styles/usuarios.css';
@@ -75,6 +76,7 @@ export function VisaoAvaria({ token, bloqueado, onResultado }) {
   const [carga, setCarga] = useState(null);
   const [feita, setFeita] = useState(null);
   const campo = useRef(null);
+  useLeitor(campo);
   useEffect(() => { if (!carga && !feita && !bloqueado) campo.current?.focus(); }, [carga, feita, bloqueado]);
   useVoltar(Boolean(feita), () => setFeita(null));
 

@@ -22,7 +22,7 @@ export function ListaDesovas({ lista, filtro, onFiltro, onAbrir, pendencias, onB
           placeholder="Bipe ou digite o contêiner" value={busca} onChange={(e) => setBusca(e.target.value)} />
       </form>
       <div className="dsv-alternar" role="group" aria-label="Situação">
-        {[['pendentes', 'Pendentes'], ['fechadas', 'Finalizadas'], ['regularizar', 'Lotes pendentes']].map(([v, r]) => (
+        {[['pendentes', 'A fazer'], ['fechadas', 'Finalizadas'], ['regularizar', 'A regularizar']].map(([v, r]) => (
           <button key={v} type="button" aria-pressed={filtro === v} onClick={() => onFiltro(v)}>{r}</button>
         ))}
       </div>
@@ -37,7 +37,7 @@ export function ListaDesovas({ lista, filtro, onFiltro, onAbrir, pendencias, onB
           <button key={s.id} type="button" className="dsv-item" onClick={() => onAbrir(s.id)}>
             <span className="dsv-item__linha"><strong className="dsv-codigo">{s.conteiner}</strong><SeloStatus status={s.status} /></span>
             <span className="dsv-item__linha"><span>{s.doca ?? 'Sem doca'}{s.previsto ? ` · ${quando(s.previsto)}` : ''}</span><b>{s.contado}/{s.declarado} vol.</b></span>
-            <span className="dsv-item__linha"><span>{s.masterBl} · {s.lotes} BL(s)</span>{s.etiquetado < s.declarado && s.status === 'AGUARDANDO_LACRE' && <span>Sem etiquetas</span>}</span>
+            <span className="dsv-item__linha"><span>{s.masterBl} · {s.lotes} {s.lotes === 1 ? 'BL' : 'BLs'}</span>{s.etiquetado < s.declarado && s.status === 'AGUARDANDO_LACRE' && <span>Sem etiquetas</span>}</span>
           </button>
         ))}
       </div>

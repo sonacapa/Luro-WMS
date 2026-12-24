@@ -870,6 +870,8 @@ function htmlRuaLeitura(rua) {
 
 function renderPropriedades() {
   const painel = $('propriedades');
+  // Vendo o mapa sem nada selecionado, o cartão some e o mapa fica livre.
+  painel.hidden = !estado.desenhando && !estado.selecao;
   if (estado.selecao?.tipo === 'carga') {
     painel.innerHTML = htmlCarga(estado.selecao.id);
     return;
@@ -906,7 +908,7 @@ function atualizarDica() {
     return;
   }
   const dicas = {
-    selecionar: 'Clique para selecionar. Arraste para mover.',
+    selecionar: estado.desenhando ? 'Clique para selecionar. Arraste para mover.' : 'Clique em uma posição para ver a carga. Arraste para deslocar o mapa.',
     rua: 'Arraste no mapa para desenhar a rua.',
     prateleira: 'Clique no mapa para colocar a prateleira com o centro no clique.',
   };

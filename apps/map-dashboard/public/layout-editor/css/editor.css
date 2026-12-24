@@ -347,3 +347,32 @@ body.desenhando .corpo { grid-template-columns: 290px 1fr 300px; }
 .ocupacao__barra { height: 6px; border-radius: 3px; background: var(--borda); overflow: hidden; }
 .ocupacao__preenchido { height: 100%; background: var(--destaque, #7a68c4); transition: width 0.3s; }
 .cartao--ocupacao .ajuda { margin: 0.4rem 0 0; }
+
+/* Cada filtro mostra a cor que usa no mapa */
+.filtro:not([data-filtro='todas'])::before { content: ''; width: 10px; height: 10px; margin-right: 0.4rem; border-radius: 50%; border: 1px solid rgba(15, 23, 42, 0.35); }
+.filtro[data-filtro='agendada']::before { background: #7c3aed; }
+.filtro[data-filtro='retida']::before { background: #dc2626; }
+.filtro[data-filtro='dta']::before { background: #f59e0b; }
+.filtro[data-filtro='nacional']::before { background: #10b981; }
+.filtro[data-filtro='livre']::before { background: #cbd5e1; }
+
+/* Vendo o mapa: ele ocupa a tela toda e os cartões ficam por cima, no canto */
+@media (min-width: 801px) {
+  body:not(.desenhando) .corpo { position: relative; grid-template-columns: 1fr; }
+  body:not(.desenhando) .painel--direita { position: absolute; top: 0; right: 0; width: 300px; max-height: calc(100% - 32px); border: 0; background: none; pointer-events: none; }
+  body:not(.desenhando) .painel--direita > * { pointer-events: auto; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12); }
+}
+
+/* Celular: uma linha de filtros que desliza, busca e mapa. Desenhar e baixar o estoque são do computador. */
+@media (max-width: 800px) {
+  .barra { padding: 0.5rem 0.6rem; }
+  #modosLayout, #relatorio { display: none; }
+  .barra__direita { flex: 1; margin: 0; }
+  #buscaCarga { width: 100%; min-height: 44px; }
+  .barra .modo { min-width: 48px; min-height: 44px; }
+  .barra__filtros { order: 3; flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; }
+  .barra .filtro { flex: none; min-height: 44px; }
+  .mapa-area { min-height: 62vh; }
+  .painel--direita { max-height: none; }
+  #coordenadas { display: none; }
+}

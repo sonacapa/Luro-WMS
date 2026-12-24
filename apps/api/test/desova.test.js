@@ -688,6 +688,8 @@ describe('ficha do marcante', () => {
     assert.equal((await chamar(conferente, 'POST', '/collector/separacao', { lpn: e, destino: 'X' }, true)).body.motivo, 'LOTE_PENDENTE');
     const desc = await chamar(coord, 'POST', `/devanning/${id}/lotes/${lote.id}/desconsolidar`, { lotes: [{ houseBl: 'Z', ceHouse: 'C', consignatario: 'X', regime: 'IMPORTACAO', quantidade: 10 }] });
     assert.equal(desc.body.code, 'LOTE_PENDENTE');
+    const oferecido = async () => (await chamar(coord, 'GET', '/appointments/opcoes')).body.lotes.some((l) => l.lote === lote.lote);
+    assert.equal(await oferecido(), false);
 
     const pend = (await chamar(coord, 'GET', '/devanning/pendencias')).body.find((x) => x.desovaId === id);
     assert.deepEqual([pend.lote, pend.tipo, pend.etiqueta, pend.observacao, pend.fotos.length], [lote.lote, 'PACKING_LIST_BL', e, 'sem marca na caixa', 1]);
@@ -696,8 +698,11 @@ describe('ficha do marcante', () => {
     assert.equal((await regularizar(coord, ' ')).status, 400);
     assert.equal((await regularizar(coord, 'packing list recebido')).body.aindaPendente, false);
     assert.equal((await regularizar(coord, 'de novo')).status, 409);
+    assert.equal(await oferecido(), true);
+    assert.equal((await chamar(conferente, 'GET', '/appointments/opcoes')).status, 403);
     const ag = await agendar();
     assert.equal(ag.status, 201, ag.body?.detail);
+    assert.equal(await oferecido(), false);
     agendamentos.push(ag.body.agendamento);
   });
 

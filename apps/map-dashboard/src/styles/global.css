@@ -9,6 +9,7 @@
   --surface: #ffffff;
   --border: #e4e0f2;
   --border-soft: #efedf7;
+  --border-control: #8b84a3;
   --danger: #b42318;
   --focus: #7a68c4;
   font-family: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
@@ -275,4 +276,13 @@ a:focus-visible {
   .topbar, .topbar__user { flex-wrap: wrap; }
   .topbar { height: auto; gap: 0.5rem; }
   .topbar__user { width: 100%; }
+}
+
+/* Celular: os cards do início cabem todos na primeira tela */
+@media (max-width: 640px) {
+  .painel-home { padding: 1rem; }
+  .painel-home__boas-vindas { display: none; }
+  .painel-home__grade { grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+  .modulo { align-content: start; padding: 0.9rem; min-height: 116px; }
+  .modulo span:last-child { display: none; }
 }

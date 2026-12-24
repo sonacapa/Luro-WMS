@@ -43,7 +43,7 @@ export function TrocarSenhaScreen({ token, obrigatoria = false, onDone, onCancel
   return (
     <main className="usr-page usr-page--estreita">
       <form className="usr-card usr-form-troca" onSubmit={enviar} autoComplete="off">
-        <h1 className="usr-header" style={{ margin: 0, fontSize: '1.4rem' }}>
+        <h1 style={{ margin: 0, fontSize: '1.4rem' }}>
           {obrigatoria ? 'Crie a sua senha' : 'Trocar senha'}
         </h1>
         {obrigatoria && (

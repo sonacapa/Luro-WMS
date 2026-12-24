@@ -98,12 +98,11 @@ function AvariaRegistrada({ token, desova, registro, executar, onFoto, onErro })
 
 // Detalhes de um BL: situação, ocorrências, foto da carga, etiquetas e registro de falta, sobra ou avaria.
 function DetalheBl(props) {
-  const { token, desova, lote, onVoltar, executar, coordenacao, onFoto, onErro } = props;
+  const { token, desova, lote, executar, coordenacao, onFoto, onErro } = props;
   const semFoto = lote.conferidas > 0 && !desova.fotos.some((f) => f.tipo === 'CARGA' && f.loteId === lote.id);
   const registros = desova.divergencias.filter((d) => d.houseBl === lote.houseBl);
   return (
     <article className="usr-card dsv-bl">
-      <button type="button" className="usr-btn usr-btn--secundario" onClick={onVoltar}>Voltar para os BLs</button>
       <div className="dsv-bl__topo">
         <span className="dsv-item__linha"><strong className="dsv-codigo">{lote.houseBl}</strong><strong>{lote.contado}/{lote.declarado}</strong></span>
         <span className="dsv-item__linha"><span>Lote {lote.lote}</span><SeloBl desova={desova} lote={lote} /></span>
@@ -210,7 +209,7 @@ export function EtapaConferencia({ token, desova, coordenacao, executar, recarre
           </form>
         )}
       {!bipada && blAberto && (
-        <DetalheBl key={blAberto.id} token={token} desova={desova} lote={blAberto} onVoltar={() => setAberto(null)}
+        <DetalheBl key={blAberto.id} token={token} desova={desova} lote={blAberto}
           coordenacao={coordenacao} executar={executar} onFoto={onFoto} onErro={onErro} onImprimir={onImprimir} />
       )}
       {!bipada && !blAberto && (

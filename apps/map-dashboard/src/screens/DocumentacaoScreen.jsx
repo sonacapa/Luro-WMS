@@ -1,5 +1,7 @@
 // Agendamento de desova: a documentação de importação confere, marca a data e libera. Só depois o contêiner aparece na lista do conferente.
-import { useCallback, useEffect, useState } from 'react';
+import { Cabecalho } from '../components/Cabecalho.jsx';
+import { useVoltar } from '../utils/voltar.js';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../api/client.js';
 import { confirmarDocumento, detalheDesova, listarDesovas, retirarLiberacao } from '../api/desova.js';
 import { AvisoCentral, confirmar } from '../components/Dialogo.jsx';
@@ -82,13 +84,14 @@ function Conteiner({ token, desova, podeLiberar, onFeito, onErro }) {
   );
 }
 
-export function DocumentacaoScreen({ session, onBack, onSessionExpired }) {
+export function DocumentacaoScreen({ session, onBack, onSessionExpired, abas }) {
   const { token, user } = session;
   const [filtro, setFiltro] = useState('documentacao');
   const [lista, setLista] = useState(null);
   const [desova, setDesova] = useState(null);
   const [criando, setCriando] = useState(false);
   const [aviso, setAviso] = useState(null);
+  const pedido = useRef(0);
 
   const falhou = useCallback((error) => {
     if (error instanceof ApiError && error.status === 401) onSessionExpired();
@@ -104,17 +107,23 @@ export function DocumentacaoScreen({ session, onBack, onSessionExpired }) {
   useEffect(() => { window.scrollTo(0, 0); }, [desova?.id, criando]);
 
   async function abrir(id) {
-    try { setDesova(await detalheDesova(token, id)); setCriando(false); } catch (error) { falhou(error); }
+    pedido.current += 1;
+    const meu = pedido.current;
+    setCriando(false);
+    try {
+      const d = await detalheDesova(token, id);
+      if (pedido.current === meu) setDesova(d);
+    } catch (error) { falhou(error); }
   }
-  const voltar = desova ? () => setDesova(null) : criando ? () => setCriando(false) : onBack;
+  useVoltar(Boolean(desova) || criando, () => { setDesova(null); setCriando(false); }, 0);
 
   return (
-    <main className="usr-page dsv">
-      <header className="dsv-topo">
-        <button type="button" className="usr-btn usr-btn--secundario" onClick={voltar}>Voltar</button>
-        <div className="dsv-topo__titulo"><h1>{desova ? desova.conteiner : criando ? 'Novo contêiner' : 'Agendamento de desova'}</h1></div>
-        {!desova && !criando && <button type="button" className="usr-btn usr-btn--primario" aria-label="Novo contêiner" onClick={() => setCriando(true)}>Novo</button>}
-      </header>
+    <>
+      <Cabecalho titulo={desova ? desova.conteiner : criando ? 'Novo contêiner' : 'Agendamentos'} onSair={onBack}
+        acoes={!desova && !criando && <button type="button" className="cab__novo" aria-label="Novo contêiner" onClick={() => { pedido.current += 1; setCriando(true); }}>Novo</button>}>
+        {!desova && !criando && abas}
+      </Cabecalho>
+      <main className="usr-page dsv">
       {criando && <NovaDesova token={token} onCriada={abrir} onCancelar={() => setCriando(false)} onErro={(texto) => setAviso({ texto, tom: 'erro' })} />}
       {desova && <Conteiner key={desova.id} token={token} desova={desova} podeLiberar={QUEM_LIBERA.includes(user.role)} onErro={falhou}
         onFeito={(texto) => { setAviso({ texto, tom: 'ok' }); setDesova(null); }} />}
@@ -129,13 +138,14 @@ export function DocumentacaoScreen({ session, onBack, onSessionExpired }) {
             {lista?.map((s) => (
               <button key={s.id} type="button" className="dsv-item" onClick={() => abrir(s.id)}>
                 <span className="dsv-item__linha"><strong className="dsv-codigo">{s.conteiner}</strong><span>{s.previsto ? quando(s.previsto) : 'Sem data'}</span></span>
-                <span className="dsv-item__linha"><span>{s.masterBl} · {s.lotes} BL(s)</span><span>{s.declarado} vol.</span></span>
+                <span className="dsv-item__linha"><span>{s.masterBl} · {s.lotes} {s.lotes === 1 ? 'BL' : 'BLs'}</span><span>{s.declarado} vol.</span></span>
               </button>
             ))}
           </div>
         </>
       )}
       <AvisoCentral texto={aviso?.texto} tom={aviso?.tom} onFechar={() => setAviso(null)} />
-    </main>
+      </main>
+    </>
   );
 }

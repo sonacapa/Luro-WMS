@@ -3,7 +3,8 @@ import { confirmar } from '../components/Dialogo.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { consultarTroca, trocarEtiqueta } from '../api/coletor.js';
 import { FolhaEtiquetas } from '../components/CodigoBarras.jsx';
-import { useVoltar } from './coletor/voltar.js';
+import { useLeitor } from './coletor/leitor.js';
+import { useVoltar } from '../utils/voltar.js';
 import { mensagemDe } from './ColetorCarregamento.jsx';
 
 const descricao = (l) => [l.consignatario, l.mercadoria, l.marcas].filter(Boolean).join(' · ');
@@ -72,6 +73,7 @@ export function VisaoTrocar({ token, bloqueado, onResultado }) {
   const [troca, setTroca] = useState(null);
   const [feita, setFeita] = useState(null);
   const campo = useRef(null);
+  useLeitor(campo);
   useEffect(() => { if (!troca && !feita && !bloqueado) campo.current?.focus(); }, [troca, feita, bloqueado]);
   useVoltar(Boolean(troca || feita), () => { setTroca(null); setFeita(null); });
 

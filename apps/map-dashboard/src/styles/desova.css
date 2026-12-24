@@ -1,5 +1,5 @@
 /* Desova: usa os cartões, campos e botões do painel (usr-*). Pensada primeiro para a tela do coletor (360 px, uso com luva). */
-.dsv { max-width: 860px; padding-top: 0; color: var(--ink); }
+.dsv { max-width: 860px; padding-top: 0.9rem; color: var(--ink); }
 .dsv .usr-btn { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; }
 .dsv .usr-input { min-height: 48px; font-size: 1rem; }
 .dsv .usr-card { padding: 0.9rem; margin-bottom: 0.75rem; }
@@ -16,14 +16,11 @@
 .dsv-aviso--ok { background: #dcfce7; color: #166534; }
 .dsv-direita { text-align: right; }
 
-/* Topo fixo: contêiner e etapas sempre à vista */
-.dsv-topo { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.6rem 0; margin-bottom: 0.6rem; background: var(--bg); }
-.dsv-topo__titulo { flex: 1; min-width: 0; }
-.dsv-topo__titulo h1 { margin: 0; font-size: 1.2rem; color: var(--navy); }
-.dsv-etapas { flex-basis: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.35rem; }
-.dsv-etapas button, .dsv-alternar button { min-height: 44px; padding: 0 0.2rem; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+/* Etapas, dentro do cabeçalho */
+.dsv-etapas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.35rem; }
+.dsv-etapas button, .dsv-alternar button { min-height: 44px; padding: 0 0.2rem; border: 1px solid var(--border-control); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
 .dsv-etapas button[aria-current='step'], .dsv-alternar button[aria-pressed='true'] { background: var(--navy); border-color: var(--navy); color: #fff; }
-.dsv-etapas button:disabled { color: #8b84a3; background: var(--border-soft); cursor: default; }
+.dsv-etapas button:disabled { color: var(--muted); border-color: var(--border); background: var(--border-soft); cursor: default; }
 .dsv-alternar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.35rem; margin-bottom: 0.75rem; }
 
 /* Fila */
@@ -60,7 +57,7 @@
 /* Conferência */
 .dsv-opcoes { display: grid; gap: 0.4rem; }
 .dsv-opcoes--3 { grid-template-columns: repeat(3, 1fr); }
-.dsv-opcoes button { min-height: 48px; padding: 0.2rem 0.3rem; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
+.dsv-opcoes button { min-height: 48px; padding: 0.2rem 0.3rem; border: 1px solid var(--border-control); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
 .dsv-opcoes button[aria-pressed='true'] { background: var(--navy); border-color: var(--navy); color: #fff; }
 .dsv-medidas { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
 .dsv-registrar .dsv-marcante { font-size: 1.2rem; }
@@ -91,9 +88,6 @@
 .dsv-miniatura img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .dsv-ampliada { width: min(96vw, 900px); max-height: 94vh; padding: 0.75rem; }
 .dsv-ampliada img { display: block; max-width: 100%; max-height: 68vh; margin: 0 auto 0.6rem; border-radius: 8px; }
-.dsv-abas { display: flex; gap: 0.5rem; max-width: 860px; margin: 0 auto; padding: 0.75rem 1rem 0; }
-.dsv-abas button { flex: 1; min-height: 48px; border: 1px solid #e4e0f2; border-radius: 10px; background: #fff; color: #1e1b4b; font: inherit; font-weight: 700; cursor: pointer; }
-.dsv-abas button[aria-current='page'] { background: #1e1b4b; border-color: #1e1b4b; color: #fff; }
 .dsv-ponto h2 { margin-bottom: 0.6rem; }
 .dsv-ponto .dsv-alternar { margin: 0; }
 .dsv-ponto .dsv-form { margin-top: 0.6rem; }
@@ -101,7 +95,7 @@
 /* Ação principal sempre ao alcance do polegar, sem rolar a lista */
 .dsv-rodape { position: sticky; bottom: 0; z-index: 4; display: flex; gap: 0.5rem; padding: 0.6rem 0; background: var(--bg); }
 .dsv-rodape .usr-btn { flex: 1; min-height: 54px; white-space: normal; }
-@media (max-width: 480px) { .dsv { padding: 0 0.75rem 1rem; } }
+@media (max-width: 480px) { .dsv { padding: 0.75rem 0.75rem 1rem; } }
 
 /* BLs da conferência: uma linha por BL */
 .dsv-linhas { list-style: none; margin: 0 0 0.75rem; padding: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: #fff; }
@@ -111,3 +105,16 @@
 .dsv-linhas small { display: block; font-size: 0.8rem; }
 .dsv-linhas__fim { display: grid; justify-items: end; gap: 0.2rem; }
 .dsv-lembrete { width: 100%; min-height: 48px; margin-bottom: 0.75rem; padding: 0.6rem 0.8rem; border: 0; border-radius: 10px; background: #fef3c7; color: #7c2d12; font: inherit; font-size: 0.9rem; font-weight: 700; text-align: left; cursor: pointer; }
+
+/* Carregamentos agendados */
+.ag-pagina { max-width: 1120px; }
+.ag-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 0.75rem; }
+.dsv .ag-cartao { display: grid; align-content: start; gap: 0.3rem; margin: 0; }
+.ag-cartao p { margin: 0; font-size: 0.95rem; }
+.ag-cartao .usr-acoes { margin-top: 0.4rem; }
+.ag-cartao .usr-btn { flex: 1; }
+.ag-placa { font-size: 1.2rem; color: var(--navy); }
+.ag-lotes { display: grid; gap: 0.5rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+.ag-lotes legend { padding: 0 0 0.3rem; color: var(--muted); font-size: 0.85rem; }
+.ag-lotes__lista { max-height: 17rem; overflow-y: auto; padding: 0 0.7rem; border: 1px solid var(--border); border-radius: 10px; }
+.ag-lotes__lista label + label { border-top: 1px solid var(--border-soft); }
