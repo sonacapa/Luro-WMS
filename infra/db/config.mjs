@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 export const DB_PORT = Number(process.env.LURO_DB_PORT ?? 5433);
 export const DB_USER = 'luro';
 export const DB_PASSWORD = process.env.LURO_DB_PASSWORD ?? 'luro_dev_only';
-export const DB_NAME = 'luro_wms';
+// LURO_DB_NAME permite rodar os testes numa cópia, sem mexer no banco de desenvolvimento.
+export const DB_NAME = process.env.LURO_DB_NAME ?? 'luro_wms';
 
 export const DATA_DIR = fileURLToPath(new URL('./data', import.meta.url));
 export const MIGRATIONS_DIR = fileURLToPath(new URL('../../db/migrations', import.meta.url));

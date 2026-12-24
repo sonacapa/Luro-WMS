@@ -39,8 +39,14 @@ export function parseBaixa(body) {
 
 export async function aplicarTrava(lpn, dados, ator) {
   return inTransaction(ator, async (client) => {
-    const { rows } = await client.query('SELECT id FROM inventory_units WHERE lpn = $1 FOR UPDATE', [lpn]);
+    const { rows } = await client.query('SELECT id, status FROM inventory_units WHERE lpn = $1 FOR UPDATE', [lpn]);
     if (rows.length === 0) throw new DomainError({ status: 404, code: 'LPN_DESCONHECIDO', title: 'Etiqueta não encontrada' });
+    if (rows[0].status === 'CANCELADA') {
+      // A trava precisa ir para a etiqueta que está na carga, senão ela ficaria livre para sair.
+      const { rows: novas } = await client.query("SELECT lpn FROM inventory_units WHERE lpn_anterior = $1 AND status <> 'CANCELADA' ORDER BY lpn", [lpn]);
+      const onde = novas.length > 0 ? ` e foi trocada por ${novas.map((n) => n.lpn).join(', ')}. Bloqueie a etiqueta nova` : '';
+      throw new DomainError({ status: 409, code: 'ETIQUETA_CANCELADA', title: `A etiqueta ${lpn} está cancelada${onde}` });
+    }
     try {
       const { rows: criada } = await client.query(
         `INSERT INTO unit_locks (unit_id, lock_type, reference_code, reason, evidence_url, applied_by)

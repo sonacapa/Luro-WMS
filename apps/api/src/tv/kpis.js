@@ -92,9 +92,9 @@ export async function getTodayDevanning() {
             CASE s.status WHEN 'ABERTA' THEN 'AGUARDANDO_LACRE' WHEN 'DIVERGENCIA' THEN 'LACRE_DIVERGENTE'
                           WHEN 'EM_ANDAMENTO' THEN 'EM_ANDAMENTO' WHEN 'CONCLUIDA' THEN 'FECHADA' ELSE s.status::text END AS status,
             s.closed_at AS "fechadaEm",
-            (SELECT COUNT(*) FROM devanning_lots l WHERE l.session_id = s.id)::int AS lotes,
-            COALESCE((SELECT SUM(qty_declared) FROM devanning_lots l WHERE l.session_id = s.id), 0)::float AS declarado,
-            COALESCE((SELECT SUM(u.volumes) FROM inventory_units u WHERE u.devanning_session_id = s.id AND u.status <> 'CANCELADA'), 0)::float AS contado,
+            (SELECT COUNT(*) FROM devanning_lots l WHERE l.session_id = s.id AND l.deconsolidated_at IS NULL)::int AS lotes,
+            COALESCE((SELECT SUM(qty_declared) FROM devanning_lots l WHERE l.session_id = s.id AND l.deconsolidated_at IS NULL), 0)::float AS declarado,
+            COALESCE((SELECT SUM(u.volumes) FROM inventory_units u WHERE u.devanning_session_id = s.id AND u.status <> 'CANCELADA' AND NOT u.aguarda_conferencia), 0)::float AS contado,
             (SELECT COUNT(*) FROM devanning_scans d WHERE d.session_id = s.id AND NOT d.cancelada AND d.divergence_type = 'FALTA')::int AS faltas,
             (SELECT COUNT(*) FROM devanning_scans d WHERE d.session_id = s.id AND NOT d.cancelada AND d.divergence_type = 'SOBRA')::int AS sobras,
             (SELECT COUNT(*) FROM devanning_scans d WHERE d.session_id = s.id AND NOT d.cancelada AND d.divergence_type = 'AVARIA')::int AS avarias

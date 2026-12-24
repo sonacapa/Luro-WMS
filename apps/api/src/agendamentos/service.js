@@ -57,6 +57,9 @@ export function criarAgendamento(dados, ator) {
          FOR UPDATE`,
         [lote],
       );
+      // Depois de travar as etiquetas: enxerga a desconsolidação que terminou enquanto este pedido esperava.
+      const { rowCount: desconsolidado } = await client.query('SELECT 1 FROM devanning_lots WHERE lote_codigo = $1 AND deconsolidated_at IS NOT NULL', [lote]);
+      if (desconsolidado > 0) throw invalido(`O lote ${lote} foi desconsolidado. Agende pelos lotes dos BLs house.`);
       if (unidades.length === 0) throw invalido(`Lote ${lote} não tem etiquetas disponíveis.`);
       for (const u of unidades) {
         await client.query("UPDATE inventory_units SET status = 'RESERVADA_CARGA', updated_at = NOW() WHERE id = $1", [u.id]);
@@ -160,6 +163,17 @@ export function fecharAgendamento(codigo, ator) {
 }
 
 // Voltar ao status anterior (teste e correção; só administrador). Uma etapa por vez, tudo registrado na auditoria.
+// Etiqueta trocada ou de BL desconsolidado não volta a ser reservada: o agendamento ficaria preso.
+async function recusarItensDesconsolidados(client, agendamentoId) {
+  await client.query('SELECT id FROM inventory_units WHERE id IN (SELECT unit_id FROM appointment_items WHERE appointment_id = $1) ORDER BY id FOR UPDATE', [agendamentoId]);
+  const { rowCount } = await client.query(
+    `SELECT 1 FROM appointment_items ai JOIN inventory_units u ON u.id = ai.unit_id LEFT JOIN devanning_lots l ON l.id = u.devanning_lot_id
+     WHERE ai.appointment_id = $1 AND (u.status = 'CANCELADA' OR l.deconsolidated_at IS NOT NULL)`,
+    [agendamentoId],
+  );
+  if (rowCount > 0) throw new DomainError({ status: 409, code: 'CARGA_DESCONSOLIDADA', title: 'A carga deste agendamento foi desconsolidada depois. Crie outro agendamento com os lotes dos BLs house.' });
+}
+
 export function reverterAgendamento(codigo, ator) {
   return inTransaction(ator, async (client) => {
     const { rows } = await client.query(
@@ -193,6 +207,7 @@ export function reverterAgendamento(codigo, ator) {
         break;
       case 'NO_SHOW':
         para = 'AGENDADO';
+        await recusarItensDesconsolidados(client, a.id);
         await client.query(`UPDATE inventory_units SET status = 'RESERVADA_CARGA', updated_at = NOW() WHERE status = 'DISPONIVEL' AND id IN (${itens})`, [a.id]);
         break;
       case 'RETIDO_BLOQUEIO': {

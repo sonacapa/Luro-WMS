@@ -41,7 +41,7 @@ export async function guardarResultado(client, chave, operacao, ator, dispositiv
 
 export async function unidadePorLpn(client, lpn) {
   const { rows } = await client.query(
-    `SELECT u.id, u.lpn, u.status, u.active_locks_count, u.customs_regime AS regime, u.current_slot_id,
+    `SELECT u.id, u.lpn, u.status, u.active_locks_count, u.aguarda_conferencia, u.customs_regime AS regime, u.current_slot_id,
             ${CODIGO_CURTO_SQL} AS endereco
      FROM inventory_units u
      LEFT JOIN warehouse_slots s ON s.id = u.current_slot_id
@@ -170,6 +170,7 @@ async function validarMovimento(client, { lpn, origem, destino }, origemObrigato
   }
   const unidade = await unidadePorLpn(client, lpn);
   if (!unidade) return negado('LPN_DESCONHECIDO', 'lpn', 'LPN não encontrado no sistema.');
+  if (unidade.aguarda_conferencia && unidade.status === 'DESOVA_PENDENTE') return negado('DESOVA_NAO_CONFERIDA', 'lpn', 'Etiqueta ainda não conferida na desova. Bipe na desova antes de endereçar.');
   if (Number(unidade.active_locks_count) > 0) return negado('UNIDADE_BLOQUEADA', 'lpn', 'LPN bloqueado. Não pode ser movido.');
   const statusPermitidos = origemObrigatoria ? STATUS_PARA_TRANSFERIR : STATUS_PARA_ENDERECAR;
   if (!statusPermitidos.includes(unidade.status)) {

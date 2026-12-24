@@ -1,14 +1,19 @@
 // Rotas da desova. Painel: coordenador/admin criam, liberam lacre e fecham. Coletor: conferente confere lacre,
 // gera etiquetas e registra divergências (mutações com Idempotency-Key).
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { requireAuth } from '../auth/middleware.js';
 import { requireRole } from '../auth/roles.js';
 import { DomainError } from '../http/problem.js';
 import {
-  cancelarEtiqueta, conferirLacre, criarDesova, detalheDesova, fecharDesova, gerarEtiqueta, liberarLacre,
-  listarDesovas, parseNovaDesova, registrarDivergencia, reverterDesova,
+  cancelarDivergencia, conferirLacre, detalheDesova, fecharDesova, liberarLacre,
+  listarDesovas, registrarDivergencia, reverterDesova, romperLacre,
 } from '../desova/service.js';
+import { cancelarEtiqueta, conferirEtiqueta, gerarEtiqueta, gerarEtiquetasDosLotes } from '../desova/etiquetas.js';
+import { criarDesova, desconsolidarBl, parseNovaDesova } from '../desova/manifesto.js';
+import { consultarTroca, trocarEtiqueta } from '../desova/troca.js';
+import { guardarFoto, lerFoto, registrarPonto } from '../desova/vistoria.js';
 
+const LIMITE_FOTO = '2mb';
 const COORD = ['COORDENADOR', 'ADMIN'];
 const LEITURA = ['COORDENADOR', 'ADMIN', 'OPERADOR', 'GESTOR', 'AUDITOR', 'COLETOR'];
 const COLETOR = ['COLETOR', 'OPERADOR', 'COORDENADOR', 'ADMIN'];
@@ -32,21 +37,54 @@ export function desovaRouter() {
   r.post('/devanning/:id/revert', requireAuth, requireRole('ADMIN'), async (req, res) => res.json(await reverterDesova(idDe(req), ator(req))));
   r.post('/devanning', requireAuth, requireRole(...COORD), async (req, res) => res.status(201).json(await criarDesova(parseNovaDesova(req.body), ator(req))));
   r.get('/devanning/:id', requireAuth, requireRole(...LEITURA), async (req, res) => res.json(await detalheDesova(idDe(req))));
+  r.post('/devanning/:id/lotes/:loteId/desconsolidar', requireAuth, requireRole(...COORD), async (req, res) => {
+    if (!UUID.test(req.params.loteId)) throw new DomainError({ status: 404, code: 'LOTE_INVALIDO', title: 'BL não encontrado nesta desova' });
+    res.json(await desconsolidarBl(idDe(req), req.params.loteId, req.body, ator(req)));
+  });
   r.post('/devanning/:id/release-seal', requireAuth, requireRole(...COORD), async (req, res) => res.json(await liberarLacre(idDe(req), req.body ?? {}, ator(req))));
   r.post('/devanning/:id/close', requireAuth, requireRole(...COORD), async (req, res) => res.json(await fecharDesova(idDe(req), req.body ?? {}, ator(req))));
 
+  r.get('/collector/troca-etiqueta/:lpn', requireAuth, requireRole(...COLETOR), async (req, res) => res.json(await consultarTroca(req.params.lpn)));
+  r.post('/collector/troca-etiqueta', requireAuth, requireRole(...COLETOR), async (req, res) => {
+    res.json(await trocarEtiqueta(req.body ?? {}, ator(req), chave(req), dispositivo(req)));
+  });
   r.get('/collector/desovas', requireAuth, requireRole(...COLETOR), async (req, res) => res.json(await listarDesovas({ abertas: true })));
   r.post('/collector/desovas/:id/lacre', requireAuth, requireRole(...COLETOR), async (req, res) => {
-    res.json(await conferirLacre(idDe(req), { lacre: req.body?.lacre, rompido: req.body?.rompido === true }, ator(req), chave(req), dispositivo(req)));
+    res.json(await conferirLacre(idDe(req), { lacre: req.body?.lacre, lacreAduaneiro: req.body?.lacreAduaneiro, rompido: req.body?.rompido === true }, ator(req), chave(req), dispositivo(req)));
+  });
+  r.post('/collector/desovas/:id/romper-lacre', requireAuth, requireRole(...COLETOR), async (req, res) => {
+    res.json(await romperLacre(idDe(req), ator(req), chave(req), dispositivo(req)));
+  });
+  r.post('/collector/desovas/:id/etiquetas/lote', requireAuth, requireRole(...COLETOR), async (req, res) => {
+    res.json(await gerarEtiquetasDosLotes(idDe(req), { lotes: req.body?.lotes }, ator(req), chave(req), dispositivo(req)));
+  });
+  r.post('/collector/desovas/:id/conferencia', requireAuth, requireRole(...COLETOR), async (req, res) => {
+    res.json(await conferirEtiqueta(idDe(req), req.body ?? {}, ator(req), chave(req), dispositivo(req)));
   });
   r.post('/collector/desovas/:id/etiquetas', requireAuth, requireRole(...COLETOR), async (req, res) => {
     res.json(await gerarEtiqueta(idDe(req), { loteId: req.body?.loteId, volumes: req.body?.volumes }, ator(req), chave(req), dispositivo(req)));
   });
   r.post('/collector/desovas/:id/etiquetas/:lpn/cancelar', requireAuth, requireRole(...COLETOR), async (req, res) => {
-    res.json(await cancelarEtiqueta(idDe(req), String(req.params.lpn).toUpperCase(), ator(req)));
+    res.json(await cancelarEtiqueta(idDe(req), String(req.params.lpn).toUpperCase(), ator(req), COORD.includes(req.auth.role)));
   });
   r.post('/collector/desovas/:id/divergencias', requireAuth, requireRole(...COLETOR), async (req, res) => {
     res.json(await registrarDivergencia(idDe(req), req.body ?? {}, ator(req), chave(req), dispositivo(req)));
+  });
+  r.post('/collector/desovas/:id/divergencias/:divergenciaId/cancelar', requireAuth, requireRole(...COLETOR), async (req, res) => {
+    if (!/^[0-9]{1,18}$/.test(req.params.divergenciaId)) throw new DomainError({ status: 404, code: 'DIVERGENCIA_NAO_ENCONTRADA', title: 'Registro não encontrado' });
+    res.json(await cancelarDivergencia(idDe(req), req.params.divergenciaId, ator(req)));
+  });
+  r.post('/collector/desovas/:id/vistoria', requireAuth, requireRole(...COLETOR), async (req, res) => {
+    res.json(await registrarPonto(idDe(req), req.body ?? {}, ator(req), dispositivo(req)));
+  });
+  r.post('/collector/desovas/:id/fotos', requireAuth, requireRole(...COLETOR), express.raw({ type: 'image/jpeg', limit: LIMITE_FOTO }), async (req, res) => {
+    const loteId = UUID.test(req.query.lote ?? '') ? req.query.lote : null;
+    res.status(201).json(await guardarFoto(idDe(req), { tipo: req.query.tipo, loteId, imagem: req.body }, ator(req), dispositivo(req)));
+  });
+  r.get('/devanning/:id/fotos/:fotoId', requireAuth, requireRole(...LEITURA), async (req, res) => {
+    if (!UUID.test(req.params.fotoId)) throw new DomainError({ status: 404, code: 'FOTO_NAO_ENCONTRADA', title: 'Foto não encontrada' });
+    const imagem = await lerFoto(idDe(req), req.params.fotoId);
+    res.set({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' }).type('image/jpeg').send(imagem);
   });
   return r;
 }

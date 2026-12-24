@@ -37,6 +37,9 @@ function handleError(error, req, res, next) {
       title: 'Corpo da requisição não é um JSON válido',
     });
   }
+  if (error.type === 'entity.too.large') {
+    return sendProblem(res, { status: 413, code: 'CONTEUDO_GRANDE_DEMAIS', title: 'Arquivo grande demais (máximo de 2 MB)' });
+  }
   console.error('Erro interno:', error);
   return sendProblem(res, {
     status: 500,
