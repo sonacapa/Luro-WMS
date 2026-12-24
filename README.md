@@ -38,6 +38,17 @@ npm run dashboard:dev # painel em http://127.0.0.1:5173
 
 O `db:seed` também carrega o cenário operacional (`db/seed/seed_operacao.sql`): 33 unidades (etiquetas L80000xxxx) em estoque, desova em andamento, 12 agendamentos (AGD-OPS-*) em todos os estados (esperando no terminal, carregando, conferido, não apareceu, retido, cancelado) e 4 travas ativas. Os horários são relativos à hora da carga.
 
+### Fluxo da desova
+
+1. **BLs:** a coordenação registra o contêiner (lacres manifestados e BLs). O sistema gera um lote de 7 dígitos por BL, que nunca se repete, e um lote novo para cada BL house na desconsolidação. Se a carga já estiver registrada ou armazenada, as etiquetas são trocadas em Coletor > Trocar etiqueta. O conferente gera e imprime as etiquetas.
+2. **Lacre:** o lacre encontrado é comparado com o manifestado. Divergente trava até a coordenação liberar com o fiscal. O rompimento só é aceito com todos os BLs etiquetados.
+3. **Conferir:** ao bipar a etiqueta, o conferente vê o BL e o lote e informa os volumes amarrados nela (padrão 1). Falta, sobra e avaria são registradas no BL. Só etiqueta registrada pode ser endereçada.
+4. **Vistoria:** 7 pontos do contêiner vazio, cada um com resposta e foto. A coordenação fecha a desova.
+
+As fotos ficam no próprio banco (`devanning_photos`).
+
+Para testar sem mexer no banco de desenvolvimento, crie uma cópia e aponte `LURO_DB_NAME` para ela.
+
 Usuários de teste (senha `Luro@Dev2026`, só para desenvolvimento): `admin.dev`, `gestor.dev`, `coord.dev`, `operador.dev`, `coletor.dev`.
 
 Stack provisória (decisão 8 da spec ainda em aberto): PostgreSQL 17 + API Express 5 + painel React 19 com Vite. Tudo em JavaScript ESM.
