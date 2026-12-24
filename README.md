@@ -31,6 +31,7 @@ npm run db:start      # sobe o PostgreSQL na porta 5433 (deixe este terminal abe
 npm run db:migrate    # aplica V001 a V007
 npm run db:seed       # dados fictícios e usuários de teste
 npm run db:test       # testes de integridade do banco
+npm run db:cenario    # remessa fictícia nova: um contêiner em cada etapa da desova, travas, avarias e agendamentos
 npm run api:test      # testes de autenticação da API
 npm run api:dev       # API em http://127.0.0.1:3000
 npm run dashboard:dev # painel em http://127.0.0.1:5173
