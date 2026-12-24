@@ -520,6 +520,17 @@ describe('início: hoje e futuros', () => {
 });
 
 describe('R-07 e R-09', () => {
+  test('busca traz o que impede mover a carga, e o resumo conta a carga sem posição', async () => {
+    const antes = (await get('/collector/resumo')).body;
+    const codigo = lpn('IMP');
+    const id = await criarUnidade(codigo, { status: 'DISPONIVEL' });
+    assert.equal((await get('/collector/resumo')).body.semPosicao, antes.semPosicao + 1);
+    const livre = (await get(`/collector/busca?q=${codigo}`)).body.itens[0];
+    assert.deepEqual([livre.impedimento, livre.volumes, livre.aguarda, livre.id], [null, 1, false, undefined]);
+    await pool.query("INSERT INTO unit_locks (unit_id, lock_type, reason, applied_by) VALUES ($1, 'BLOQ_RFB', 'teste', 'teste')", [id]);
+    assert.match((await get(`/collector/busca?q=${codigo}`)).body.itens[0].impedimento, /bloqueado/);
+  });
+
   test('busca avisa DTA vencida (modo alerta)', async () => {
     const codigo = lpn('DTV');
     const { rows } = await pool.query(

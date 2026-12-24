@@ -215,24 +215,43 @@ async function validarMovimento(client, { lpn, origem, destino }, origemObrigato
   };
 }
 
+const CARGA_SQL = `u.lpn, u.status, u.customs_regime AS regime, u.lote_codigo AS lote, ${CODIGO_CURTO_SQL} AS endereco, u.volumes::float AS volumes,
+            u.bl_number AS "houseBl", dl.consignee_name AS consignatario, u.aguarda_conferencia AS aguarda, u.active_locks_count AS travas`;
+
+// Números dos cards do coletor: carga conferida sem posição, veículos esperados hoje e veículos no terminal.
+export async function resumoDoColetor() {
+  const { rows } = await pool.query(
+    `SELECT (SELECT COUNT(*) FROM inventory_units WHERE current_slot_id IS NULL AND NOT aguarda_conferencia AND status = ANY($1::unit_status[]))::int AS "semPosicao",
+            (SELECT COUNT(*) FROM load_appointments WHERE status = 'AGENDADO'
+               AND (scheduled_window_at AT TIME ZONE 'America/Sao_Paulo')::date = (NOW() AT TIME ZONE 'America/Sao_Paulo')::date)::int AS "aguardandoHoje"`,
+    [STATUS_PARA_ENDERECAR],
+  );
+  return rows[0];
+}
+
 // Busca: LPN mostra a posição; endereço mostra o que está nela.
 export async function buscar(termo) {
   const t = normalizar(termo);
   if (!t) throw new DomainError({ status: 400, code: 'DADOS_INVALIDOS', title: 'Dados inválidos', detail: 'Informe um LPN ou endereço.' });
   const { rows: porLpn } = await pool.query(
-    `SELECT u.lpn, u.status, u.customs_regime AS regime, u.lote_codigo AS lote, ${CODIGO_CURTO_SQL} AS endereco,
-            u.active_locks_count AS travas, ds.dta_expires_at AS "dtaVence",
+    `SELECT ${CARGA_SQL}, u.id, u.active_locks_count, ds.dta_expires_at AS "dtaVence",
             (ds.dta_expires_at IS NOT NULL AND ds.dta_expires_at < (NOW() AT TIME ZONE 'America/Sao_Paulo')::date) AS "dtaVencida"
      FROM inventory_units u LEFT JOIN warehouse_slots s ON s.id = u.current_slot_id
      LEFT JOIN warehouse_racks r ON r.id = s.rack_id
      LEFT JOIN devanning_sessions ds ON ds.id = u.devanning_session_id
+     LEFT JOIN devanning_lots dl ON dl.id = u.devanning_lot_id
      WHERE u.lpn = $1`,
     [t],
   );
-  if (porLpn.length > 0) return { tipo: 'LPN', itens: porLpn };
+  if (porLpn.length > 0) {
+    const [{ id, active_locks_count: travas, ...carga }] = porLpn;
+    const impedimento = await impedimentoDaTrava(pool, { id, active_locks_count: travas });
+    return { tipo: 'LPN', itens: [{ ...carga, impedimento: impedimento?.mensagem ?? null }] };
+  }
   const { rows: porEndereco } = await pool.query(
-    `SELECT u.lpn, u.status, u.customs_regime AS regime, u.lote_codigo AS lote, ${CODIGO_CURTO_SQL} AS endereco
+    `SELECT ${CARGA_SQL}
      FROM warehouse_slots s JOIN inventory_units u ON u.current_slot_id = s.id
+     LEFT JOIN devanning_lots dl ON dl.id = u.devanning_lot_id
      LEFT JOIN warehouse_racks r ON r.id = s.rack_id
      WHERE s.slot_code = $1 OR ${CODIGO_CURTO_SQL} = $1`,
     [t],

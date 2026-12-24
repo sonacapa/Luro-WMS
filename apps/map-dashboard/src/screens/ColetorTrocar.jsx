@@ -3,6 +3,7 @@ import { confirmar } from '../components/Dialogo.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { consultarTroca, trocarEtiqueta } from '../api/coletor.js';
 import { FolhaEtiquetas } from '../components/CodigoBarras.jsx';
+import { useVoltar } from './coletor/voltar.js';
 import { mensagemDe } from './ColetorCarregamento.jsx';
 
 const descricao = (l) => [l.consignatario, l.mercadoria, l.marcas].filter(Boolean).join(' · ');
@@ -31,7 +32,7 @@ function EscolherBl({ troca, onTrocar, onCancelar }) {
       </p>
       <div className="col-troca__bls" role="group" aria-label="BL da carga">
         {troca.lotes.map((l) => (
-          <button key={l.id} type="button" className="col-card-menu" aria-pressed={l.id === loteId} onClick={() => setLoteId(l.id)}>
+          <button key={l.id} type="button" className="col-opcao" aria-pressed={l.id === loteId} onClick={() => setLoteId(l.id)}>
             <strong>BL {l.houseBl}</strong>
             <small>Lote {l.lote} · recebidos {l.contado} de {l.declarado}</small>
             <small>{descricao(l)}</small>
@@ -66,12 +67,13 @@ function NovaEtiqueta({ feita, onProxima }) {
   );
 }
 
-export function VisaoTrocar({ token, onResultado }) {
+export function VisaoTrocar({ token, bloqueado, onResultado }) {
   const [codigo, setCodigo] = useState('');
   const [troca, setTroca] = useState(null);
   const [feita, setFeita] = useState(null);
   const campo = useRef(null);
-  useEffect(() => { if (!troca && !feita) campo.current?.focus(); }, [troca, feita]);
+  useEffect(() => { if (!troca && !feita && !bloqueado) campo.current?.focus(); }, [troca, feita, bloqueado]);
+  useVoltar(Boolean(troca || feita), () => { setTroca(null); setFeita(null); });
 
   async function bipar(e) {
     e.preventDefault();
@@ -91,16 +93,15 @@ export function VisaoTrocar({ token, onResultado }) {
 
   return (
     <section className="col-conteudo" aria-label="Troca de etiqueta">
-      <h1 className="col-titulo">Trocar etiqueta</h1>
       {feita && <NovaEtiqueta feita={feita} onProxima={() => setFeita(null)} />}
       {troca && <EscolherBl troca={troca} onTrocar={trocar} onCancelar={() => setTroca(null)} />}
       {!troca && !feita && (
-        <form onSubmit={bipar}>
-          <p className="col-ajuda">Para carga de BL desconsolidado. Bipe a etiqueta antiga.</p>
-          <label className="col-campo"><span>Etiqueta antiga</span>
-            <input ref={campo} className="col-input" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={codigo} onChange={(e) => setCodigo(e.target.value)} />
+        <form className="col-passo" onSubmit={bipar}>
+          <label className="col-campo"><span>Bipe a etiqueta antiga</span>
+            <input ref={campo} className="col-input" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="Bipe ou digite" value={codigo} onChange={(e) => setCodigo(e.target.value)} />
           </label>
-          <div className="col-acoes"><button type="submit" className="col-botao" disabled={!codigo.trim()}>Continuar</button></div>
+          <p className="col-ajuda">Para carga de BL desconsolidado.</p>
+          <button type="submit" className="col-botao" disabled={!codigo.trim()}>Continuar</button>
         </form>
       )}
     </section>

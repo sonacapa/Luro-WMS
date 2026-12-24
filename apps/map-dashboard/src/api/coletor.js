@@ -2,9 +2,10 @@
 import { request } from './client.js';
 
 const novaChave = () => globalThis.crypto.randomUUID();
-const escrita = (token, caminho, corpo) =>
-  request(caminho, { method: 'POST', token, body: corpo, headers: { 'Idempotency-Key': novaChave() } });
+const escrita = (token, caminho, corpo, chave = novaChave()) =>
+  request(caminho, { method: 'POST', token, body: corpo, headers: { 'Idempotency-Key': chave } });
 
+export const resumoColetor = (token) => request('/collector/resumo', { token });
 export const listarAgendamentos = (token, periodo = 'hoje') =>
   request(`/collector/agendamentos?periodo=${periodo}`, { token });
 export const detalharAgendamento = (token, codigo) =>
@@ -31,9 +32,9 @@ export const consultarPosicao = (token, codigo) =>
 export const buscarColetor = (token, termo) =>
   request(`/collector/busca?q=${encodeURIComponent(termo)}`, { token });
 
-export const enderecarLpn = (token, { lpn, destino }) => escrita(token, '/collector/enderecamento', { lpn, destino });
-export const transferirLpn = (token, { lpn, origem, destino }) =>
-  escrita(token, '/collector/transferencia', { lpn, origem, destino });
+export const enderecarLpn = (token, { lpn, destino }, chave) => escrita(token, '/collector/enderecamento', { lpn, destino }, chave);
+export const transferirLpn = (token, { lpn, origem, destino }, chave) =>
+  escrita(token, '/collector/transferencia', { lpn, origem, destino }, chave);
 export const consultarTroca = (token, etiqueta) => request(`/collector/troca-etiqueta/${encodeURIComponent(etiqueta)}`, { token });
 export const trocarEtiqueta = (token, dados) => escrita(token, '/collector/troca-etiqueta', dados);
-export const separarEtiqueta = (token, { lpn, destino }) => escrita(token, '/collector/separacao', { lpn, destino });
+export const separarEtiqueta = (token, { lpn, destino }, chave) => escrita(token, '/collector/separacao', { lpn, destino }, chave);

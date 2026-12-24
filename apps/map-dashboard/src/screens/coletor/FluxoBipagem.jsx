@@ -1,0 +1,99 @@
+// Operação guiada: um bipe por passo. Só avança quando o servidor aceita a leitura; o último passo grava.
+import { useEffect, useRef, useState } from 'react';
+import { ApiError } from '../../api/client.js';
+import { sinal } from '../../utils/sinal.js';
+import { mensagemDe } from '../ColetorCarregamento.jsx';
+import { useVoltar } from './voltar.js';
+
+const INICIO = { indice: 0, valores: {}, dados: {} };
+
+// passos: [{ chave, rotulo, ajuda, conferir?(valor, dados) => { motivo } ou { dados }, Extra? }]
+// `bloqueado`: há um cartão de aviso aberto; ao fechar, o cursor volta para o campo.
+export function FluxoBipagem({ passos, enviar, Cartao, bloqueado, onErro }) {
+  const [fluxo, setFluxo] = useState(INICIO);
+  const [texto, setTexto] = useState('');
+  const [feito, setFeito] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const campo = useRef(null);
+  const lendo = useRef(false);
+  const vivo = useRef(true);
+  const chave = useRef(null);
+  const passo = passos[fluxo.indice];
+  const ultimo = fluxo.indice === passos.length - 1;
+
+  useEffect(() => { vivo.current = true; return () => { vivo.current = false; }; }, []);
+  useEffect(() => { if (!bloqueado) campo.current?.focus(); }, [fluxo.indice, bloqueado]);
+
+  function irPara(indice) {
+    setTexto('');
+    setFluxo((f) => ({ ...f, indice, valores: Object.fromEntries(passos.slice(0, indice).map((p) => [p.chave, f.valores[p.chave]])) }));
+  }
+  useVoltar(fluxo.indice > 0, () => { if (!lendo.current) irPara(fluxo.indice - 1); });
+
+  function negar(motivo) { sinal(false); onErro(motivo); }
+
+  // Se a rede cair, repetir a mesma leitura usa a mesma chave: o servidor não grava duas vezes.
+  async function gravar(valores) {
+    const assinatura = JSON.stringify(valores);
+    if (chave.current?.assinatura !== assinatura) chave.current = { assinatura, id: globalThis.crypto.randomUUID() };
+    try {
+      const r = await enviar(valores, chave.current.id);
+      chave.current = null;
+      if (!vivo.current) return;
+      if (r.resultado === 'ALLOW') { sinal(true); setFeito(r.mensagem); setFluxo(INICIO); return; }
+      const errado = passos.findIndex((p) => p.chave === r.campo);
+      if (errado >= 0 && errado !== fluxo.indice) irPara(errado);
+      negar(r.mensagem);
+    } catch (error) {
+      if (error instanceof ApiError) chave.current = null;
+      throw error;
+    }
+  }
+
+  async function ler(lido) {
+    const valor = lido.trim().toUpperCase();
+    if (!valor || lendo.current) return;
+    lendo.current = true;
+    setOcupado(true); setTexto(''); setFeito('');
+    try {
+      const r = passo.conferir ? await passo.conferir(valor, fluxo.dados) : {};
+      if (!vivo.current) return;
+      if (r.motivo) { negar(r.motivo); return; }
+      const valores = { ...fluxo.valores, [passo.chave]: valor };
+      if (ultimo) { await gravar(valores); return; }
+      sinal(true);
+      setFluxo({ indice: fluxo.indice + 1, valores, dados: { ...fluxo.dados, ...r.dados } });
+    } catch (error) { if (vivo.current) negar(mensagemDe(error)); } finally {
+      lendo.current = false;
+      if (vivo.current) setOcupado(false);
+    }
+  }
+  // Sugestão tocada só preenche o campo, já selecionado: um bipe por cima substitui, e Confirmar grava.
+  function sugerir(codigo) {
+    setTexto(codigo);
+    requestAnimationFrame(() => { campo.current?.focus(); campo.current?.select(); });
+  }
+
+  return (
+    <section className="col-conteudo">
+      <ol className="col-passos" aria-label={`Passo ${fluxo.indice + 1} de ${passos.length}`}>
+        {passos.map((p, i) => (
+          <li key={p.chave} aria-current={i === fluxo.indice ? 'step' : undefined} className={i < fluxo.indice ? 'col-passos__feito' : ''}>
+            <span>{i < fluxo.indice ? '✓' : i + 1}</span>{p.curto}
+          </li>
+        ))}
+      </ol>
+      {feito && <p className="col-feito" role="status">{feito}</p>}
+      {fluxo.indice > 0 && <div role="status"><Cartao dados={fluxo.dados} /></div>}
+      <form className="col-passo" onSubmit={(e) => { e.preventDefault(); ler(campo.current.value); }}>
+        <label className="col-campo"><span>{passo.rotulo}</span>
+          <input ref={campo} className="col-input" autoComplete="off" autoCapitalize="characters" spellCheck={false} readOnly={ocupado}
+            placeholder="Bipe ou digite" value={texto} onChange={(e) => setTexto(e.target.value)} />
+        </label>
+        <p className="col-ajuda">{typeof passo.ajuda === 'function' ? passo.ajuda(fluxo.dados) : passo.ajuda}</p>
+        <button type="submit" className="col-botao" disabled={!texto.trim() || ocupado}>{ocupado ? 'Conferindo…' : ultimo ? 'Confirmar' : 'Continuar'}</button>
+      </form>
+      {passo.Extra && <passo.Extra onEscolher={sugerir} />}
+    </section>
+  );
+}

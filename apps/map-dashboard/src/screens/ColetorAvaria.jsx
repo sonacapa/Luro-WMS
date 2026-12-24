@@ -1,9 +1,10 @@
 // Avaria encontrada no armazém: bipa a etiqueta e registra tipo, volumes, motivo, peso, medidas e foto, tudo obrigatório.
-import { AvisoCentral } from '../components/Dialogo.jsx';
+import { AvisoCentral, confirmar } from '../components/Dialogo.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { consultarParaAvaria, registrarAvariaNoArmazem } from '../api/avarias.js';
 import { FolhaEtiquetas } from '../components/CodigoBarras.jsx';
 import { mensagemDe } from './ColetorCarregamento.jsx';
+import { useVoltar } from './coletor/voltar.js';
 import { AVARIA_VAZIA, CamposAvaria } from './desova/FichaMarcante.jsx';
 import { Campo, EscolherFoto } from './desova/comum.jsx';
 import '../styles/usuarios.css';
@@ -19,6 +20,12 @@ function Formulario({ carga, onRegistrar, onCancelar }) {
   // Mesma chave se a rede cair e a pessoa tentar de novo: a avaria não é registrada duas vezes.
   const chave = useRef(globalThis.crypto.randomUUID());
   const n = Number(quantidade);
+  async function sair() {
+    if (enviando) return;
+    if ((foto || observacao) && !(await confirmar('Descartar os dados desta avaria?'))) return;
+    onCancelar();
+  }
+  useVoltar(true, sair);
 
   async function enviar(e) {
     e.preventDefault();
@@ -41,7 +48,7 @@ function Formulario({ carga, onRegistrar, onCancelar }) {
       <EscolherFoto rotulo="Tirar foto da avaria" foto={foto} onFoto={(f) => { setFoto(f); setErro(''); }} onErro={setErro} />
       <AvisoCentral texto={erro} onFechar={() => setErro('')} />
       <div className="usr-acoes dsv-botoes">
-        <button type="button" className="usr-btn usr-btn--secundario" onClick={onCancelar}>Cancelar</button>
+        <button type="button" className="usr-btn usr-btn--secundario" onClick={sair}>Cancelar</button>
         <button type="submit" className="usr-btn usr-btn--primario" disabled={enviando}>{enviando ? 'Enviando…' : 'Registrar'}</button>
       </div>
     </form>
@@ -63,12 +70,13 @@ function EtiquetaDosAvariados({ feita, onProxima }) {
   );
 }
 
-export function VisaoAvaria({ token, onResultado }) {
+export function VisaoAvaria({ token, bloqueado, onResultado }) {
   const [codigo, setCodigo] = useState('');
   const [carga, setCarga] = useState(null);
   const [feita, setFeita] = useState(null);
   const campo = useRef(null);
-  useEffect(() => { if (!carga && !feita) campo.current?.focus(); }, [carga, feita]);
+  useEffect(() => { if (!carga && !feita && !bloqueado) campo.current?.focus(); }, [carga, feita, bloqueado]);
+  useVoltar(Boolean(feita), () => setFeita(null));
 
   async function bipar(e) {
     e.preventDefault();
@@ -89,17 +97,16 @@ export function VisaoAvaria({ token, onResultado }) {
   }
 
   return (
-    <section className="col-conteudo" aria-label="Registro de avaria">
-      <h1 className="col-titulo">Registrar avaria</h1>
+    <section className="col-conteudo dsv" aria-label="Registro de avaria">
       {feita && <EtiquetaDosAvariados feita={feita} onProxima={() => setFeita(null)} />}
       {carga && <Formulario key={carga.etiqueta} carga={carga} onRegistrar={registrar} onCancelar={() => setCarga(null)} />}
       {!carga && !feita && (
-        <form onSubmit={bipar}>
-          <p className="col-ajuda">Para carga que já está no armazém. Bipe a etiqueta da carga avariada.</p>
-          <label className="col-campo"><span>Etiqueta</span>
-            <input ref={campo} className="col-input" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={codigo} onChange={(e) => setCodigo(e.target.value)} />
+        <form className="col-passo" onSubmit={bipar}>
+          <label className="col-campo"><span>Bipe a etiqueta da carga avariada</span>
+            <input ref={campo} className="col-input" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="Bipe ou digite" value={codigo} onChange={(e) => setCodigo(e.target.value)} />
           </label>
-          <div className="col-acoes"><button type="submit" className="col-botao" disabled={!codigo.trim()}>Continuar</button></div>
+          <p className="col-ajuda">Para carga que já está no armazém. Na desova, registre a avaria na própria Desova.</p>
+          <button type="submit" className="col-botao" disabled={!codigo.trim()}>Continuar</button>
         </form>
       )}
     </section>

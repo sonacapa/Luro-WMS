@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { DomainError } from '../http/problem.js';
 import { requireAuth } from '../auth/middleware.js';
 import { requireRole } from '../auth/roles.js';
-import { buscar, consultarPosicao, enderecamento, listarQuadras, sugerirPosicoes, transferencia } from '../coletor/service.js';
+import { buscar, consultarPosicao, enderecamento, listarQuadras, resumoDoColetor, sugerirPosicoes, transferencia } from '../coletor/service.js';
 import { separarEtiqueta } from '../coletor/separacao.js';
 import {
   agendamentosDoDia, coletarEtiqueta, detalheAgendamento, etiquetasPendentesDoLote, iniciarCarregamento, lotesDoAgendamento,
@@ -47,6 +47,11 @@ function codigoAgendamento(valor) {
 export function coletorRouter() {
   const router = Router();
   const proteger = [requireAuth, requireRole(...PAPEIS_COLETOR)];
+
+  router.get('/collector/resumo', ...proteger, async (req, res) => {
+    const [resumo, terminal] = await Promise.all([resumoDoColetor(), veiculosNoTerminal()]);
+    res.json({ ...resumo, noTerminal: terminal.length });
+  });
 
   router.get('/collector/agendamentos', ...proteger, async (req, res) => {
     res.json(await agendamentosDoDia(req.query.periodo === 'futuros' ? 'futuros' : 'hoje'));
