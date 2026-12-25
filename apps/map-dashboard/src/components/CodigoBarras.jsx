@@ -1,47 +1,52 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { largurasCode128, matrizQr } from '../utils/codigosEtiqueta.js';
 
-// Código de barras Code 39 em SVG (lido por padrão nos coletores Zebra). Suporta 0-9, A-Z e '-'.
-// Cada caractere tem 9 elementos (barra/espaço alternados): n = estreito, w = largo. Início e fim com '*'.
-const PADROES = {
-  0: 'nnnwwnwnn', 1: 'wnnwnnnnw', 2: 'nnwwnnnnw', 3: 'wnwwnnnnn', 4: 'nnnwwnnnw', 5: 'wnnwwnnnn', 6: 'nnwwwnnnn',
-  7: 'nnnwnnwnw', 8: 'wnnwnnwnn', 9: 'nnwwnnwnn', A: 'wnnnnwnnw', B: 'nnwnnwnnw', C: 'wnwnnwnnn', D: 'nnnnwwnnw',
-  E: 'wnnnwwnnn', F: 'nnwnwwnnn', G: 'nnnnnwwnw', H: 'wnnnnwwnn', I: 'nnwnnwwnn', J: 'nnnnwwwnn', K: 'wnnnnnnww',
-  L: 'nnwnnnnww', M: 'wnwnnnnwn', N: 'nnnnwnnww', O: 'wnnnwnnwn', P: 'nnwnwnnwn', Q: 'nnnnnnwww', R: 'wnnnnnwwn',
-  S: 'nnwnnnwwn', T: 'nnnnwnwwn', U: 'wwnnnnnnw', V: 'nwwnnnnnw', W: 'wwwnnnnnn', X: 'nwnnwnnnw', Y: 'wwnnwnnnn',
-  Z: 'nwwnwnnnn', '-': 'nwnnnnwnw', '*': 'nwnnwnwnn',
-};
-const ESTREITO = 2;
-const LARGO = 5;
+// Margem branca obrigatória em volta de cada código, em módulos (10 no Code 128, 4 no QR).
+const MARGEM_BARRAS = 10;
+const MARGEM_QR = 4;
 
+// Código de barras Code 128 em SVG.
 export function CodigoBarras({ valor, altura = 70 }) {
-  const texto = `*${String(valor).toUpperCase()}*`;
   const barras = [];
-  let x = 10;
-  for (const ch of texto) {
-    const padrao = PADROES[ch];
-    if (!padrao) continue;
-    [...padrao].forEach((e, i) => {
-      const largura = e === 'w' ? LARGO : ESTREITO;
-      if (i % 2 === 0) barras.push(<rect key={`${x}`} x={x} y={0} width={largura} height={altura} />);
-      x += largura;
-    });
-    x += ESTREITO;
-  }
+  let x = MARGEM_BARRAS;
+  largurasCode128(String(valor).toUpperCase()).forEach((largura, i) => {
+    if (i % 2 === 0) barras.push(<rect key={x} x={x} y={0} width={largura} height={altura} />);
+    x += largura;
+  });
+  const total = x + MARGEM_BARRAS;
   return (
-    <svg viewBox={`0 0 ${x + 10} ${altura}`} width="100%" height={altura} role="img" aria-label={`Código de barras ${valor}`} preserveAspectRatio="none">
-      <rect x="0" y="0" width={x + 10} height={altura} fill="#fff" />
+    <svg viewBox={`0 0 ${total} ${altura}`} width="100%" height={altura} role="img" aria-label={`Código de barras ${valor}`} preserveAspectRatio="none" shapeRendering="crispEdges">
+      <rect x="0" y="0" width={total} height={altura} fill="#fff" />
       <g fill="#000">{barras}</g>
     </svg>
   );
 }
 
-// Etiqueta de volume pronta para imprimir (texto legível + código de barras).
+// QR Code em SVG, com o mesmo conteúdo do código de barras.
+export function CodigoQr({ valor }) {
+  const matriz = matrizQr(String(valor).toUpperCase());
+  const lado = matriz.length + MARGEM_QR * 2;
+  const desenho = matriz.flatMap((linha, y) => linha.map((preto, x) => (preto ? `M${x + MARGEM_QR} ${y + MARGEM_QR}h1v1h-1z` : ''))).join('');
+  return (
+    <svg className="etiqueta-impressao__qr" viewBox={`0 0 ${lado} ${lado}`} role="img" aria-label={`QR Code ${valor}`} shapeRendering="crispEdges">
+      <rect width={lado} height={lado} fill="#fff" />
+      <path d={desenho} fill="#000" />
+    </svg>
+  );
+}
+
+// Etiqueta de volume pronta para imprimir (modelo EAC-01: texto legível, Code 128 e QR Code).
 function EtiquetaVolume({ etiqueta, conteiner }) {
   return (
     <div className="etiqueta-impressao">
-      <div className="etiqueta-impressao__lpn">{etiqueta.etiqueta}</div>
-      <CodigoBarras valor={etiqueta.etiqueta} altura={60} />
+      <div className="etiqueta-impressao__codigos">
+        <div>
+          <div className="etiqueta-impressao__lpn">{etiqueta.etiqueta}</div>
+          <CodigoBarras valor={etiqueta.etiqueta} altura={60} />
+        </div>
+        <CodigoQr valor={etiqueta.etiqueta} />
+      </div>
       <div className="etiqueta-impressao__info">
         <span>Lote: <b>{etiqueta.lote}</b></span>
         <span>Volumes: <b>{etiqueta.aguardaConferencia ? '______' : etiqueta.volumes}</b></span>

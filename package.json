@@ -10,9 +10,9 @@
     "db:cenario": "node infra/db/cenario.mjs",
     "db:test": "node infra/db/test.mjs",
     "api:dev": "node apps/api/src/server.js",
-    "api:test": "node --test --test-concurrency=1 apps/api/test/auth.test.js apps/api/test/tv.test.js apps/api/test/layout.test.js apps/api/test/import.test.js apps/api/test/mapa.test.js apps/api/test/salvar.test.js apps/api/test/usuarios.test.js apps/api/test/coletor.test.js apps/api/test/travas.test.js apps/api/test/agendamentos.test.js apps/api/test/desova.test.js apps/api/test/dossie.test.js",
+    "api:test": "node --test --test-concurrency=1 apps/api/test/auth.test.js apps/api/test/tv.test.js apps/api/test/layout.test.js apps/api/test/import.test.js apps/api/test/mapa.test.js apps/api/test/salvar.test.js apps/api/test/usuarios.test.js apps/api/test/coletor.test.js apps/api/test/travas.test.js apps/api/test/agendamentos.test.js apps/api/test/desova.test.js apps/api/test/avaria.test.js apps/api/test/dossie.test.js",
     "dashboard:dev": "npm run dev -w apps/map-dashboard",
-    "dashboard:test": "node --test apps/map-dashboard/test/format.test.js apps/map-dashboard/test/carga.test.js apps/map-dashboard/test/tv-painel.test.js apps/map-dashboard/test/layout-geometry.test.js apps/map-dashboard/test/editor/geo.test.mjs apps/map-dashboard/test/editor/model.test.mjs apps/map-dashboard/test/editor/cena3d.test.mjs apps/map-dashboard/test/editor/estoque.test.mjs apps/map-dashboard/test/editor/filtro.test.mjs apps/map-dashboard/test/editor/armazem10k.test.mjs",
+    "dashboard:test": "node --test apps/map-dashboard/test/format.test.js apps/map-dashboard/test/codigos-etiqueta.test.js apps/map-dashboard/test/carga.test.js apps/map-dashboard/test/tv-painel.test.js apps/map-dashboard/test/layout-geometry.test.js apps/map-dashboard/test/editor/geo.test.mjs apps/map-dashboard/test/editor/model.test.mjs apps/map-dashboard/test/editor/cena3d.test.mjs apps/map-dashboard/test/editor/estoque.test.mjs apps/map-dashboard/test/editor/filtro.test.mjs apps/map-dashboard/test/editor/armazem10k.test.mjs",
     "armazem:10k": "node infra/db/gerar-armazem.mjs && node infra/db/carregar-armazem-10k.mjs"
   },
   "engines": {

@@ -232,6 +232,8 @@ a:focus-visible {
 .folha-etiquetas { display: none; }
 .etiqueta-impressao { display: grid; gap: 4px; background: #fff; color: #000; }
 .etiqueta-impressao__lpn { font-size: 28px; line-height: 1.1; font-weight: 800; letter-spacing: 0.08em; text-align: center; font-family: "Courier New", monospace; }
+.etiqueta-impressao__codigos { display: grid; grid-template-columns: 1fr 2.4cm; align-items: center; gap: 4px; }
+.etiqueta-impressao__qr { display: block; width: 100%; }
 .etiqueta-impressao__info { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 10px; font-size: 12px; line-height: 1.25; }
 .etiqueta-impressao__info span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .etiqueta-impressao__cliente { grid-column: 1 / -1; }
