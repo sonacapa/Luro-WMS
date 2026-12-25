@@ -14,6 +14,8 @@ const CARREGAMENTO = { AGENDADO: 'agendado', NO_PATIO: 'no terminal', EM_DOCA: '
 function detalhe(e) {
   const d = e.detalhes ?? {};
   if (e.acao === 'STATUS_CHANGED') return `${situacao(d.from)} → ${situacao(d.to)}`;
+  // Na saída a posição de destino repete a de origem: a carga só deixou o lugar.
+  if (e.acao.startsWith('MOVIMENTO_') && d.de && d.de === d.para) return `saiu de ${d.de}`;
   if (e.acao.startsWith('MOVIMENTO_')) return `${d.de ?? '—'} → ${d.para ?? '—'}`;
   if (e.acao === 'INSERT' || e.acao === 'UPDATE') return `${d.lock_type ?? ''}${d.is_active === false ? ' (baixada)' : ''}`;
   if (e.acao === 'AVARIA_NO_ARMAZEM') return `${d.volumes} volume(s), ${d.peso} kg: ${d.motivo}`;

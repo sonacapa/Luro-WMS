@@ -1,7 +1,7 @@
 // Etapa 1: o que foi manifestado (lacres, BLs e lote de cada BL) e as etiquetas, geradas antes de abrir o contêiner.
 import { useState } from 'react';
 import { gerarEtiquetasDosLotes } from '../../api/desova.js';
-import { NOME_PEDIDO } from './FichaMarcante.jsx';
+import { NOME_EMBALAGEM, NOME_PEDIDO } from './FichaMarcante.jsx';
 import { Dados, faltaEtiquetar, kg } from './comum.jsx';
 
 const MADEIRA = { true: 'Sim', false: 'Não' };
@@ -12,7 +12,7 @@ function CartaoBl({ lote, porEtiqueta, onPorEtiqueta, editavel, onImprimir }) {
     <article className="usr-card dsv-bl">
       <div className="dsv-item__linha">
         <span><small>Lote</small><strong className="dsv-codigo">{lote.lote}</strong></span>
-        <span className="dsv-direita"><small>Manifestado</small><strong>{lote.declarado} {lote.especie.toLowerCase()}</strong></span>
+        <span className="dsv-direita"><small>Manifestado</small><strong>{lote.declarado} {(NOME_EMBALAGEM[lote.especie] ?? lote.especie).toLowerCase()}</strong></span>
       </div>
       <p className="dsv-bl__sub"><b>BL {lote.houseBl}</b> · {lote.regime}<br />{lote.consignatario}{lote.desconsolidadoDe && <><br />Desconsolidado do BL {lote.desconsolidadoDe}</>}</p>
       {lote.pendencias.length > 0 && <p className="usr-aviso usr-aviso--erro">Lote pendente: solicitado {lote.pendencias.map((p) => NOME_PEDIDO[p]).join(' e ')}</p>}

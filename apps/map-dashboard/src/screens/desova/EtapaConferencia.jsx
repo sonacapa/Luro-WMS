@@ -110,7 +110,7 @@ function DetalheBl(props) {
         <span className="dsv-item__linha"><span>Lote {lote.lote}</span><SeloBl desova={desova} lote={lote} /></span>
         <progress max={lote.declarado} value={Math.min(lote.contado, lote.declarado)}>{lote.contado}</progress>
       </div>
-      <p className="dsv-bl__sub">{[lote.consignatario, lote.regime, lote.mercadoria, lote.especie].filter(Boolean).join(' · ')}</p>
+      <p className="dsv-bl__sub">{[lote.consignatario, lote.regime, lote.mercadoria, NOME_EMBALAGEM[lote.especie] ?? lote.especie].filter(Boolean).join(' · ')}</p>
       {lote.pendencias.length > 0 && <p className="usr-aviso usr-aviso--erro">Lote pendente: solicitado {lote.pendencias.map((p) => NOME_PEDIDO[p]).join(' e ')}</p>}
       {lote.pendencias.length > 0 && <FotoCampo token={token} desova={desova} tipo="IDENTIFICACAO" loteId={lote.id} rotulo="não identificada" onFeito={onFoto} onErro={onErro} />}
       {semFoto && <p className="dsv-nota dsv-erro">Falta a foto da carga deste BL.</p>}
