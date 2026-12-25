@@ -2,3 +2,5 @@
 import { request } from './client.js';
 
 export const lerDossie = (token) => request('/dossie', { token });
+
+export const lerApresentacao = (token) => request('/dossie/apresentacao', { token });

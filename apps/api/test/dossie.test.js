@@ -1,6 +1,7 @@
 // Dossiê do sistema: só o ADM lê. Outros perfis recebem 403 e sem token recebe 401.
 import argon2 from 'argon2';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { after, before, describe, test } from 'node:test';
 import { createApp } from '../src/app.js';
 import { pool } from '../src/db.js';
@@ -31,9 +32,9 @@ async function tokenDe(login) {
   return (await r.json()).token;
 }
 
-async function lerDossie(token) {
+async function lerDossie(token, caminho = '/dossie') {
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
-  const r = await fetch(`${base}/api/v1/dossie`, { headers });
+  const r = await fetch(`${base}/api/v1${caminho}`, { headers });
   return { status: r.status, body: await r.json().catch(() => null) };
 }
 
@@ -55,6 +56,7 @@ describe('Dossiê do sistema', () => {
   test('sem token recebe 401', async () => {
     const { status } = await lerDossie(null);
     assert.equal(status, 401);
+    assert.equal((await lerDossie(null, '/dossie/apresentacao')).status, 401);
   });
 
   for (const role of ['OPERADOR', 'GESTOR', 'COORDENADOR', 'COLETOR', 'AUDITOR']) {
@@ -63,8 +65,24 @@ describe('Dossiê do sistema', () => {
       const { status, body } = await lerDossie(token);
       assert.equal(status, 403);
       assert.equal(body.code, 'PERFIL_SEM_PERMISSAO');
+      assert.equal((await lerDossie(token, '/dossie/apresentacao')).status, 403);
     });
   }
+
+  test('ADM recebe a apresentação, com imagem existente e sem dado interno', async () => {
+    const token = await tokenDe(await criarUsuarioBanco('ADMIN'));
+    const { status, body } = await lerDossie(token, '/dossie/apresentacao');
+    assert.equal(status, 200);
+    assert.ok(body.slides.length > 0);
+    assert.equal(new Set(body.slides.map((s) => s.id)).size, body.slides.length);
+    for (const slide of body.slides) {
+      assert.ok(slide.titulo && slide.nota, slide.id);
+      if (!slide.imagem) continue;
+      assert.ok(slide.alt, slide.id);
+      assert.ok(existsSync(new URL(`../../map-dashboard/public${slide.imagem}`, import.meta.url)), slide.imagem);
+    }
+    assert.doesNotMatch(JSON.stringify(body), /microled|m³|\.dev\b|Luro@/i);
+  });
 
   test('ADM recebe o conteúdo com seções e indicadores', async () => {
     const token = await tokenDe(await criarUsuarioBanco('ADMIN'));

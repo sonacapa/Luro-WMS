@@ -4,6 +4,6 @@
   "outputDirectory": "apps/map-dashboard/dist",
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index" },
-    { "source": "/((?!assets/|layout-editor/|brand/).*)", "destination": "/index.html" }
+    { "source": "/((?!assets/|layout-editor/|brand/|apresentacao/).*)", "destination": "/index.html" }
   ]
 }

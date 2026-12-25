@@ -1,8 +1,10 @@
-// Dossiê do sistema: resumo, o que já foi feito, pendências, decisões em aberto e próximos passos. Só ADM.
-import { useEffect, useState } from 'react';
+// Dossiê do sistema (só ADM): a pessoa escolhe entre ler o dossiê (feito, pendências, decisões) e abrir a apresentação.
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Cabecalho } from '../components/Cabecalho.jsx';
 import { ApiError } from '../api/client.js';
 import { lerDossie } from '../api/dossie.js';
+import { useVoltar } from '../utils/voltar.js';
+import { ApresentacaoScreen } from './ApresentacaoScreen.jsx';
 import '../styles/dossie.css';
 
 const NIVEIS = {
@@ -54,7 +56,25 @@ function Conteudo({ dossie }) {
   );
 }
 
-export function DossieScreen({ session, onBack, onSessionExpired }) {
+const OPCOES = [
+  { id: 'dossie', titulo: 'Ver o dossiê', texto: 'O que já foi feito, o que falta e as decisões em aberto. Uso interno.' },
+  { id: 'apresentacao', titulo: 'Ver a apresentação', texto: 'O sistema em telas, do contêiner ao caminhão. Para mostrar a outras empresas.' },
+];
+
+function Escolha({ onEscolher, ultima }) {
+  return (
+    <div className="dss-escolha">
+      {OPCOES.map((o) => (
+        <button key={o.id} type="button" className="dss-opcao" autoFocus={o.id === ultima} onClick={() => onEscolher(o.id)}>
+          <strong>{o.titulo}</strong>
+          <span>{o.texto}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Leitura({ session, onSessionExpired }) {
   const [dossie, setDossie] = useState(null);
   const [erro, setErro] = useState('');
 
@@ -70,13 +90,27 @@ export function DossieScreen({ session, onBack, onSessionExpired }) {
     return () => { ativo = false; };
   }, [session.token, onSessionExpired]);
 
+  if (erro) return <p className="dss-erro" role="alert">{erro}</p>;
+  if (!dossie) return <p className="dss-carregando" aria-busy="true">Carregando…</p>;
+  return <Conteudo dossie={dossie} />;
+}
+
+export function DossieScreen({ session, onBack, onSessionExpired }) {
+  const [aberto, setAberto] = useState(null);
+  // Ao voltar, o foco fica no cartão que estava aberto.
+  const [ultima, setUltima] = useState(null);
+  const corpo = useRef(null);
+  const fechar = useCallback(() => setAberto(null), []);
+  const abrir = (id) => { setUltima(id); setAberto(id); };
+  useEffect(() => { if (aberto === 'dossie') corpo.current.focus(); }, [aberto]);
+  useVoltar(aberto !== null, fechar, 0);
+
+  if (aberto === 'apresentacao') return <ApresentacaoScreen session={session} onFechar={fechar} onSessionExpired={onSessionExpired} />;
   return (
     <div className="dss">
       <Cabecalho titulo="Dossiê do sistema" subtitulo="Estado do LuRo WMS" onSair={onBack} />
-      <main className="dss-corpo">
-        {erro && <p className="dss-erro" role="alert">{erro}</p>}
-        {!erro && !dossie && <p className="dss-carregando" aria-busy="true">Carregando…</p>}
-        {dossie && <Conteudo dossie={dossie} />}
+      <main className="dss-corpo" ref={corpo} tabIndex={-1}>
+        {aberto === 'dossie' ? <Leitura session={session} onSessionExpired={onSessionExpired} /> : <Escolha onEscolher={abrir} ultima={ultima} />}
       </main>
     </div>
   );
