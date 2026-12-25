@@ -49,6 +49,14 @@
         <button type="button" id="gerarEstoque">Gerar estoque de exemplo</button>
       </section>
 
+      <section class="cartao" aria-label="Arquivo do layout">
+        <h2>Arquivo do layout</h2>
+        <p class="ajuda">Exporta o layout em JSON. O coordenador exporta e envia ao administrador. O administrador importa e clica em Salvar layout para gravar no banco.</p>
+        <button type="button" id="exportarJson">Exportar JSON</button>
+        <button type="button" id="importarJson">Importar JSON</button>
+        <input type="file" id="arquivoJson" accept="application/json,.json" hidden />
+      </section>
+
       <form id="formRua" class="cartao" autocomplete="off">
         <h2>Nova rua</h2>
         <label>Nome

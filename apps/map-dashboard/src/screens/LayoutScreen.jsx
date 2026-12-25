@@ -1,7 +1,7 @@
 // Tela de layout (spec, seção 9.4).
 // Coordenador e admin editam com o editor de layout, adaptado da base warehouse_layout_editor (MIT; ver public/layout-editor/NOTICE.md).
 // Os outros perfis veem o mapa somente leitura, a partir da API.
-// Limitação atual: o editor guarda o layout no navegador (localStorage), não no banco. Ainda não está ligado à API.
+// O editor abre o último layout salvo no banco (/layout/atual) e grava por /layout/salvar. Também exporta e importa JSON.
 import { Cabecalho } from '../components/Cabecalho.jsx';
 import { AvisoCentral } from '../components/Dialogo.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';

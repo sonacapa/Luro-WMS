@@ -15,6 +15,8 @@ import {
 } from './estoque.js';
 
 const STORAGE_KEY = 'luro.layout.v1';
+// Mesmo limite do servidor (2 MB), para recusar o arquivo antes de ler.
+const TAMANHO_MAXIMO_IMPORTACAO = 2 * 1024 * 1024;
 const HISTORY_LIMIT = 50;
 const ZOOM_MIN = 0.5; // permite ver o armazém inteiro (10 mil posições)
 const ZOOM_MAX = 200;
@@ -1370,6 +1372,40 @@ async function salvarLayoutNoBanco() {
   }
 }
 
+// Baixa o layout atual como arquivo JSON (formato versao 1, o mesmo que o banco guarda).
+function exportarJson() {
+  const arquivo = new Blob([exportLayout(estado.layout)], { type: 'application/json' });
+  const url = URL.createObjectURL(arquivo);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `layout-luro-${new Date().toISOString().slice(0, 10)}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+  avisar('Layout exportado em JSON.');
+}
+
+// Lê um JSON exportado e põe no editor (com Ctrl+Z). Não grava no banco: quem grava é o botão Salvar layout.
+async function importarJson(evento) {
+  const arquivo = evento.target.files?.[0];
+  evento.target.value = '';
+  if (!arquivo) return;
+  if (arquivo.size > TAMANHO_MAXIMO_IMPORTACAO) {
+    avisar('Arquivo grande demais (máximo de 2 MB).', true);
+    return;
+  }
+  try {
+    const layout = parseLayout(await arquivo.text());
+    registrarHistorico();
+    estado.selecao = null;
+    aplicar(layout, { gravar: false });
+    salvarAgora();
+    enquadrar();
+    avisar('Layout importado. Confira e clique em Salvar layout para gravar no banco.');
+  } catch (erro) {
+    avisar(`Não foi possível importar: ${erro.message}`, true);
+  }
+}
+
 // Grava o estoque de exemplo no banco (ADM). Só cria se ainda não existir.
 async function gerarEstoqueNoBanco() {
   if (!estado.tokenPainel) {
@@ -1445,6 +1481,9 @@ function ligarEventos() {
   $('visualizar').addEventListener('click', () => alternarDesenho(false));
   $('criarExemplo').addEventListener('click', criarExemploNoBanco);
   $('salvarLayout').addEventListener('click', salvarLayoutNoBanco);
+  $('exportarJson').addEventListener('click', exportarJson);
+  $('importarJson').addEventListener('click', () => $('arquivoJson').click());
+  $('arquivoJson').addEventListener('change', importarJson);
   $('gerarEstoque').addEventListener('click', gerarEstoqueNoBanco);
   document.querySelectorAll('.ferramenta').forEach((b) => {
     b.addEventListener('click', () => definirFerramenta(b.dataset.ferramenta));
