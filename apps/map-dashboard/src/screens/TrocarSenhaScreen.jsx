@@ -1,8 +1,10 @@
 // Troca de senha própria. Aparece no primeiro acesso (senha temporária) e pode ser aberta a qualquer momento.
+import { Cabecalho } from '../components/Cabecalho.jsx';
 import { AvisoCentral } from '../components/Dialogo.jsx';
 import { useState } from 'react';
 import { ApiError } from '../api/client.js';
 import { trocarMinhaSenha } from '../api/usuarios.js';
+import { LuRoLogo } from '../components/LuRoLogo.jsx';
 import '../styles/usuarios.css';
 
 const MIN_LENGTH = 10;
@@ -41,11 +43,12 @@ export function TrocarSenhaScreen({ token, obrigatoria = false, onDone, onCancel
   }
 
   return (
+    <>
+    {!obrigatoria && <Cabecalho titulo="Trocar senha" onSair={onCancel} />}
     <main className="usr-page usr-page--estreita">
+      {obrigatoria && <LuRoLogo variant="login" />}
       <form className="usr-card usr-form-troca" onSubmit={enviar} autoComplete="off">
-        <h1 style={{ margin: 0, fontSize: '1.4rem' }}>
-          {obrigatoria ? 'Crie a sua senha' : 'Trocar senha'}
-        </h1>
+        {obrigatoria && <h1 style={{ margin: 0, fontSize: '1.4rem' }}>Crie a sua senha</h1>}
         {obrigatoria && (
           <p className="usr-aviso usr-aviso--info" role="status">
             Você entrou com uma senha temporária. Escolha uma senha nova para continuar.
@@ -71,5 +74,6 @@ export function TrocarSenhaScreen({ token, obrigatoria = false, onDone, onCancel
         </div>
       </form>
     </main>
+    </>
   );
 }

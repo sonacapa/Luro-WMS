@@ -498,10 +498,13 @@ function enquadrar() {
   const altura = Math.max(...ys) - Math.min(...ys) + 2 * margem;
   const { largura: telaL, altura: telaA } = tamanhoCanvas();
   const zoom = Math.min(telaL / largura, telaA / altura, ZOOM_MAX);
+  // Armazém comprido em tela estreita: em vez de uma faixa ilegível, mostra o começo dele em tamanho de leitura. Arrastar mostra o resto.
+  const leitura = Math.min((telaA * 0.7) / altura, ZOOM_MAX);
+  const comecar = telaL < 600 && leitura > zoom * 2;
   estado.camera = {
-    cx: (Math.max(...xs) + Math.min(...xs)) / 2,
+    cx: comecar ? Math.min(...xs) - margem + telaL / leitura / 2 : (Math.max(...xs) + Math.min(...xs)) / 2,
     cy: (Math.max(...ys) + Math.min(...ys)) / 2,
-    zoom: Math.max(ZOOM_MIN, zoom),
+    zoom: Math.max(ZOOM_MIN, comecar ? leitura : zoom),
   };
   agendarDesenho();
 }

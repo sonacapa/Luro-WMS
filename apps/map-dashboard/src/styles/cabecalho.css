@@ -12,7 +12,18 @@
 .cab__abas { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-bottom: 1px solid var(--border); }
 .cab__abas button { min-height: 44px; border: 0; border-bottom: 4px solid transparent; background: none; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
 .cab__abas button[aria-current='page'] { border-color: var(--navy); color: var(--navy); }
+.cab__marca { flex: none; display: flex; align-items: center; padding-right: 0.8rem; border-right: 1px solid var(--border); }
+.cab__icone, .cab__marca span { display: none; }
 @media (max-width: 700px) {
-  .cab__consultas { flex-basis: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
-  .cab__consultas button { min-height: 44px; padding: 0 0.3rem; font-size: 0.9rem; }
+  .cab { gap: 0.4rem 0.5rem; padding: 0.4rem 0.6rem; }
+  .cab__voltar { display: grid; place-content: center; justify-items: center; width: 52px; padding: 0; font-size: 0.75rem; line-height: 1.1; }
+  .cab__voltar span { font-size: 1.2rem; }
+  .cab__marca { gap: 0.25rem; padding-right: 0.5rem; }
+  .cab__logo { display: none; }
+  .cab__icone, .cab__marca span { display: block; }
+  .cab__marca span { font-size: 0.8rem; line-height: 1.1; font-weight: 800; color: var(--navy); }
+  .cab__titulo h1 { font-size: 1.05rem; }
+  .cab__acoes button { padding: 0 0.8rem; }
+  .cab__acoes--varias { flex-basis: 100%; }
+  .cab__acoes--varias button { flex: 1; min-height: 44px; }
 }

@@ -13,6 +13,7 @@ import { RastreioScreen } from './screens/RastreioScreen.jsx';
 import { RegistroScreen } from './screens/RegistroScreen.jsx';
 import { DesovaScreen } from './screens/DesovaScreen.jsx';
 import { useVoltarDoAparelho } from './utils/voltar.js';
+import { useTituloDaAba } from './utils/titulo.js';
 import { LuRoLogo } from './components/LuRoLogo.jsx';
 
 const ROLE_LABELS = {
@@ -58,6 +59,19 @@ function roleLabel(role) {
   return ROLE_LABELS[role] ?? role;
 }
 
+// Desenhos de traço único, 24 x 24.
+const ICONES = {
+  layout: 'M3 21V8l9-5 9 5v13M7 21v-9h10v9M7 16.500h10',
+  coletor: 'M7 2.500h10v19H7zM10 6h4M10 10v4M12 10v4M14 10v4M11 18h2',
+  desova: 'M2.500 7h19v11h-19zM6.500 10v5M10 10v5M14 7v11M17.500 11.500v2',
+  tv: 'M2.500 4h19v13h-19zM8 21h8M7 13.500v-3M12 13.500v-6M17 13.500v-4',
+  agenda: 'M4 5h16v16H4zM4 10h16M8 2.500V7M16 2.500V7M8.500 15.500l2.500 2.500 4.500-4.500',
+  usuarios: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a7 7 0 0 1 14 0v1M16 3.500a4 4 0 0 1 0 7M18.500 14.500A7 7 0 0 1 22 20.500V21',
+  senha: 'M5 11h14v10H5zM8 11V7.500a4 4 0 0 1 8 0V11M12 15v2.500',
+  sair: 'M14 4H5v16h9M10 12h11m0 0-4-4m4 4-4 4',
+};
+const Icone = ({ d }) => <svg className="icone" viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
+
 function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, onOpenPassword, onOpenColetor, onOpenAgendamentos, onOpenDesovas }) {
   const role = session.user.role;
 
@@ -69,72 +83,34 @@ function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, on
     }
   }
 
-  return (
-    <div className="shell">
-      <header className="topbar">
-        <div className="brand">
-          <LuRoLogo variant="header" />
-        </div>
-        <div className="topbar__user">
-          <span>{session.user.fullName}</span>
-          <span className="topbar__role">{roleLabel(role)}</span>
-          <button type="button" className="ghost-button" onClick={onOpenPassword}>
-            Trocar senha
-          </button>
-          <button type="button" className="ghost-button" onClick={handleLogout}>
-            Sair
-          </button>
-        </div>
-      </header>
+  useTituloDaAba('Início');
+  const cards = [
+    LAYOUT_VIEWERS.includes(role) && ['Layout do armazém', 'Mapa, ocupação, busca de lotes, travas, rastreio e registro de ações.', ICONES.layout, onOpenLayout],
+    COLETOR_USERS.includes(role) && ['Coletor', 'Armazenar, transferir, separar, carregar e buscar.', ICONES.coletor, onOpenColetor],
+    COLETOR_USERS.includes(role) && ['Desova', 'Etiquetas, lacre, conferência e vistoria dos contêineres liberados.', ICONES.desova, onOpenDesovas],
+    TV_OPENERS.includes(role) && ['Modo TV', 'Carregamentos e desovas do dia, para o galpão.', ICONES.tv, onOpenTv],
+    [...AGENDA_USERS, 'DOCUMENTACAO'].includes(role) && ['Agendamentos', DOCUMENTACAO_USERS.includes(role) ? 'Liberar contêineres para desova e agendar carregamentos.' : 'Carregamentos agendados e situação de cada um.', ICONES.agenda, onOpenAgendamentos],
+    role === 'ADMIN' && ['Usuários', 'Cadastro, perfis e senhas.', ICONES.usuarios, onOpenUsers],
+  ].filter(Boolean);
 
-      <main className="painel-home">
-        <section className="painel-home__boas-vindas">
-          <h1>Olá, {session.user.fullName.split(' ')[0]}</h1>
-          <p>Escolha um módulo para começar.</p>
-        </section>
-        <div className="painel-home__grade">
-          {LAYOUT_VIEWERS.includes(role) && (
-            <button type="button" className="modulo" onClick={onOpenLayout}>
-              <span className="modulo__icone" aria-hidden="true">▦</span>
-              <strong>Layout do armazém</strong>
-              <span>Mapa, ocupação, busca de lotes, travas, rastreio e registro de ações.</span>
+  return (
+    <div className="inicio">
+      <header className="inicio__topo">
+        <LuRoLogo variant="header" />
+        <p className="inicio__pessoa"><strong>{session.user.fullName}</strong><small>{roleLabel(role)}</small></p>
+        <button type="button" className="ghost-button" aria-label="Trocar senha" onClick={onOpenPassword}><Icone d={ICONES.senha} /><span>Trocar senha</span></button>
+        <button type="button" className="ghost-button" aria-label="Sair" onClick={handleLogout}><Icone d={ICONES.sair} /><span>Sair</span></button>
+      </header>
+      <main className="inicio__corpo">
+        <h1>Olá, {session.user.fullName.split(' ')[0]}. <span>O que você vai fazer?</span></h1>
+        <div className={`inicio__grade inicio__grade--${cards.length}`}>
+          {cards.map(([nome, texto, icone, abrir]) => (
+            <button key={nome} type="button" className="modulo" onClick={abrir}>
+              <Icone d={icone} />
+              <strong>{nome}</strong>
+              <span>{texto}</span>
             </button>
-          )}
-          {COLETOR_USERS.includes(role) && (
-            <button type="button" className="modulo" onClick={onOpenColetor}>
-              <span className="modulo__icone" aria-hidden="true">⌁</span>
-              <strong>Coletor</strong>
-              <span>Armazenar, transferir, separar, carregar e buscar.</span>
-            </button>
-          )}
-          {COLETOR_USERS.includes(role) && (
-            <button type="button" className="modulo" onClick={onOpenDesovas}>
-              <span className="modulo__icone" aria-hidden="true">⬚</span>
-              <strong>Desova</strong>
-              <span>Contêineres liberados: etiquetas, lacre, conferência e vistoria do contêiner.</span>
-            </button>
-          )}
-          {TV_OPENERS.includes(role) && (
-            <button type="button" className="modulo" onClick={onOpenTv}>
-              <span className="modulo__icone" aria-hidden="true">▣</span>
-              <strong>Modo TV</strong>
-              <span>Indicadores dos carregamentos do dia para o galpão.</span>
-            </button>
-          )}
-          {[...AGENDA_USERS, 'DOCUMENTACAO'].includes(role) && (
-            <button type="button" className="modulo" onClick={onOpenAgendamentos}>
-              <span className="modulo__icone" aria-hidden="true">🗓</span>
-              <strong>Agendamentos</strong>
-              <span>{DOCUMENTACAO_USERS.includes(role) ? 'Liberar contêineres para desova e agendar carregamentos.' : 'Carregamentos agendados e situação de cada um.'}</span>
-            </button>
-          )}
-          {role === 'ADMIN' && (
-            <button type="button" className="modulo" onClick={onOpenUsers}>
-              <span className="modulo__icone" aria-hidden="true">◉</span>
-              <strong>Usuários</strong>
-              <span>Cadastro, perfis e senhas.</span>
-            </button>
-          )}
+          ))}
         </div>
       </main>
     </div>

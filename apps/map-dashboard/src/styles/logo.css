@@ -6,11 +6,6 @@
   flex-shrink: 0;
 }
 
-/* Cabeçalho: a marca não pode encolher no celular, senão a imagem some. */
-.topbar .brand {
-  flex-shrink: 0;
-}
-
 .luro-logo--login {
   width: 220px;
   margin: 0 auto 0.5rem;
