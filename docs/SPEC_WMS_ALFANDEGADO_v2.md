@@ -1222,16 +1222,16 @@ Checklist antes do `git push`:
 
 Confirmar com a operação e a área de compliance antes de implementar:
 
-1. **Regimes alfandegados (R-03):** quais regimes exigem zona alfandegada? A lista atual é `DTA`, `IMPORTACAO`, `ENTREPOSTO` e `TRANSBORDO`.
+1. **Regimes alfandegados (R-03):** quais regimes exigem zona alfandegada? A lista atual é `DTA`, `IMPORTACAO`, `ENTREPOSTO` e `TRANSBORDO`. **Decidido (ADR 0007):** os 4 atuais.
 2. **Regime por unidade ou por sessão (R-01):** uma desova pode trazer LPNs de regimes diferentes?
 3. **Travas duplicadas:** uma unidade pode ter duas travas `BLOQ_DTA` com referências diferentes?
 4. **Perfis para baixa de trava de órgão (R-05):** quem pode liberar `BLOQ_RFB`, `BLOQ_ANVISA` e `BLOQ_MAPA`?
 5. **Lacre rompido (R-06):** bloqueia o fechamento ou só exige justificativa?
 6. **Prazo de DTA (R-07):** quem é alertado e o que acontece no vencimento?
 7. **Multi-cliente:** o armazém terá mais de um cliente desde o piloto? Isso define se `client_id` é obrigatório.
-8. **Stack:** PostgreSQL gerenciado (ex.: Supabase) ou instância própria? API em Node/TypeScript ou FastAPI?
-9. **Modelo do coletor:** qual Zebra (série TC) e qual versão do Android? Isso define se DataWedge e BarcodeDetector estão disponíveis.
-10. **Etiquetas:** formato de endereço e de LPN, e impressora usada.
+8. **Stack:** PostgreSQL gerenciado (ex.: Supabase) ou instância própria? API em Node/TypeScript ou FastAPI? **Decidido (ADR 0008):** Node com Express e PostgreSQL no Supabase.
+9. **Modelo do coletor:** qual Zebra (série TC) e qual versão do Android? Isso define se DataWedge e BarcodeDetector estão disponíveis. **Decidido (ADR 0011):** não é Zebra. É tablet comum com leitor de código de barras Bluetooth. Falta o modelo do tablet, a versão do Android e o modo do leitor.
+10. **Etiquetas:** formato de endereço e de LPN, e impressora usada. **Parcial (ADR 0010):** modelo EAC-01, com código de barras Code 128 e QR Code.
 11. **Integrações:** haverá integração automática com sistemas aduaneiros e com o manifesto da carga? Ou a entrada é manual no piloto? Você já tem o leitor de EDI BAPLIE/COPRAR, que poderia alimentar a criação de unidades e sessões de desova.
 12. **Sessões (seções 9.5 e 12.1):** duração da sessão do coletor no turno e da sessão da TV (sugestão: 12 horas).
 13. **Lote e volume (seções 5.7.1 e 9.5):** qual a unidade da quantidade do lote (UN, caixa, kg)? O volume de cada unidade vem do cliente, do cadastro do produto ou de medição na entrada?
@@ -1242,7 +1242,7 @@ Confirmar com a operação e a área de compliance antes de implementar:
 17. **Câmera RFB por doca:** a câmera offline bloqueia o início da desova como trava do sistema (com a API marcando o status), ou fica como controle operacional do coletor? Quem responde por essa integração?
 18. **Relógio de abandono:** os prazos de 60, 75, 85 e 90 dias e a ação em cada marco precisam de validação do jurídico antes de implementar.
 19. **Estados do fluxo aduaneiro:** aprovar o mapeamento da seção 7.3 ou manter estados separados.
-20. **Dono do YARD:** o pátio é controlado por sistema próprio da empresa, por fornecedor externo ou por planilha no piloto? Define o contrato dos 6 eventos e a sua prioridade.
+20. **Dono do YARD:** o pátio é controlado por sistema próprio da empresa, por fornecedor externo ou por planilha no piloto? Define o contrato dos 6 eventos e a sua prioridade. **Decidido (ADR 0009):** sistema próprio da empresa, com entrada manual para exemplos e simulação.
 
 ---
 

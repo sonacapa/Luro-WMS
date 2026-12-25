@@ -12,7 +12,7 @@ WMS para armazém alfandegado operado em modelo 3PL.
 | `apps/api` | REST, WebSocket, RBAC, worker de outbox (Node/TS ou FastAPI, a decidir) |
 | `apps/collector-pwa` | Coletor Zebra: PWA, IndexedDB, Service Worker, fila offline |
 | `apps/map-dashboard` | Painel desktop e modo TV: mapa 2D, mapa 3D (sprint 8), editor de layout |
-| `db/migrations` | V001 a V012 (ferramenta versionada: Supabase, dbmate ou Flyway) |
+| `db/migrations` | V001 a V039 (SQL puro, aplicado pelo `npm run db:migrate` local e pelo histórico do Supabase na nuvem) |
 | `db/seed` | Dados fictícios apenas |
 | `db/tests` | Testes pgTAP |
 | `packages/contracts` | OpenAPI e tipos compartilhados |
@@ -28,7 +28,7 @@ Pré-requisito: Node 20 ou mais novo. O PostgreSQL 17 vem embutido via npm (não
 ```bash
 npm install            # instala todos os workspaces
 npm run db:start      # sobe o PostgreSQL na porta 5433 (deixe este terminal aberto)
-npm run db:migrate    # aplica V001 a V007
+npm run db:migrate    # aplica V001 a V039
 npm run db:seed       # dados fictícios e usuários de teste
 npm run db:test       # testes de integridade do banco
 npm run db:cenario    # remessa fictícia nova: um contêiner em cada etapa da desova, travas, avarias e agendamentos
@@ -56,11 +56,18 @@ Stack provisória (decisão 8 da spec ainda em aberto): PostgreSQL 17 + API Expr
 
 Ainda não implementado: troca de senha, recuperação e reset (seção 12.2), limitação de taxa nos endpoints (seção 12) e TLS.
 
+## Publicação (Vercel)
+
+- A produção é o projeto Vercel `luro-wms` (https://luro-wms.vercel.app), configurado em `vercel.json`: build com `npm ci && npm run build -w apps/map-dashboard`, painel em `apps/map-dashboard/dist` e a API em `api/index.js` (função serverless em `/api/v1`).
+- Cada push na `main` publica sozinho. Cada branch gera uma prévia.
+- Banco da nuvem: Supabase `luro-wms`. A ordem segura é: branch, prévia da Vercel, migrações no Supabase, depois `main`. O código novo quebra sem as colunas novas.
+- Os usuários `*.dev` não devem existir na nuvem. Os dados de exemplo entram com `SELECT fn_criar_cenario_exemplo()` no Supabase.
+
 ## Próximos passos
 
 1. **Sprint S0:** responder as 15 decisões em aberto (seção 16 da spec) e registrar as ADRs.
-2. **Sprint S1:** migrações V001 a V007, seed e testes de integridade.
-3. Decisões que travam o início: regimes alfandegados (R-03), stack (item 8), modelo da Zebra (item 9) e equipamentos (item 15).
+2. **Sprint S1:** migrações (V001 a V039 já aplicadas localmente), seed e testes de integridade.
+3. Decisões que ainda travam o início: modelo do tablet, versão do Android e modo do leitor Bluetooth (item 9), e equipamentos (item 15). Regimes, stack, dono do YARD, etiqueta e tipo de coletor estão decididos (ADRs 0007 a 0011).
 
 ## Pendências fora do código
 

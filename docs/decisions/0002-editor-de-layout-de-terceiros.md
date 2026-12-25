@@ -34,4 +34,8 @@ Usar o JSON exportado pelo editor como formato de troca: uma rota `POST /layout/
 
 O editor passou a ser uma adaptação da base, em português e com ferramentas simples (rua com nome, prateleira com nome, posições e níveis, arrastar, girar e encostar na rua). O código de 3D, calibração e tipos de rack foi removido. Ver `apps/map-dashboard/public/layout-editor/NOTICE.md`.
 
-As limitações 1 a 5 acima continuam valendo: o layout ainda fica no navegador e não está ligado à API.
+**Atualização (dez/2026): ligado à API.** O editor abre o último layout salvo no banco (`GET /layout/atual`) e grava com o botão Salvar layout (`POST /layout/salvar`), que guarda uma versão em `layout_versions`. Também exporta e importa o JSON pelo cartão "Arquivo do layout". Importar só põe o layout no editor; quem grava no banco é o Salvar layout. O `localStorage` continua como cópia local.
+
+Limitação 1 resolvida. As limitações 2 a 5 continuam valendo.
+
+Pendente: o coordenador abre o editor, mas só o ADM grava no banco (`LAYOUT_EDITORS = ['ADMIN']` no servidor).
