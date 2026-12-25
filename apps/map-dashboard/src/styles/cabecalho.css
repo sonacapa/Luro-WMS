@@ -1,28 +1,28 @@
 /* Topo comum das telas (components/Cabecalho.jsx) */
-.cab { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; min-height: 64px; box-sizing: border-box; padding: 0.4rem 0.75rem; background: #fff; border-top: 4px solid var(--focus); border-bottom: 1px solid var(--border); }
-.cab__voltar { flex: none; min-height: 48px; padding: 0 0.9rem; border-radius: 12px; border: 2px solid var(--focus); background: #fff; color: var(--navy); font: inherit; font-weight: 700; cursor: pointer; }
+.cab { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; min-height: 60px; box-sizing: border-box; padding: 0.4rem 1rem; background: #fff; border-bottom: 1px solid var(--border-soft); }
+.cab__voltar { font: inherit; flex: none; min-height: 44px; padding: 0 0.9rem; border-radius: 12px; border: 0; background: var(--suave); font-size: 0.92rem; color: var(--navy); font-weight: 600; cursor: pointer; }
 .cab__titulo { flex: 1; min-width: 0; }
-.cab__titulo h1 { margin: 0; font-size: 1.2rem; line-height: 1.2; color: var(--navy); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.cab__titulo h1 { margin: 0; font-size: 1.1rem; line-height: 1.2; color: var(--navy); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .cab__titulo small { display: block; color: var(--muted); font-size: 0.8rem; }
 .cab__acoes { display: flex; gap: 0.5rem; }
-.cab__acoes button { min-height: 48px; padding: 0 1rem; border-radius: 12px; border: 1px solid var(--border-control); background: #fff; color: var(--navy); font: inherit; font-weight: 700; cursor: pointer; }
+.cab__acoes button { font: inherit; min-height: 44px; padding: 0 0.95rem; border-radius: 12px; border: 1px solid #d5cfe8; font-size: 0.92rem; background: #fff; color: var(--navy); font-weight: 600; cursor: pointer; }
 .cab__acoes .cab__novo { border-color: var(--focus); background: var(--focus); color: #fff; }
 .cab__extra { flex: 0 0 100%; }
 .cab__extra > * { max-width: 860px; margin: 0 auto; }
 .cab__abas { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-bottom: 1px solid var(--border); }
-.cab__abas button { min-height: 44px; border: 0; border-bottom: 4px solid transparent; background: none; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
+.cab__abas button { min-height: 44px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
 .cab__abas button[aria-current='page'] { border-color: var(--navy); color: var(--navy); }
 .cab__marca { flex: none; display: flex; align-items: center; padding-right: 0.8rem; border-right: 1px solid var(--border); }
 .cab__icone, .cab__marca span { display: none; }
 @media (max-width: 700px) {
   .cab { gap: 0.4rem 0.5rem; padding: 0.4rem 0.6rem; }
-  .cab__voltar { display: grid; place-content: center; justify-items: center; width: 52px; padding: 0; font-size: 0.75rem; line-height: 1.1; }
+  .cab__voltar { display: grid; place-content: center; justify-items: center; width: 48px; min-height: 48px; padding: 0; font-size: 0.72rem; line-height: 1.1; }
   .cab__voltar span { font-size: 1.2rem; }
   .cab__marca { gap: 0.25rem; padding-right: 0.5rem; }
   .cab__logo { display: none; }
   .cab__icone, .cab__marca span { display: block; }
-  .cab__marca span { font-size: 0.8rem; line-height: 1.1; font-weight: 800; color: var(--navy); }
-  .cab__titulo h1 { font-size: 1.05rem; }
+  .cab__marca span { font-size: 0.8rem; line-height: 1.1; font-weight: 650; color: var(--navy); }
+  .cab__titulo h1 { font-size: 1rem; }
   .cab__acoes button { padding: 0 0.8rem; }
   .cab__acoes--varias { flex-basis: 100%; }
   .cab__acoes--varias button { flex: 1; min-height: 44px; }

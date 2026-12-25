@@ -183,3 +183,23 @@ describe('GET /api/v1/tv/desovas/today', () => {
     assert.ok(body.desovas.every((d) => !d.masterBl.startsWith('MBL-EX-')));
   });
 });
+
+describe('GET /api/v1/inicio/resumo', () => {
+  const ler = async (papel, rota) => {
+    const token = await signIn(await createUser(papel));
+    return fetch(`${baseUrl}/api/v1${rota}`, { headers: { Authorization: `Bearer ${token}` } });
+  };
+
+  test('os totais batem com o Modo TV e a conta da TV não acessa', async () => {
+    const r = await ler('OPERADOR', '/inicio/resumo');
+    assert.equal(r.status, 200);
+    const resumo = await r.json();
+    const kpis = await (await ler('GESTOR', '/tv/kpis/today')).json();
+    const { desovas } = await (await ler('GESTOR', '/tv/desovas/today')).json();
+    assert.equal(resumo.carregamentos, kpis.vehicles.total);
+    assert.equal(resumo.carregamentosConcluidos, kpis.vehicles.concluded);
+    assert.equal(resumo.desovas, desovas.filter((d) => d.status !== 'FECHADA').length);
+    assert.ok(resumo.ocupadas <= resumo.posicoes);
+    assert.equal((await ler('GESTOR_TV', '/inicio/resumo')).status, 403);
+  });
+});

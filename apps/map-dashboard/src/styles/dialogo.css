@@ -8,7 +8,7 @@
 .dlg--erro h2 { color: #b91c1c; }
 .dlg p { margin: 0 0 1.1rem; font-size: 1.05rem; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-line; }
 .dlg__botoes { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.6rem; }
-.dlg__botoes button { min-height: 56px; border-radius: 12px; font: inherit; font-weight: 700; font-size: 1.05rem; cursor: pointer; }
+.dlg__botoes button { min-height: 56px; border-radius: 12px; font: inherit; font-weight: 600; font-size: 1.05rem; cursor: pointer; }
 .dlg__confirmar { border: 0; background: #6655b0; color: #fff; }
 .dlg--ok .dlg__confirmar { background: #15803d; }
 .dlg--erro .dlg__confirmar { background: #b91c1c; }

@@ -1,6 +1,6 @@
 // Casca do painel: login, tela inicial com o nome e a função (spec, seção 12.1), modo TV (seção 9.5) e layout (seção 9.4).
-import { useCallback, useState } from 'react';
-import { logout as requestLogout } from './api/client.js';
+import { useCallback, useEffect, useState } from 'react';
+import { ApiError, logout as requestLogout, request } from './api/client.js';
 import { LayoutScreen } from './screens/LayoutScreen.jsx';
 import { LoginScreen } from './screens/LoginScreen.jsx';
 import { TvScreen } from './screens/TvScreen.jsx';
@@ -72,6 +72,52 @@ const ICONES = {
 };
 const Icone = ({ d }) => <svg className="icone" viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
 
+const HORA_TARDE = 12;
+const HORA_NOITE = 18;
+function saudacao(agora) {
+  const hora = agora.getHours();
+  return hora < HORA_TARDE ? 'Bom dia' : hora < HORA_NOITE ? 'Boa tarde' : 'Boa noite';
+}
+const iniciais = (nome) => nome.trim().split(/\s+/).filter((_, i, partes) => i === 0 || i === partes.length - 1).map((n) => n[0]).join('').toUpperCase();
+const inteiro = (n) => n.toLocaleString('pt-BR');
+
+// Números do dia. Enquanto carrega (ou sem rede) mostra traços: os módulos continuam funcionando.
+function NumerosDoDia({ r }) {
+  const ocupacao = r?.posicoes > 0 ? Math.round((r.ocupadas / r.posicoes) * 100) : 0;
+  const atencao = r ? r.carregamentosAtencao + r.desovasAtencao : 0;
+  const itens = [
+    ['Ocupação do armazém', r && `${ocupacao}%`, r && `${inteiro(r.ocupadas)} de ${inteiro(r.posicoes)} posições`],
+    ['Carregamentos de hoje', r && <>{r.carregamentosConcluidos}<small> de {r.carregamentos}</small></>, 'concluídos'],
+    ['Desovas em aberto', r && inteiro(r.desovas), r && `${r.desovasEmAndamento} em andamento`],
+    ['Pedem atenção', r && inteiro(atencao), r && (atencao === 0 ? 'Tudo no prazo' : `${r.carregamentosAtencao} na carga · ${r.desovasAtencao} na desova`)],
+  ];
+  return (
+    <dl className="dia" aria-label="Números do dia" aria-busy={!r}>
+      {itens.map(([nome, numero, nota], i) => (
+        <div key={nome}>
+          <dt>{nome}</dt>
+          <dd className={`dia__numero${i === 3 && atencao > 0 ? ' dia__numero--atencao' : ''}`}>{numero ?? '—'}</dd>
+          <dd>{nota ?? ' '}</dd>
+          {i === 0 && <dd className="dia__barra" aria-hidden="true"><span style={{ width: `${ocupacao}%` }} /></dd>}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const ATUALIZAR_RESUMO_MS = 60_000;
+function useResumoDoDia(token, onSessionExpired) {
+  const [resumo, setResumo] = useState(null);
+  useEffect(() => {
+    let ativo = true;
+    const carregar = () => request('/inicio/resumo', { token }).then((r) => ativo && setResumo(r)).catch((e) => { if (ativo && e instanceof ApiError && e.status === 401) onSessionExpired(); });
+    carregar();
+    const id = setInterval(carregar, ATUALIZAR_RESUMO_MS);
+    return () => { ativo = false; clearInterval(id); };
+  }, [token, onSessionExpired]);
+  return resumo;
+}
+
 function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, onOpenPassword, onOpenColetor, onOpenAgendamentos, onOpenDesovas }) {
   const role = session.user.role;
 
@@ -84,6 +130,8 @@ function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, on
   }
 
   useTituloDaAba('Início');
+  const resumo = useResumoDoDia(session.token, onLogout);
+  const agora = new Date();
   const cards = [
     LAYOUT_VIEWERS.includes(role) && ['Layout do armazém', 'Mapa, ocupação, busca de lotes, travas, rastreio e registro de ações.', ICONES.layout, onOpenLayout],
     COLETOR_USERS.includes(role) && ['Coletor', 'Armazenar, transferir, separar, carregar e buscar.', ICONES.coletor, onOpenColetor],
@@ -97,12 +145,16 @@ function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, on
     <div className="inicio">
       <header className="inicio__topo">
         <LuRoLogo variant="header" />
-        <p className="inicio__pessoa"><strong>{session.user.fullName}</strong><small>{roleLabel(role)}</small></p>
-        <button type="button" className="ghost-button" aria-label="Trocar senha" onClick={onOpenPassword}><Icone d={ICONES.senha} /><span>Trocar senha</span></button>
-        <button type="button" className="ghost-button" aria-label="Sair" onClick={handleLogout}><Icone d={ICONES.sair} /><span>Sair</span></button>
+        <p className="inicio__pessoa"><i aria-hidden="true">{iniciais(session.user.fullName)}</i><span><strong>{session.user.fullName}</strong><small>{roleLabel(role)}</small></span></p>
+        <button type="button" className="inicio__acao" aria-label="Trocar senha" title="Trocar senha" onClick={onOpenPassword}><Icone d={ICONES.senha} /></button>
+        <button type="button" className="inicio__acao" aria-label="Sair" title="Sair" onClick={handleLogout}><Icone d={ICONES.sair} /></button>
       </header>
       <main className="inicio__corpo">
-        <h1>Olá, {session.user.fullName.split(' ')[0]}. <span>O que você vai fazer?</span></h1>
+        <div className="inicio__saudacao">
+          <h1>{saudacao(agora)}, {session.user.fullName.split(' ')[0]}</h1>
+          <p>{agora.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+        </div>
+        <NumerosDoDia r={resumo} />
         <div className={`inicio__grade inicio__grade--${cards.length}`}>
           {cards.map(([nome, texto, icone, abrir]) => (
             <button key={nome} type="button" className="modulo" onClick={abrir}>

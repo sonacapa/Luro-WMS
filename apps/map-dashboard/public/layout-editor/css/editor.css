@@ -1,3 +1,4 @@
+@font-face { font-family: "Inter"; src: url("/brand/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 /* Editor de layout: fundo branco, prateleiras azuis (paleta do LuRo WMS, spec seção 18). */
 :root {
   --azul: #7a68c4;
@@ -85,7 +86,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, canvas:focus-vi
   min-width: 56px;
   justify-content: center;
   border-color: transparent;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .barra button.ativa,
@@ -94,7 +95,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, canvas:focus-vi
   background: var(--azul);
   border-color: var(--azul);
   color: #ffffff;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* Corpo: três colunas */
@@ -137,7 +138,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, canvas:focus-vi
   display: grid;
   gap: 0.25rem;
   font-size: 0.82rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--texto);
 }
 
@@ -188,7 +189,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, canvas:focus-vi
 .cartao button,
 .campos button {
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
   min-height: 40px;
   padding: 0 0.7rem;
   border: 1px solid var(--borda-forte);
@@ -289,7 +290,7 @@ code {
   margin: 0;
   font-size: 0.9rem;
 }
-.ficha dt { color: var(--texto-suave); font-weight: 700; }
+.ficha dt { color: var(--texto-suave); font-weight: 600; }
 .ficha dd { margin: 0; }
 
 /* Sem painel de desenho, o mapa ocupa o espaço da esquerda */
@@ -300,7 +301,7 @@ body.desenhando .corpo { grid-template-columns: 290px 1fr 300px; }
 [hidden] { display: none !important; }
 
 /* Responsivo: em telas estreitas, o painel de desenho fica em cima e o mapa embaixo */
-.primario { font-weight: 700; min-height: 40px; border: 1px solid #7a68c4; border-radius: 8px; background: #7a68c4; color: #fff; padding: 0 0.8rem; cursor: pointer; }
+.primario { font-weight: 600; min-height: 40px; border: 1px solid #7a68c4; border-radius: 8px; background: #7a68c4; color: #fff; padding: 0 0.8rem; cursor: pointer; }
 .status { flex-wrap: wrap; }
 #coordenadas, #salvo { white-space: nowrap; }
 @media (max-width: 1100px) {
@@ -317,7 +318,7 @@ body.desenhando .corpo { grid-template-columns: 290px 1fr 300px; }
 
 .barra__filtros { display: flex; gap: 0.35rem; flex-wrap: wrap; }
 .barra .filtro { font: inherit; font-size: 0.85rem; min-height: 36px; padding: 0 0.7rem; border: 1px solid var(--borda-forte); border-radius: 999px; background: var(--branco); color: var(--texto); cursor: pointer; }
-.barra .filtro.ativa { background: var(--azul); border-color: var(--azul); color: #fff; font-weight: 700; box-shadow: 0 4px 10px rgba(122, 104, 196, 0.25); }
+.barra .filtro.ativa { background: var(--azul); border-color: var(--azul); color: #fff; font-weight: 600; box-shadow: 0 4px 10px rgba(122, 104, 196, 0.25); }
 /* Barra de status com altura fixa: texto que cresce não pode mudar a altura do mapa (causava tremor). */
 .status { height: 32px; min-height: 32px; flex-wrap: nowrap; overflow: hidden; }
 #dica { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -335,8 +336,8 @@ body.desenhando .corpo { grid-template-columns: 290px 1fr 300px; }
 /* Outros níveis da posição: tabela compacta, sem botões grandes */
 .tabela-niveis { width: 100%; border-collapse: collapse; font-size: 12px; }
 .tabela-niveis th, .tabela-niveis td { text-align: left; padding: 3px 4px; border-bottom: 1px solid var(--borda); }
-.tabela-niveis th { color: var(--texto-suave); font-weight: 700; }
-.tabela-niveis button { min-height: 24px; padding: 0 6px; font-size: 12px; font-weight: 700; border: 0; border-radius: 6px; background: var(--azul-claro); color: var(--azul-escuro); cursor: pointer; }
+.tabela-niveis th { color: var(--texto-suave); font-weight: 600; }
+.tabela-niveis button { min-height: 24px; padding: 0 6px; font-size: 12px; font-weight: 600; border: 0; border-radius: 6px; background: var(--azul-claro); color: var(--azul-escuro); cursor: pointer; }
 
 /* Cabeçalho: busca e relatório à direita; ocupação discreta na barra de status */
 .barra__direita { margin-left: auto; display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }

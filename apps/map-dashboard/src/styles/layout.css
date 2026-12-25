@@ -45,7 +45,7 @@
   display: grid;
   gap: 0.25rem;
   font-size: 0.85rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink);
 }
 
@@ -82,7 +82,7 @@
   margin: 0 0 0.75rem;
   padding: 0.6rem 0.9rem;
   border-radius: 10px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .layout-feedback--ok {
@@ -140,7 +140,7 @@
 
 .rack-map__label {
   font-size: 0.45px;
-  font-weight: 700;
+  font-weight: 600;
   fill: #ffffff;
   paint-order: stroke;
   stroke: #3a3266;

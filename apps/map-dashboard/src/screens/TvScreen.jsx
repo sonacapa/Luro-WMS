@@ -61,8 +61,8 @@ function useDadosDoDia(token, onSessionExpired) {
   return estado;
 }
 
-// Quantas linhas inteiras cabem na lista. A altura da linha é a mesma conta do tv.css (84 px em 1920x1080).
-const LINHA_PX = 84;
+// Quantas linhas inteiras cabem na lista. A altura da linha é a mesma conta do tv.css (78 px em 1920x1080).
+const LINHA_PX = 78;
 function useLinhasQueCabem(ref, ativo) {
   const [cabem, setCabem] = useState(5);
   useEffect(() => {
