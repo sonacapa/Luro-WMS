@@ -1,6 +1,6 @@
 # LuRo WMS (armazém alfandegado 3PL): Especificação v3.1
 
-Evolução da especificação inicial (v1). Inclui as correções de integridade, a modelagem dinâmica de prateleiras (ruas, racks, níveis e posições), o painel desktop com mapa 2D e 3D, e o coletor PWA para Zebra.
+Evolução da especificação inicial (v1). Inclui as correções de integridade, a modelagem dinâmica de prateleiras (ruas, racks, níveis e posições), o painel desktop com mapa 2D e 3D, e o coletor em tablet.
 
 Versão 3.1: integra o fluxo aduaneiro completo (anexo A, `docs/fluxo-wms-alfandegado.md`) à especificação. Entram a fronteira com o YARD por 6 eventos (seção 3.4), a vistoria de 7 pontos, a câmera RFB por doca, a retificação `tipoOperacao = R`, a Outbox para a API-Recintos e os estados propostos (seção 7.3). Pontos que dependem de decisão ficam marcados como `[DECISÃO]` e listados na seção 16 (itens 16 a 20). A integração aduaneira deixa de estar fora de escopo.
 Versão 3.0: seção 9.2 com busca unificada por LPN, endereço ou lote, filtro por agendamento, metas para 10.000 posições e operação com empilhadeiras; nova decisão em aberto sobre equipamentos (item 15).
@@ -40,7 +40,7 @@ Status: **rascunho para validação com a operação.** Itens marcados com **[DE
 7. Máquinas de estado
 8. API (REST e WebSocket)
 9. Painel desktop (mapa 2D, 3D, docas, desova, bloqueios)
-10. Coletor PWA (Zebra)
+10. Coletor PWA (tablet)
 11. Operação offline e sincronização
 12. Segurança e RBAC
 13. Qualidade, testes e metas
@@ -57,7 +57,7 @@ Status: **rascunho para validação com a operação.** Itens marcados com **[DE
 Sistema de WMS para armazém alfandegado operado em modelo 3PL, com:
 
 - **Armazenagem em prateleiras e racks** organizados em zonas e ruas, com layout definido por dados (não fixo no código).
-- **Coletor Android (Zebra)** com bipagem 3-way (`Endereço` + `LPN` + `Doca`), operação offline e idempotência.
+- **Coletor em tablet Android** com bipagem 3-way (`Endereço` + `LPN` + `Doca`), operação offline e idempotência.
 - **Painel desktop** com mapa interativo 2D (padrão) e 3D (opcional), filas de docas e indicadores em tempo real.
 - **Painel TV** somente leitura, com os indicadores de carregamento do dia (seção 9.5).
 - **Login por usuário e senha**, com nome e função de cada colaborador (seção 12.1).
@@ -74,14 +74,14 @@ Fora de escopo nesta versão: faturamento completo (apenas os dados base), rotei
 ```
 ┌──────────────────┐      ┌──────────────────────┐      ┌────────────────────┐
 │ Coletor (PWA)    │      │ Painel desktop e TV  │      │ Integrações        │
-│ Zebra TC-series  │      │ mapa 2D + 3D, docas  │      │ manifesto, EDI,    │
+│ tablet Android   │      │ mapa 2D + 3D, docas  │      │ manifesto, EDI,    │
 │ IndexedDB + SW   │      │ React + SVG/Canvas   │      │ sistemas aduaneiros│
 └───────┬──────────┘      └──────────┬───────────┘      └─────────┬──────────┘
         │ REST (idempotente)        │ REST + WebSocket           │
         └──────────────┬────────────┴──────────────┬─────────────┘
                        ▼                           ▼
               ┌──────────────────────────────────────────┐
-              │ API (Node/TS ou FastAPI)                 │
+              │ API (Node com Express)                   │
               │ RBAC · validação · WebSocket gateway     │
               └───────────────────┬──────────────────────┘
                                   ▼
@@ -982,7 +982,7 @@ O painel formata os segundos como `hh:mm` e calcula o percentual de volume a par
 
 ---
 
-## 10. Coletor PWA (Zebra)
+## 10. Coletor PWA (tablet)
 
 ### 10.1 Telas
 
@@ -999,9 +999,9 @@ O painel formata os segundos como `hh:mm` e calcula o percentual de volume a par
 
 ### 10.2 Entrada de dados
 
-- **Zebra com DataWedge:** preferir o modo de entrada da própria Zebra (teclado ou intent), que tem melhor desempenho que a câmera. Um documento da Oracle sobre o WMS Cloud PWA registra exatamente essa diferença: bipagem por scanner integrado ou anexado é mais rápida que pela câmera, e iOS fica mais lento na câmera por limitação da plataforma.
-- **Fallback por câmera:** API `BarcodeDetector`, onde o navegador do dispositivo oferece suporte. Testar em cada modelo TC antes de depender dela.
-- **Etiquetas:** endereços e LPNs em etiqueta com código de barras. Sugestão de impressão via ZPL nas impressoras Zebra. **[DECISÃO]** formato das etiquetas.
+- **Leitor Bluetooth em modo teclado (ADR 0011):** é o caminho principal, com melhor desempenho que a câmera. Um documento da Oracle sobre o WMS Cloud PWA registra exatamente essa diferença: bipagem por scanner integrado ou anexado é mais rápida que pela câmera, e iOS fica mais lento na câmera por limitação da plataforma.
+- **Câmera como alternativa:** decodificador ZXing no próprio painel, sem depender da API `BarcodeDetector`. Exige HTTPS.
+- **Etiquetas:** endereços e LPNs em etiqueta com código de barras. A etiqueta de carga traz Code 128 e QR Code (ADR 0010). **[DECISÃO]** formato do endereço e impressora (ZPL se for Zebra).
 
 ### 10.3 Feedback ao operador
 
@@ -1150,7 +1150,7 @@ Outras regras:
 
 ### 13.3 Testes de interface
 
-- Coletor: testes em dispositivo Zebra real, fora do navegador de desenvolvimento. Cenários: bipagem em ordem diferente, sem rede, e reconexão com fila.
+- Coletor: testes em tablet real com leitor Bluetooth, fora do navegador de desenvolvimento. Cenários: bipagem em ordem diferente, sem rede, e reconexão com fila.
 - Painel: teste visual do mapa com carga de dados.
 
 ### 13.4 Metas a validar no piloto
@@ -1179,7 +1179,7 @@ wms-alfandegado/
 │   └── tests/                           (pgTAP)
 ├── apps/
 │   ├── api/                             (REST, WebSocket, RBAC, outbox worker)
-│   ├── collector-pwa/                   (coletor Zebra, IndexedDB, Service Worker)
+│   ├── collector-pwa/                   (coletor offline: IndexedDB, Service Worker)
 │   └── map-dashboard/                   (painel desktop e TV, mapa 2D, mapa 3D, editor)
 ├── packages/
 │   ├── contracts/                       (OpenAPI e tipos compartilhados)
@@ -1208,7 +1208,7 @@ Checklist antes do `git push`:
 | S0 | Decisões em aberto (seção 16) e ADRs | Respostas registradas |
 | S1 | Banco: migrações V001 a V007, seed e testes de integridade | Testes pgTAP passam, incluindo concorrência |
 | S2 | API core: login e usuários, layout, agendamentos, 3-way, fechamento, erros RFC 7807 | Contrato OpenAPI e testes de integração verdes |
-| S3 | Coletor: login com usuário e senha, carregamento 3-way, fila offline | Teste em Zebra real com rede desligada |
+| S3 | Coletor: login com usuário e senha, carregamento 3-way, fila offline | Teste em tablet real com rede desligada |
 | S4 | Painel: visão geral, mapa 2D somente leitura, busca por LPN, modo TV | Mapa com dados reais do piloto; TV mostrando os indicadores do dia |
 | S5 | Editor de layout e geração de posições | Criar rack e gerar posições sem editar o banco |
 | S6 | Desova, divergências, lacre e bloqueios | Fluxo completo com auditoria |
@@ -1230,7 +1230,7 @@ Confirmar com a operação e a área de compliance antes de implementar:
 6. **Prazo de DTA (R-07):** quem é alertado e o que acontece no vencimento?
 7. **Multi-cliente:** o armazém terá mais de um cliente desde o piloto? Isso define se `client_id` é obrigatório.
 8. **Stack:** PostgreSQL gerenciado (ex.: Supabase) ou instância própria? API em Node/TypeScript ou FastAPI? **Decidido (ADR 0008):** Node com Express e PostgreSQL no Supabase.
-9. **Modelo do coletor:** qual Zebra (série TC) e qual versão do Android? Isso define se DataWedge e BarcodeDetector estão disponíveis. **Decidido (ADR 0011):** não é Zebra. É tablet comum com leitor de código de barras Bluetooth. Falta o modelo do tablet, a versão do Android e o modo do leitor.
+9. **Modelo do coletor:** qual Zebra (série TC) e qual versão do Android? Isso define se DataWedge e BarcodeDetector estão disponíveis. **Decidido (ADR 0011):** não é Zebra. É tablet comum com leitor de código de barras Bluetooth. Android 8 ou mais novo e leitor em modo teclado.
 10. **Etiquetas:** formato de endereço e de LPN, e impressora usada. **Parcial (ADR 0010):** modelo EAC-01, com código de barras Code 128 e QR Code.
 11. **Integrações:** haverá integração automática com sistemas aduaneiros e com o manifesto da carga? Ou a entrada é manual no piloto? Você já tem o leitor de EDI BAPLIE/COPRAR, que poderia alimentar a criação de unidades e sessões de desova.
 12. **Sessões (seções 9.5 e 12.1):** duração da sessão do coletor no turno e da sessão da TV (sugestão: 12 horas).
@@ -1319,5 +1319,5 @@ Objetivo: interface agradável, intuitiva e responsiva em três contextos com ex
 ### 18.7 Validação
 
 - Testar cada tela com pelo menos dois ou três operadores reais, em tarefas definidas (ex.: localizar uma LPN e registrar uma bipagem).
-- Testar o coletor no dispositivo Zebra real, com a luz do galpão.
+- Testar o coletor no tablet real, com a luz do galpão.
 - Registrar os achados como ajustes da versão seguinte.

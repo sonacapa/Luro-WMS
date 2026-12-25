@@ -25,15 +25,15 @@ O coletor precisa funcionar em todos os modelos de tablet, versões de Android e
 
 - Não há DataWedge nem API de coletor Zebra. A captura do código vem do leitor como entrada de teclado ou de porta serial, dependendo do modo do leitor, e não de uma API da Zebra.
 - O campo de bipagem precisa estar sempre com foco. O leitor envia o código seguido de Enter.
-- A leitura pela câmera do tablet (BarcodeDetector) fica como alternativa, se o navegador do tablet suportar.
+- A leitura pela câmera do tablet fica como alternativa, com decodificador próprio (ZXing), sem depender do BarcodeDetector do navegador.
 - A fila offline (PWA) continua pendente: é a maior lacuna para o pátio com rede ruim, e vale para qualquer tablet.
 
 ## Pendente
 
-- Testar em pelo menos um tablet com Android 8 e em um com Android recente, com leitor no modo teclado e pela câmera.
+- Os equipamentos por empilhadeira (spec, seção 16, item 15) continuam em aberto.
 
 **Implementado (dez/2026):**
 - Campo de bipagem recupera o foco em todas as telas do coletor e da desova (`useLeitor`), inclusive Lacre, Conferência e lista de contêineres.
-- Leitura pela câmera em todas as telas com campo de bipagem (botão "Ler com a câmera"). Decodificador ZXing para Code 128 e QR Code, carregado só quando a câmera é aberta. Exige HTTPS.
-- Testado no Chrome headless com câmera virtual e QR Code: a leitura entrega o código ao campo e envia. Code 128 pela câmera não foi testado (o gerador disponível só produz QR).
-- Os equipamentos por empilhadeira (spec, seção 16, item 15) continuam em aberto.
+- Leitura pela câmera em todas as telas com campo de bipagem (botão "Ler com a câmera"). Decodificador ZXing para Code 128, QR Code e Code 39 (etiquetas antigas), carregado só quando a câmera é aberta. Exige HTTPS.
+- Testado no Chrome com câmera virtual, nos três formatos: a leitura entrega o código ao campo e envia.
+- Testes em aparelhos Android aprovados pelo responsável do projeto em 25/12/2026, antes da mudança da etiqueta para Code 128 e QR Code.

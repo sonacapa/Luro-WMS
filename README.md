@@ -9,8 +9,8 @@ WMS para armazém alfandegado operado em modelo 3PL.
 
 | Pasta | Conteúdo |
 |---|---|
-| `apps/api` | REST, WebSocket, RBAC, worker de outbox (Node/TS ou FastAPI, a decidir) |
-| `apps/collector-pwa` | Coletor Zebra: PWA, IndexedDB, Service Worker, fila offline |
+| `apps/api` | REST, WebSocket, RBAC, worker de outbox (Node com Express 5, ADR 0008) |
+| `apps/collector-pwa` | Vazio. Reservado para a fila offline do coletor (IndexedDB e Service Worker). As telas do coletor estão em `apps/map-dashboard` |
 | `apps/map-dashboard` | Painel desktop e modo TV: mapa 2D, mapa 3D (sprint 8), editor de layout |
 | `db/migrations` | V001 a V039 (SQL puro, aplicado pelo `npm run db:migrate` local e pelo histórico do Supabase na nuvem) |
 | `db/seed` | Dados fictícios apenas |
@@ -52,9 +52,9 @@ Para testar sem mexer no banco de desenvolvimento, crie uma cópia e aponte `LUR
 
 Usuários de teste (senha `Luro@Dev2026`, só para desenvolvimento): `admin.dev`, `gestor.dev`, `coord.dev`, `operador.dev`, `coletor.dev`.
 
-Stack provisória (decisão 8 da spec ainda em aberto): PostgreSQL 17 + API Express 5 + painel React 19 com Vite. Tudo em JavaScript ESM.
+Stack (ADR 0008): PostgreSQL 17 + API Express 5 + painel React 19 com Vite. Tudo em JavaScript ESM.
 
-Ainda não implementado: troca de senha, recuperação e reset (seção 12.2), limitação de taxa nos endpoints (seção 12) e TLS.
+Já existem a troca da própria senha e a redefinição pelo ADM. Ainda não implementado: recuperação de senha pelo próprio usuário (seção 12.2), limitação de taxa nos endpoints (seção 12) e TLS.
 
 ## Publicação (Vercel)
 
@@ -65,9 +65,9 @@ Ainda não implementado: troca de senha, recuperação e reset (seção 12.2), l
 
 ## Próximos passos
 
-1. **Sprint S0:** responder as 15 decisões em aberto (seção 16 da spec) e registrar as ADRs.
+1. **Sprint S0:** responder as decisões ainda em aberto (seção 16 da spec) e registrar as ADRs.
 2. **Sprint S1:** migrações (V001 a V039 já aplicadas localmente), seed e testes de integridade.
-3. Decisões que ainda travam o início: modelo do tablet, versão do Android e modo do leitor Bluetooth (item 9), e equipamentos (item 15). Regimes, stack, dono do YARD, etiqueta e tipo de coletor estão decididos (ADRs 0007 a 0011).
+3. Decisão que ainda trava o início: equipamentos (item 15). Regimes, stack, dono do YARD, etiqueta e coletor (tablet com Android 8 ou mais novo e leitor Bluetooth em modo teclado) estão decididos (ADRs 0007 a 0011).
 
 ## Pendências fora do código
 
@@ -83,7 +83,7 @@ Ainda não implementado: troca de senha, recuperação e reset (seção 12.2), l
 
 ## Etiquetas (padrão único)
 
-Toda etiqueta de carga segue o padrão `L` + 9 dígitos (ex.: `L000000013`), gerado pelo banco a partir de uma sequência única (`lpn_desova_seq`) que nunca reaproveita número. O banco recusa qualquer código fora do padrão (`chk_lpn_padrao`).
+Toda etiqueta de carga segue o padrão `L` + 9 dígitos (ex.: `L000000013`), impresso em Code 128 e em QR Code (ADR 0010) e gerado pelo banco a partir de uma sequência única (`lpn_desova_seq`) que nunca reaproveita número. O banco recusa qualquer código fora do padrão (`chk_lpn_padrao`).
 
 O fluxo é: **desova** (a etiqueta nasce) → **estoque** (endereçamento) → **agendamento** do cliente → **separação** (Heap) → **carregamento** → **expedição**. O mesmo código é bipado em todas as etapas, e o módulo Rastreio mostra a origem (contêiner, BL master/house) e o carregamento.
 
