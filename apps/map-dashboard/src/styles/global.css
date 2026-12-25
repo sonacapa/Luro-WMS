@@ -248,7 +248,8 @@ a:focus-visible {
 .icone { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .inicio { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: #f8f7fc; }
 .inicio__topo { display: flex; align-items: center; gap: 0.25rem; padding: 0.55rem clamp(0.9rem, 3vw, 2.5rem); background: #fff; border-bottom: 1px solid var(--border-soft); }
-.inicio__topo .luro-logo { width: 112px; margin-right: auto; }
+.inicio__topo .luro-logo { width: 112px; }
+.inicio__marca { display: flex; align-items: center; gap: 0.25rem; margin-right: auto; }
 .inicio__pessoa { display: flex; align-items: center; gap: 0.6rem; margin: 0 0.5rem 0 0; font-size: 0.9rem; line-height: 1.25; }
 .inicio__pessoa i { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--suave); color: var(--blue); font-style: normal; font-size: 0.8rem; font-weight: 600; }
 .inicio__pessoa small { display: block; color: var(--muted); font-size: 0.8rem; }

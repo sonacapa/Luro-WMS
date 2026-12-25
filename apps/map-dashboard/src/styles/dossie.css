@@ -1,0 +1,122 @@
+/* Dossiê do sistema (ADM). Usa a paleta do global.css. */
+.dss {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.dss-corpo {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+  display: grid;
+  gap: 20px;
+}
+
+.dss-resumo {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.dss-indicadores {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.dss-indicadores div {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  box-shadow: var(--sombra);
+}
+
+.dss-indicadores dt {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.dss-indicadores dd {
+  margin: 4px 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.dss-indicadores small {
+  color: var(--muted);
+}
+
+.dss-secao {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 18px;
+  box-shadow: var(--sombra);
+}
+
+.dss-secao h2 {
+  margin: 0 0 10px;
+  font-size: 1.1rem;
+  color: var(--navy);
+}
+
+.dss-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.dss-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  line-height: 1.45;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.dss-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.dss-nivel {
+  font-size: 0.72rem;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 2px 8px;
+  background: var(--suave);
+  color: var(--blue);
+  white-space: nowrap;
+}
+
+.dss-nivel--bloqueia {
+  background: #fdecea;
+  color: var(--danger);
+}
+
+.dss-nivel--negocio {
+  background: #fff4e0;
+  color: #8a5300;
+}
+
+.dss-rodape,
+.dss-carregando {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.dss-erro {
+  margin: 0;
+  color: var(--danger);
+  font-weight: 600;
+}

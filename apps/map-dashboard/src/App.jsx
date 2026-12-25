@@ -12,6 +12,7 @@ import { AgendaScreen } from './screens/AgendaScreen.jsx';
 import { RastreioScreen } from './screens/RastreioScreen.jsx';
 import { RegistroScreen } from './screens/RegistroScreen.jsx';
 import { DesovaScreen } from './screens/DesovaScreen.jsx';
+import { DossieScreen } from './screens/DossieScreen.jsx';
 import { useVoltarDoAparelho } from './utils/voltar.js';
 import { useTituloDaAba } from './utils/titulo.js';
 import { LuRoLogo } from './components/LuRoLogo.jsx';
@@ -45,6 +46,7 @@ const VIEW_AGENDAMENTOS = 'agendamentos';
 const VIEW_RASTREIO = 'rastreio';
 const VIEW_DESOVAS = 'desovas';
 const VIEW_REGISTRO = 'registro';
+const VIEW_DOSSIE = 'dossie';
 // Telas abertas a partir do Layout voltam para ele; as outras voltam ao início.
 const DENTRO_DO_LAYOUT = [VIEW_TRAVAS, VIEW_RASTREIO, VIEW_REGISTRO];
 // Quem registra contêiner e acompanha a liberação. Liberar é só da documentação e do administrador (DocumentacaoScreen).
@@ -69,6 +71,7 @@ const ICONES = {
   usuarios: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a7 7 0 0 1 14 0v1M16 3.500a4 4 0 0 1 0 7M18.500 14.500A7 7 0 0 1 22 20.500V21',
   senha: 'M5 11h14v10H5zM8 11V7.500a4 4 0 0 1 8 0V11M12 15v2.500',
   sair: 'M14 4H5v16h9M10 12h11m0 0-4-4m4 4-4 4',
+  dossie: 'M6 2.500h9l4 4V21.500H6zM14.500 2.500V7H19M9 12h7M9 15.500h7M9 19h4',
 };
 const Icone = ({ d }) => <svg className="icone" viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
 
@@ -118,7 +121,7 @@ function useResumoDoDia(token, onSessionExpired) {
   return resumo;
 }
 
-function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, onOpenPassword, onOpenColetor, onOpenAgendamentos, onOpenDesovas }) {
+function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, onOpenDossie, onOpenPassword, onOpenColetor, onOpenAgendamentos, onOpenDesovas }) {
   const role = session.user.role;
 
   async function handleLogout() {
@@ -144,7 +147,10 @@ function HomeScreen({ session, onLogout, onOpenTv, onOpenLayout, onOpenUsers, on
   return (
     <div className="inicio">
       <header className="inicio__topo">
-        <LuRoLogo variant="header" />
+        <div className="inicio__marca">
+          <LuRoLogo variant="header" />
+          {role === 'ADMIN' && <button type="button" className="inicio__acao" aria-label="Dossiê do sistema" title="Dossiê do sistema" onClick={onOpenDossie}><Icone d={ICONES.dossie} /></button>}
+        </div>
         <p className="inicio__pessoa"><i aria-hidden="true">{iniciais(session.user.fullName)}</i><span><strong>{session.user.fullName}</strong><small>{roleLabel(role)}</small></span></p>
         <button type="button" className="inicio__acao" aria-label="Trocar senha" title="Trocar senha" onClick={onOpenPassword}><Icone d={ICONES.senha} /></button>
         <button type="button" className="inicio__acao" aria-label="Sair" title="Sair" onClick={handleLogout}><Icone d={ICONES.sair} /></button>
@@ -196,6 +202,7 @@ export default function App() {
   const openRastreio = useCallback(() => setView(VIEW_RASTREIO), []);
   const openDesovas = useCallback(() => setView(VIEW_DESOVAS), []);
   const openRegistro = useCallback(() => setView(VIEW_REGISTRO), []);
+  const openDossie = useCallback(() => setView(VIEW_DOSSIE), []);
   const passwordChanged = useCallback(() => {
     setSession((atual) => (atual ? { ...atual, mustChangePassword: false } : atual));
     setView(VIEW_HOME);
@@ -230,6 +237,10 @@ export default function App() {
 
   if (view === VIEW_USUARIOS && session.user.role === 'ADMIN') {
     return <UsuariosScreen session={session} onBack={goHome} onSessionExpired={endSession} />;
+  }
+
+  if (view === VIEW_DOSSIE && session.user.role === 'ADMIN') {
+    return <DossieScreen session={session} onBack={goHome} onSessionExpired={endSession} />;
   }
 
   if (view === VIEW_COLETOR && COLETOR_USERS.includes(session.user.role)) {
@@ -268,6 +279,7 @@ export default function App() {
       onOpenTv={openTv}
       onOpenLayout={openLayout}
       onOpenUsers={openUsers}
+      onOpenDossie={openDossie}
       onOpenPassword={openPassword}
       onOpenColetor={openColetor}
       onOpenAgendamentos={openAgendamentos}
