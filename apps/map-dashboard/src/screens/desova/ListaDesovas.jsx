@@ -1,5 +1,7 @@
 // Fila de contêineres. Feita para o coletor: bipar ou digitar o contêiner abre direto; um toque no cartão também.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { BotaoCamera } from '../../components/BotaoCamera.jsx';
+import { useLeitor } from '../coletor/leitor.js';
 import { SeloStatus, quando } from './comum.jsx';
 
 const TAMANHO_CONTEINER = 11;
@@ -7,6 +9,8 @@ const limpar = (t) => t.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 export function ListaDesovas({ lista, filtro, onFiltro, onAbrir, pendencias, onBuscarFinalizado }) {
   const [busca, setBusca] = useState('');
+  const campo = useRef(null);
+  useLeitor(campo);
   const termo = limpar(busca);
   const visiveis = (lista ?? []).filter((s) => !termo || [s.conteiner, s.masterBl, s.doca ?? ''].some((c) => limpar(c).includes(termo)));
   function enviar(e) {
@@ -18,8 +22,9 @@ export function ListaDesovas({ lista, filtro, onFiltro, onAbrir, pendencias, onB
   return (
     <>
       <form className="dsv-busca" onSubmit={enviar}>
-        <input className="usr-input dsv-bipe" autoFocus autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-label="Contêiner, BL master ou doca"
+        <input ref={campo} className="usr-input dsv-bipe" autoFocus autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-label="Contêiner, BL master ou doca"
           placeholder="Bipe ou digite o contêiner" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <BotaoCamera campo={campo} />
       </form>
       <div className="dsv-alternar" role="group" aria-label="Situação">
         {[['pendentes', 'A fazer'], ['fechadas', 'Finalizadas'], ['regularizar', 'A regularizar']].map(([v, r]) => (

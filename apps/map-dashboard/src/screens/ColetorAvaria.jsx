@@ -5,6 +5,7 @@ import { consultarParaAvaria, registrarAvariaNoArmazem } from '../api/avarias.js
 import { FolhaEtiquetas } from '../components/CodigoBarras.jsx';
 import { mensagemDe } from './ColetorCarregamento.jsx';
 import { useLeitor } from './coletor/leitor.js';
+import { BotaoCamera } from '../components/BotaoCamera.jsx';
 import { useVoltar } from '../utils/voltar.js';
 import { AVARIA_VAZIA, CamposAvaria } from './desova/FichaMarcante.jsx';
 import { Campo, EscolherFoto } from './desova/comum.jsx';
@@ -107,6 +108,7 @@ export function VisaoAvaria({ token, bloqueado, onResultado }) {
           <label className="col-campo"><span>Bipe a etiqueta da carga avariada</span>
             <input ref={campo} className="col-input" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="Bipe ou digite" value={codigo} onChange={(e) => setCodigo(e.target.value)} />
           </label>
+          <BotaoCamera campo={campo} />
           <p className="col-ajuda">Para carga que já está no armazém. Na desova, registre a avaria na própria Desova.</p>
           <button type="submit" className="col-botao" disabled={!codigo.trim()}>Continuar</button>
         </form>

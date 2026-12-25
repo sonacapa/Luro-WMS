@@ -6,6 +6,8 @@ import { confirmar } from '../../components/Dialogo.jsx';
 import { Campo, FotoCampo, mensagem } from './comum.jsx';
 import { FotosDesova, fotoQueFalta, temFotoVazio } from './FotosDesova.jsx';
 import { ListaBls, SeloBl, blTerminado } from './ListaBls.jsx';
+import { useLeitor } from '../coletor/leitor.js';
+import { BotaoCamera } from '../../components/BotaoCamera.jsx';
 import { AVARIA_VAZIA, CamposAvaria, CamposMedida, FichaMarcante, NOME_EMBALAGEM, NOME_PEDIDO } from './FichaMarcante.jsx';
 
 const NOMES = { FALTA: 'Falta', SOBRA: 'Sobra', AVARIA: 'Avaria' };
@@ -141,6 +143,7 @@ export function EtapaConferencia({ token, desova, coordenacao, executar, recarre
   // Depois de cada registro (e ao fechar o aviso de negado) o cursor volta para o campo de bipagem.
   const comFoto = desova.fotos.some((f) => f.tipo === 'DESOVA');
   useEffect(() => { if (!pausado && !bipada) campo.current?.focus(); }, [pausado, bipada, comFoto]);
+  useLeitor(campo);
 
   // BL que acabou de terminar vai para "Conferidos" e a tela volta para a lista. Aberto já terminado, fica aberto.
   const blAberto = desova.lotes.find((l) => l.id === aberto) ?? null;
@@ -204,6 +207,7 @@ export function EtapaConferencia({ token, desova, coordenacao, executar, recarre
           <form className="dsv-bipar" onSubmit={bipar}>
             <input ref={campo} className="usr-input dsv-bipe" aria-label="Etiqueta do volume" placeholder="Bipe o marcante" autoComplete="off" autoCapitalize="characters" spellCheck={false}
               value={codigo} onChange={(e) => setCodigo(e.target.value)} />
+            <BotaoCamera campo={campo} />
             <strong>{contado} de {declarado} volumes</strong>
             <p className="dsv-ultima" role="status">{ultima}</p>
           </form>

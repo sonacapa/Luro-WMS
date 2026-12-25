@@ -1,6 +1,8 @@
 // Etapa 2: o conferente compara o lacre do contêiner com o manifestado e registra o rompimento. Divergente só segue com a coordenação e o fiscal.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { confirmar } from '../../components/Dialogo.jsx';
+import { BotaoCamera } from '../../components/BotaoCamera.jsx';
+import { useLeitor } from '../coletor/leitor.js';
 import { conferirLacre, liberarLacre, romperLacre } from '../../api/desova.js';
 import { Campo, FotoCampo, faltaEtiquetar, quando } from './comum.jsx';
 
@@ -10,6 +12,8 @@ function Conferir({ token, desova, executar }) {
   const [lacre, setLacre] = useState('');
   const [aduaneiro, setAduaneiro] = useState('');
   const [rompido, setRompido] = useState(false);
+  const campo = useRef(null);
+  useLeitor(campo);
   async function enviar(e) {
     e.preventDefault();
     const vazio = !lacre.trim() || (desova.lacreAduaneiro && !aduaneiro.trim());
@@ -19,7 +23,8 @@ function Conferir({ token, desova, executar }) {
   return (
     <form className="usr-card dsv-form" onSubmit={enviar}>
       <h2>Lacre encontrado no contêiner</h2>
-      <Campo rotulo="Lacre de origem" autoFocus autoCapitalize="characters" placeholder="Bipe ou digite" value={lacre} onChange={(e) => setLacre(e.target.value)} />
+      <Campo rotulo="Lacre de origem" ref={campo} autoFocus autoCapitalize="characters" placeholder="Bipe ou digite" value={lacre} onChange={(e) => setLacre(e.target.value)} />
+      <BotaoCamera campo={campo} />
       {desova.lacreAduaneiro && <Campo rotulo="Lacre aduaneiro" autoCapitalize="characters" placeholder="Bipe ou digite" value={aduaneiro} onChange={(e) => setAduaneiro(e.target.value)} />}
       <label className="dsv-marcar"><input type="checkbox" checked={rompido} onChange={(e) => setRompido(e.target.checked)} />O lacre já está rompido ou violado</label>
       <button type="submit" className="usr-btn usr-btn--primario">Conferir lacre</button>

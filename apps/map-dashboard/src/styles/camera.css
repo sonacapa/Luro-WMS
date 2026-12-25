@@ -1,0 +1,68 @@
+/* Leitura pela câmera e botão ao lado do campo de bipagem. Toques grandes para tablet. */
+.camera {
+  width: min(92vw, 520px);
+  padding: 16px;
+  border: 0;
+  border-radius: 16px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 20px 60px rgba(30, 27, 75, 0.25);
+}
+
+.camera::backdrop {
+  background: rgba(30, 27, 75, 0.55);
+}
+
+.camera h2 {
+  margin: 0 0 10px;
+  font-size: 1.1rem;
+  color: var(--navy);
+}
+
+.camera__video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 12px;
+  background: #0d0b24;
+}
+
+.camera__ajuda {
+  margin: 10px 0 0;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+.camera__erro {
+  margin: 0 0 12px;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+.camera__fechar,
+.botao-camera {
+  min-height: 48px;
+  padding: 0 18px;
+  border: 1.5px solid var(--blue);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--navy);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.camera__fechar {
+  margin-top: 12px;
+  width: 100%;
+}
+
+.botao-camera {
+  white-space: nowrap;
+}
+
+.botao-camera:hover,
+.camera__fechar:hover {
+  background: var(--suave);
+}

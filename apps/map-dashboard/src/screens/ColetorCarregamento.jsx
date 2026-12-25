@@ -8,6 +8,7 @@ import {
 } from '../api/coletor.js';
 import { sinal } from '../utils/sinal.js';
 import { useLeitor } from './coletor/leitor.js';
+import { BotaoCamera } from '../components/BotaoCamera.jsx';
 import { useVoltar } from '../utils/voltar.js';
 
 export const STATUS_LABEL = {
@@ -286,6 +287,7 @@ export function VisaoCarregar({ token, bloqueado, onResultado, onErro }) {
           <input ref={campo} className="col-input" autoComplete="off" autoCapitalize="characters" spellCheck={false} readOnly={enviando} placeholder="Bipe ou digite"
             value={etiqueta} onChange={(e) => setEtiqueta(e.target.value)} />
         </label>
+        <BotaoCamera campo={campo} />
         <button type="submit" className="col-botao" disabled={!etiqueta.trim() || enviando}>Confirmar</button>
       </form>
       {coletadas > 0 && <h2 className="col-subtitulo">Últimas carregadas</h2>}

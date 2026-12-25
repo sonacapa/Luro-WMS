@@ -4,6 +4,7 @@ import { ApiError } from '../../api/client.js';
 import { sinal } from '../../utils/sinal.js';
 import { mensagemDe } from '../ColetorCarregamento.jsx';
 import { useLeitor } from './leitor.js';
+import { BotaoCamera } from '../../components/BotaoCamera.jsx';
 import { useVoltar } from '../../utils/voltar.js';
 
 const INICIO = { indice: 0, valores: {}, dados: {} };
@@ -92,6 +93,7 @@ export function FluxoBipagem({ passos, enviar, Cartao, bloqueado, onErro }) {
           <input ref={campo} className="col-input" autoComplete="off" autoCapitalize="characters" spellCheck={false} readOnly={ocupado}
             placeholder="Bipe ou digite" value={texto} onChange={(e) => setTexto(e.target.value)} />
         </label>
+        <BotaoCamera campo={campo} />
         <p className="col-ajuda">{typeof passo.ajuda === 'function' ? passo.ajuda(fluxo.dados) : passo.ajuda}</p>
         <button type="submit" className="col-botao" disabled={!texto.trim() || ocupado}>{ocupado ? 'Conferindo…' : ultimo ? 'Confirmar' : 'Continuar'}</button>
       </form>

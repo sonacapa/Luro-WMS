@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { consultarTroca, trocarEtiqueta } from '../api/coletor.js';
 import { FolhaEtiquetas } from '../components/CodigoBarras.jsx';
 import { useLeitor } from './coletor/leitor.js';
+import { BotaoCamera } from '../components/BotaoCamera.jsx';
 import { useVoltar } from '../utils/voltar.js';
 import { mensagemDe } from './ColetorCarregamento.jsx';
 
@@ -102,6 +103,7 @@ export function VisaoTrocar({ token, bloqueado, onResultado }) {
           <label className="col-campo"><span>Bipe a etiqueta antiga</span>
             <input ref={campo} className="col-input" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="Bipe ou digite" value={codigo} onChange={(e) => setCodigo(e.target.value)} />
           </label>
+          <BotaoCamera campo={campo} />
           <p className="col-ajuda">Para carga de BL desconsolidado.</p>
           <button type="submit" className="col-botao" disabled={!codigo.trim()}>Continuar</button>
         </form>

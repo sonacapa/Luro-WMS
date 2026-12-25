@@ -5,6 +5,7 @@ import { aplicarTrava } from '../../api/travas.js';
 import { mensagemDe } from '../ColetorCarregamento.jsx';
 import { CartaoCarga } from './CartaoCarga.jsx';
 import { useLeitor } from './leitor.js';
+import { BotaoCamera } from '../../components/BotaoCamera.jsx';
 import { useVoltar } from '../../utils/voltar.js';
 
 // Avaria não está aqui: ela é registrada com foto, peso e medidas em Registrar avaria.
@@ -65,6 +66,7 @@ export function VisaoBuscar({ token, podeTravar, bloqueado, onResultado }) {
         <label className="col-campo"><span>Bipe a etiqueta ou a posição</span>
           <input ref={campo} className="col-input" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="Bipe ou digite" value={termo} onChange={(e) => setTermo(e.target.value)} />
         </label>
+        <BotaoCamera campo={campo} />
         <button type="submit" className="col-botao" disabled={!termo.trim()}>Buscar</button>
       </form>
       {achado && (
