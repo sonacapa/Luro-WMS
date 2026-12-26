@@ -8,8 +8,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../api/client.js';
 import { fetchLayout } from '../api/layout.js';
 import { flattenRacks, layoutBounds } from '../layout/geometry.js';
+import { montarCorredores } from '../utils/mapa.js';
+import { useVoltar } from '../utils/voltar.js';
+import { Mapa3D } from './mapa/Mapa3D.jsx';
 import { RackMap } from './RackMap.jsx';
 import '../styles/layout.css';
+import '../styles/mapa.css';
 
 // Só coordenador e admin editam (spec, seção 12).
 const LAYOUT_EDITORS = ['COORDENADOR', 'ADMIN'];
@@ -59,13 +63,34 @@ export function LayoutScreen({ session, onSessionExpired }) {
   }, [session.token, session.user.role]);
   const { zones, loadError, limparErro } = useLayout(session.token, onSessionExpired);
 
+  // Vista 3D do desenho que está no editor, salvo ou não: a mesma do mapa do armazém. O editor continua aberto por trás.
+  const [slots3d, setSlots3d] = useState(null);
+  const [escolhido, setEscolhido] = useState(null);
+  const corredores = useMemo(() => montarCorredores(slots3d ?? []), [slots3d]);
+  useEffect(() => {
+    const receber = (e) => {
+      if (e.origin === window.location.origin && e.source === frameRef.current?.contentWindow && e.data?.tipo === 'luro:posicoes') { setEscolhido(null); setSlots3d(e.data.slots); }
+    };
+    window.addEventListener('message', receber);
+    return () => window.removeEventListener('message', receber);
+  }, []);
+  const pedir3d = () => frameRef.current?.contentWindow?.postMessage({ tipo: 'luro:pedir-posicoes' }, window.location.origin);
+  useVoltar(slots3d !== null, () => setSlots3d(null), 0.5);
+
   return (
     <div className="layout-screen">
-      <Cabecalho titulo="Editar layout" subtitulo="Desenhe ruas e prateleiras. Prateleira com carga não muda nem some." />
+      <Cabecalho titulo={slots3d ? 'Layout em 3D' : 'Editar layout'} subtitulo={slots3d ? 'O desenho como está agora, mesmo antes de salvar' : 'Desenhe ruas e prateleiras. Prateleira com carga não muda nem some.'}
+        acoes={canEdit && <button type="button" onClick={slots3d ? () => setSlots3d(null) : pedir3d}>{slots3d ? 'Voltar ao desenho' : 'Ver em 3D'}</button>} />
+      {slots3d && (
+        <section className="layout-3d">
+          {corredores.length === 0 ? <p className="mp__aviso">Ainda não há prateleiras no desenho.</p> : <Mapa3D corredores={corredores} nivel={null} filtro={null} atual={escolhido?.rua ?? ''} escolhido={escolhido} onEscolher={setEscolhido} />}
+        </section>
+      )}
 
       {canEdit ? (
         <iframe
           ref={frameRef}
+          hidden={slots3d !== null}
           onLoad={enviarToken}
           className="layout-editor-frame"
           src={EDITOR_URL}

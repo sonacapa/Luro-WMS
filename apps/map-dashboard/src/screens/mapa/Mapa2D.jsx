@@ -1,6 +1,6 @@
 // Mapa visto de cima: cada quadrinho é uma posição da prateleira, com a cor da situação.
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { SITUACOES, situacaoDaColuna, slotDaColuna } from '../../utils/mapa.js';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { POSICOES_POR_VAO, SITUACOES, situacaoDaColuna, slotDaColuna } from '../../utils/mapa.js';
 
 const MARGEM = 14;
 const PASSO_MIN = 8.5; // Abaixo disso o quadrinho fica pequeno demais: o mapa rola de lado.
@@ -9,6 +9,9 @@ const PASSO_MAX = 22;
 const ALTURA = 24;
 const RUA = 38;
 const ENTRE = 22;
+const ZOOM_MAX = 6;
+const PASSO_ZOOM = 1.5;
+const PASSO_NUMERO = 22; // A partir desta largura cabe o número da posição.
 
 function useLargura(ref) {
   const [largura, setLargura] = useState(0);
@@ -36,66 +39,156 @@ function linhas(corredores) {
   return { itens: saida, altura: y - ENTRE + MARGEM };
 }
 
+// Quanto o mapa cresce na altura para cada aumento na largura: a posição é estreita, então a largura ganha mais.
+const crescer = (zoom) => 1 + (zoom - 1) * 0.35;
+
 export function Mapa2D({ corredores, nivel, filtro, escolhido, achados, onEscolher }) {
   const caixa = useRef(null);
   const largura = useLargura(caixa);
-  const { itens, altura } = useMemo(() => linhas(corredores), [corredores]);
+  const [zoom, setZoom] = useState(1);
+  const ancora = useRef(null); // Ponto do mapa que fica parado na tela durante o zoom.
+  const { itens, altura: alturaBase } = useMemo(() => linhas(corredores), [corredores]);
   const colunas = Math.max(1, ...corredores.flatMap((c) => c.lados.map((l) => l.posicoes)));
   const toque = largura > 0 && largura < 640;
-  const passo = Math.min(PASSO_MAX, Math.max(toque ? PASSO_TOQUE : PASSO_MIN, (largura - MARGEM * 2) / colunas));
+  const base = Math.min(PASSO_MAX, Math.max(toque ? PASSO_TOQUE : PASSO_MIN, (largura - MARGEM * 2) / colunas));
+  const zoomMin = Math.min(1, Math.max(0.1, (largura - MARGEM * 2) / (base * colunas))); // No celular, dá para afastar até ver o corredor inteiro.
+  const passo = base * zoom;
+  const fatorY = zoom < 1 ? 1 : crescer(zoom);
+  const alturaCelula = ALTURA * fatorY;
   const total = passo * colunas + MARGEM * 2;
+  const altura = alturaBase * fatorY;
   const marcados = useMemo(() => new Set(achados.map((s) => s.endereco)), [achados]);
 
-  // Traz a posição escolhida para a parte visível.
+  const mudarZoom = useCallback((fator, px, py) => {
+    const el = caixa.current;
+    const [x, y] = [px ?? el.clientWidth / 2, py ?? el.clientHeight / 2];
+    setZoom((atual) => {
+      const novo = Math.min(ZOOM_MAX, Math.max(zoomMin, atual * fator));
+      ancora.current ??= { x, y, fx: (el.scrollLeft + x) / el.scrollWidth, fy: (el.scrollTop + y) / el.scrollHeight };
+      return Math.abs(novo - 1) < 0.03 ? 1 : novo;
+    });
+  }, [zoomMin]);
+  useLayoutEffect(() => {
+    const el = caixa.current;
+    const a = ancora.current;
+    if (a) { el.scrollLeft = a.fx * el.scrollWidth - a.x; el.scrollTop = a.fy * el.scrollHeight - a.y; }
+    ancora.current = null;
+  }, [zoom]);
+
+  // Roda do mouse e dois dedos dão zoom; com o mapa ampliado, arrastar com o mouse anda por ele.
+  const arrastou = useRef(false);
   useEffect(() => {
     const el = caixa.current;
-    if (escolhido && el.scrollWidth > el.clientWidth) el.scrollTo({ left: escolhido.posicao * passo - el.clientWidth / 2, behavior: 'smooth' });
-  }, [escolhido?.endereco, passo]);
+    const local = (x, y) => { const r = el.getBoundingClientRect(); return [x - r.left, y - r.top]; };
+    const rolar = (e) => {
+      if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; // Rolagem de lado continua normal.
+      if (e.deltaY > 0 && zoom <= zoomMin) return; // Já está todo afastado: a página rola.
+      e.preventDefault();
+      mudarZoom(Math.exp(-e.deltaY * 0.0022), ...local(e.clientX, e.clientY));
+    };
+    let distancia = 0;
+    const doisDedos = (e) => {
+      if (e.touches.length !== 2) { distancia = 0; return; }
+      const [a, b] = e.touches;
+      const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      e.preventDefault();
+      if (distancia) mudarZoom(d / distancia, ...local((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2));
+      distancia = d;
+    };
+    let inicio = null;
+    const descer = (e) => { arrastou.current = false; if (e.pointerType === 'mouse' && e.button === 0) inicio = { x: e.clientX, y: e.clientY, l: el.scrollLeft, t: el.scrollTop }; };
+    const mover = (e) => {
+      if (!inicio) return;
+      const [dx, dy] = [e.clientX - inicio.x, e.clientY - inicio.y];
+      if (Math.hypot(dx, dy) > 4) arrastou.current = true;
+      if (arrastou.current) { el.scrollLeft = inicio.l - dx; el.scrollTop = inicio.t - dy; }
+    };
+    const soltar = () => { inicio = null; };
+    el.addEventListener('wheel', rolar, { passive: false });
+    el.addEventListener('touchstart', doisDedos, { passive: false });
+    el.addEventListener('touchmove', doisDedos, { passive: false });
+    el.addEventListener('pointerdown', descer);
+    window.addEventListener('pointermove', mover);
+    window.addEventListener('pointerup', soltar);
+    return () => {
+      el.removeEventListener('wheel', rolar);
+      el.removeEventListener('touchstart', doisDedos);
+      el.removeEventListener('touchmove', doisDedos);
+      el.removeEventListener('pointerdown', descer);
+      window.removeEventListener('pointermove', mover);
+      window.removeEventListener('pointerup', soltar);
+    };
+  }, [zoom, zoomMin, mudarZoom]);
+
+  // Duas posições por vão: a folga maior separa um vão do outro.
+  const espaco = passo > 12 ? 1 : 0.5;
+  const entreVaos = Math.min(passo * 0.12, 4);
+  const esquerda = (p) => MARGEM + (p - 1) * passo + espaco + ((p - 1) % POSICOES_POR_VAO === 0 ? entreVaos : 0);
+  const larguraCelula = passo - espaco * 2 - entreVaos;
+
+  // Traz a posição escolhida para a parte visível.
+  const linhaEscolhida = itens.find((i) => i.tipo === 'lado' && i.corredor.codigo === (escolhido?.rua ?? escolhido?.zona) && i.lado.codigo === escolhido?.rack);
+  useEffect(() => {
+    const el = caixa.current;
+    if (!linhaEscolhida) return;
+    const [x, y] = [esquerda(escolhido.posicao), linhaEscolhida.y * fatorY];
+    const fora = x < el.scrollLeft + 20 || x > el.scrollLeft + el.clientWidth - 40 || y < el.scrollTop || y + alturaCelula > el.scrollTop + el.clientHeight;
+    if (fora) el.scrollTo({ left: x - el.clientWidth / 2, top: y - el.clientHeight / 2, behavior: 'smooth' });
+  }, [escolhido?.endereco, largura > 0]);
 
   function tocar(e) {
+    if (arrastou.current) return;
     const alvo = e.target.closest('[data-l]');
     if (!alvo) return;
     const slot = slotDaColuna(itens[alvo.dataset.l].lado, Number(alvo.dataset.p), nivel);
     if (slot) onEscolher(slot);
   }
-  // Setas andam de posição em posição, para quem usa só o teclado.
+  // Setas andam de posição em posição, e + e − dão zoom, para quem usa só o teclado.
   function tecla(e) {
+    if (['+', '=', '-'].includes(e.key)) { e.preventDefault(); mudarZoom(e.key === '-' ? 1 / PASSO_ZOOM : PASSO_ZOOM); return; }
     const lados = itens.filter((i) => i.tipo === 'lado');
     const passoX = { ArrowLeft: -1, ArrowRight: 1 }[e.key] ?? 0;
     const passoY = { ArrowUp: -1, ArrowDown: 1 }[e.key] ?? 0;
     if (!passoX && !passoY) return;
     e.preventDefault();
-    const onde = Math.max(0, lados.findIndex((i) => i.corredor.codigo === escolhido?.rua && i.lado.codigo === escolhido?.rack));
+    const onde = Math.max(0, lados.indexOf(linhaEscolhida));
     const destino = lados[Math.min(lados.length - 1, Math.max(0, onde + passoY))].lado;
     const slot = slotDaColuna(destino, Math.min(destino.posicoes, Math.max(1, (escolhido?.posicao ?? 0) + passoX)), nivel);
     if (slot) onEscolher(slot);
   }
 
-  const espaco = passo > 12 ? 2 : 1;
+  // Com o mapa maior que a tela, o nome do corredor se repete para aparecer sempre.
+  const nomes = largura > 0 && total > largura + 1 ? Array.from({ length: Math.ceil(total / largura) }, (_, n) => (n + 0.5) * largura).filter((x) => x < total) : [total / 2];
+  const contorno = (chave, classe, p, y, sobra) => <rect key={chave} className={classe} x={esquerda(p) - sobra} y={y - sobra - 1} width={larguraCelula + sobra * 2} height={alturaCelula + sobra * 2 + 2} rx="3" />;
   return (
-    <div className="mp2" ref={caixa}>
-      {largura > 0 && (
-        <svg width={Math.max(total, 1)} height={altura} role="application" tabIndex={0} aria-label="Mapa dos corredores visto de cima. Use as setas para andar pelas posições." onClick={tocar} onKeyDown={tecla}>
-          {itens.map((i, l) => (i.tipo === 'rua'
-            // No celular o mapa rola de lado: o nome se repete para aparecer sempre.
-            ? <g key={l}>{(toque ? Array.from({ length: Math.ceil(total / largura) }, (_, n) => (n + 0.5) * largura) : [total / 2]).map((x) => <text key={x} x={x} y={i.y} textAnchor="middle" aria-hidden={x > largura}>{i.corredor.nome}</text>)}</g>
-            : (
-              <g key={l}>
-                {Array.from({ length: i.lado.posicoes }, (_, n) => {
-                  const p = n + 1;
-                  const situacao = situacaoDaColuna(i.lado, p, nivel);
-                  return <rect key={p} data-l={l} data-p={p} x={MARGEM + n * passo} y={i.y} width={passo - espaco} height={ALTURA} rx={passo > 12 ? 2 : 1.2} fill={SITUACOES[situacao].cor} opacity={filtro && filtro !== situacao ? 0.16 : 1} />;
-                })}
-              </g>
-            )))}
-          {itens.map((i, l) => i.tipo === 'lado' && [...i.lado.celulas.values()].filter((s) => marcados.has(s.endereco)).map((s) => (
-            <rect key={`${l}-${s.endereco}`} className="mp2__achado" x={MARGEM + (s.posicao - 1) * passo - 1} y={i.y - 2} width={passo - espaco + 2} height={ALTURA + 4} rx="3" />
-          )))}
-          {itens.map((i, l) => i.tipo === 'lado' && escolhido && i.corredor.codigo === (escolhido.rua ?? escolhido.zona) && i.lado.codigo === escolhido.rack && (
-            <rect key={l} className="mp2__escolhido" x={MARGEM + (escolhido.posicao - 1) * passo - 2} y={i.y - 3} width={passo - espaco + 4} height={ALTURA + 6} rx="3" />
-          ))}
-        </svg>
-      )}
-    </div>
+    <>
+      <div className={`mp2${zoom > 1 ? ' mp2--zoom' : ''}`} ref={caixa} style={{ height: alturaBase + 14 }}>
+        {largura > 0 && (
+          <svg width={Math.max(total, 1)} height={altura} role="application" tabIndex={0} aria-label="Mapa dos corredores visto de cima. Use as setas para andar pelas posições, e mais e menos para dar zoom." onClick={tocar} onKeyDown={tecla}>
+            {itens.map((i, l) => (i.tipo === 'rua'
+              ? <g key={l}>{nomes.map((x, n) => <text key={x} x={x} y={(i.y - 5) * fatorY + 5} textAnchor="middle" aria-hidden={n > 0}>{i.corredor.nome}</text>)}</g>
+              : (
+                <g key={l}>
+                  {Array.from({ length: i.lado.posicoes }, (_, n) => {
+                    const situacao = situacaoDaColuna(i.lado, n + 1, nivel);
+                    return <rect key={n} data-l={l} data-p={n + 1} x={esquerda(n + 1)} y={i.y * fatorY} width={larguraCelula} height={alturaCelula} rx={passo > 12 ? 2 : 1.2} fill={SITUACOES[situacao].cor} opacity={filtro && filtro !== situacao ? 0.16 : 1} />;
+                  })}
+                  {passo >= PASSO_NUMERO && Array.from({ length: i.lado.posicoes }, (_, n) => <text key={n} className="mp2__numero" x={esquerda(n + 1) + larguraCelula / 2} y={i.y * fatorY + alturaCelula / 2 + 4} textAnchor="middle" aria-hidden="true">{String(n + 1).padStart(2, '0')}</text>)}
+                </g>
+              )))}
+            {itens.map((i, l) => i.tipo === 'lado' && [...i.lado.celulas.values()].filter((s) => marcados.has(s.endereco)).map((s) => contorno(`${l}-${s.endereco}`, 'mp2__achado', s.posicao, i.y * fatorY, 1)))}
+            {linhaEscolhida && contorno('escolhido', 'mp2__escolhido', escolhido.posicao, linhaEscolhida.y * fatorY, 2)}
+          </svg>
+        )}
+      </div>
+      <div className="mp3__controles">
+        <span>
+          <button type="button" className="usr-btn usr-btn--secundario" disabled={zoom >= ZOOM_MAX} onClick={() => mudarZoom(PASSO_ZOOM)}>Aproximar</button>
+          <button type="button" className="usr-btn usr-btn--secundario" disabled={zoom <= zoomMin} onClick={() => mudarZoom(1 / PASSO_ZOOM)}>Afastar</button>
+          <button type="button" className="usr-btn usr-btn--secundario" disabled={zoom === zoomMin} onClick={() => setZoom(zoomMin)}>Ver tudo</button>
+        </span>
+        <small className="mp3__dica" />
+      </div>
+    </>
   );
 }

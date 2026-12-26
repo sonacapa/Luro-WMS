@@ -1,7 +1,7 @@
 // Filtro do mapa: quais posições entram em cada categoria (módulo puro).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { casaFiltro, corDoFiltro } from '../../public/layout-editor/js/estoque.js';
+import { casaFiltro, corDaSituacao, situacaoDaCarga } from '../../public/layout-editor/js/estoque.js';
 
 const agendada = { lpn: 'L1', regime: 'NACIONAL', agendamento: 'AGD-1', statusAgendamento: 'AGENDADO', bloqueada: false };
 const retida = { lpn: 'L2', regime: 'NACIONAL', agendamento: 'AGD-2', statusAgendamento: 'RETIDO_BLOQUEIO', bloqueada: false };
@@ -36,7 +36,8 @@ test('filtro "livre" casa só posição sem carga', () => {
   assert.equal(casaFiltro(dta, 'livre'), false);
 });
 
-test('cada filtro tem cor própria para pintar o mapa', () => {
-  const cores = ['agendada', 'retida', 'dta', 'nacional', 'livre'].map(corDoFiltro);
-  assert.equal(new Set(cores).size, 5);
+test('situação da carga: retida vence agendada, que vence DTA, com uma cor para cada', () => {
+  const cargas = [retida, bloqueada, agendada, dta, nacional];
+  assert.deepEqual(cargas.map(situacaoDaCarga), ['retida', 'retida', 'agendada', 'dta', 'ocupada']);
+  assert.equal(new Set(cargas.map(corDaSituacao)).size, 4);
 });

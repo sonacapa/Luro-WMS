@@ -15,6 +15,6 @@ Este editor foi escrito a partir de ideias e do modelo do projeto **warehouse_la
 
 Código do editor (`js/app.js`, `js/geo.js`, `js/model.js`, `css/editor.css`, `index.html`) é do projeto LuRo WMS, derivado da base acima. Ao alterar, registre aqui.
 
-## Vista 3D (three.js)
+## Vista 3D
 
-A pasta `vendor/three/` contém three.js r180 (licença MIT, arquivo `LICENSE-three.txt`), copiado sem alterações de `node_modules/three/build/`. A vista 3D está em `js/vista3d.js` e `js/cena3d.js`.
+O editor só desenha em 2D. O 3D é o mesmo do mapa do armazém (`src/screens/mapa/`): o painel pede ao editor as posições do desenho atual por mensagem (`luro:pedir-posicoes`) e mostra, mesmo antes de salvar.

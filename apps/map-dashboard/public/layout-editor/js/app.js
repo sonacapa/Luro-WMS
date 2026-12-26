@@ -7,10 +7,9 @@ import {
 import {
   codeFromName, emptyLayout, exportLayout, nextId, parseLayout, shelfPositions,
 } from './model.js';
-import { criarVista3D } from './vista3d.js';
 import { gerarCsv } from './relatorio.js';
 import {
-  agruparLotes, buscarCargas, casaFiltro, cargaDaPosicao, corDaSituacao, corDoFiltro, rotuloPosicao,
+  agruparLotes, buscarCargas, casaFiltro, cargaDaPosicao, corDaSituacao, rotuloPosicao, situacaoDaCarga,
   indexarOcupacao, resumoOcupacaoCompleto,
 } from './estoque.js';
 
@@ -22,7 +21,11 @@ const ZOOM_MIN = 0.5; // permite ver o armazém inteiro (10 mil posições)
 const ZOOM_MAX = 200;
 const STREET_HIT_PAD_M = 0.3;
 const SAVE_DELAY_MS = 300;
-const COR_PRATELEIRA = '#a49bc6';
+// Armazém comprido na escala real vira uma tira fina. Até este limite, um eixo pode ser mais ampliado que o outro para a posição ficar legível.
+const ESTICAR_MAX = 9;
+const CELULA_LEGIVEL_PX = 12;
+const PASSO_ZOOM = 1.4;
+const POSICOES_POR_VAO = 2;
 const TOOL_KEYS = { v: 'selecionar', u: 'rua', p: 'prateleira' };
 
 const $ = (id) => document.getElementById(id);
@@ -34,8 +37,6 @@ const estado = {
   estoquePorEndereco: null, // Map endereço -> carga
   resumoEstoque: null,
   tokenPainel: null,
-  modo: '2d', // '2d' ou '3d'
-  vista: null, // vista 3D, criada na primeira vez
   layout: emptyLayout(),
   selecao: null, // { tipo: 'rua' | 'prateleira', id }
   ferramenta: 'selecionar',
@@ -43,7 +44,8 @@ const estado = {
   filtro: 'todas', // categoria pintada no mapa
   papel: null, // papel do usuário logado (só ADMIN edita)
   destaque: new Set(), // endereços achados na busca, destacados no mapa
-  camera: { cx: 0, cy: 0, zoom: 40 },
+  camera: { cx: 0, cy: 0, zoom: 40, zoomY: 40 }, // pontos por metro em cada eixo
+  escalaReal: false, // true: mesma escala nos dois eixos
   passo: 0.5,
   historico: [],
   operacao: null, // arrasto, pan ou desenho de rua
@@ -140,14 +142,14 @@ function tamanhoCanvas() {
 
 function paraTela(x, y) {
   const { largura, altura } = tamanhoCanvas();
-  const { cx, cy, zoom } = estado.camera;
-  return [(x - cx) * zoom + largura / 2, altura / 2 - (y - cy) * zoom];
+  const { cx, cy, zoom, zoomY } = estado.camera;
+  return [(x - cx) * zoom + largura / 2, altura / 2 - (y - cy) * zoomY];
 }
 
 function paraMundo(px, py) {
   const { largura, altura } = tamanhoCanvas();
-  const { cx, cy, zoom } = estado.camera;
-  return [(px - largura / 2) / zoom + cx, (altura / 2 - py) / zoom + cy];
+  const { cx, cy, zoom, zoomY } = estado.camera;
+  return [(px - largura / 2) / zoom + cx, (altura / 2 - py) / zoomY + cy];
 }
 
 function posicaoNoCanvas(evento) {
@@ -172,110 +174,91 @@ function agendarDesenho() {
   });
 }
 
+// Passo da grade em metros: o menor que ainda deixa espaço entre as linhas.
+const passoDaGrade = (zoom) => [1, 5, 10, 20, 50, 100].find((m) => m * zoom >= 28) ?? 200;
+
 function desenharGrade() {
   const { largura, altura } = tamanhoCanvas();
-  const passoMetros = estado.camera.zoom >= 40 ? 1 : 10;
-  const [x0] = paraMundo(0, 0);
-  const [x1] = paraMundo(largura, 0);
-  const [, y0] = paraMundo(0, altura);
-  const [, y1] = paraMundo(0, 0);
-  for (let x = Math.floor(x0 / passoMetros) * passoMetros; x <= x1; x += passoMetros) {
-    const [tx] = paraTela(x, 0);
-    ctx.strokeStyle = x % 10 === 0 ? '#e2e8f0' : '#f1f5f9';
-    ctx.beginPath();
+  const [x0, y0] = paraMundo(0, altura);
+  const [x1, y1] = paraMundo(largura, 0);
+  const passoX = passoDaGrade(estado.camera.zoom);
+  const passoY = passoDaGrade(estado.camera.zoomY);
+  ctx.strokeStyle = '#f0eef5';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = Math.floor(x0 / passoX) * passoX; x <= x1; x += passoX) {
+    const tx = Math.round(paraTela(x, 0)[0]) + 0.5;
     ctx.moveTo(tx, 0);
     ctx.lineTo(tx, altura);
-    ctx.stroke();
   }
-  for (let y = Math.floor(y0 / passoMetros) * passoMetros; y <= y1; y += passoMetros) {
-    const [, ty] = paraTela(0, y);
-    ctx.strokeStyle = y % 10 === 0 ? '#e2e8f0' : '#f1f5f9';
-    ctx.beginPath();
+  for (let y = Math.floor(y0 / passoY) * passoY; y <= y1; y += passoY) {
+    const ty = Math.round(paraTela(0, y)[1]) + 0.5;
     ctx.moveTo(0, ty);
     ctx.lineTo(largura, ty);
-    ctx.stroke();
   }
-  const [ox, oy] = paraTela(0, 0);
-  ctx.strokeStyle = '#94a3b8';
-  ctx.beginPath();
-  ctx.moveTo(ox, 0);
-  ctx.lineTo(ox, altura);
-  ctx.moveTo(0, oy);
-  ctx.lineTo(largura, oy);
   ctx.stroke();
-  ctx.fillStyle = '#64748b';
-  ctx.font = '11px sans-serif';
-  ctx.fillText('0,0', ox + 4, oy - 4);
+}
+
+function tracar(cantos) {
+  ctx.beginPath();
+  cantos.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+  ctx.closePath();
+}
+
+// Faixa da rua na tela. Em polígono, porque os eixos podem ter escalas diferentes.
+function cantosDaRua(rua) {
+  const { ux, uy } = streetAxis(rua);
+  const [nx, ny] = [(-uy * rua.largura) / 2, (ux * rua.largura) / 2];
+  return [[rua.x1 + nx, rua.y1 + ny], [rua.x2 + nx, rua.y2 + ny], [rua.x2 - nx, rua.y2 - ny], [rua.x1 - nx, rua.y1 - ny]].map(([x, y]) => paraTela(x, y));
 }
 
 function desenharRua(rua) {
   const selecionada = estado.selecao?.tipo === 'rua' && estado.selecao.id === rua.id;
-  const [ax, ay] = paraTela(rua.x1, rua.y1);
-  const [bx, by] = paraTela(rua.x2, rua.y2);
-  const larguraPx = rua.largura * estado.camera.zoom;
-
   ctx.save();
-  ctx.lineCap = 'butt';
+  tracar(cantosDaRua(rua));
+  ctx.fillStyle = selecionada ? '#e4def2' : '#f7f6fa';
+  ctx.fill();
   if (selecionada) {
-    ctx.strokeStyle = '#d9a53c';
-    ctx.lineWidth = larguraPx + 4;
-    ctx.beginPath();
-    ctx.moveTo(ax, ay);
-    ctx.lineTo(bx, by);
+    ctx.strokeStyle = '#26233f';
+    ctx.lineWidth = 2;
     ctx.stroke();
   }
-  ctx.strokeStyle = '#ebe9f2';
-  ctx.lineWidth = larguraPx;
-  ctx.beginPath();
-  ctx.moveTo(ax, ay);
-  ctx.lineTo(bx, by);
-  ctx.stroke();
-
-  ctx.setLineDash([10, 8]);
-  ctx.strokeStyle = '#6b7280';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(ax, ay);
-  ctx.lineTo(bx, by);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  const angulo = Math.atan2(by - ay, bx - ax);
-  const giro = Math.abs(angulo) > Math.PI / 2 ? angulo + Math.PI : angulo;
-  ctx.translate((ax + bx) / 2, (ay + by) / 2);
-  ctx.rotate(giro);
-  // Nome no meio da faixa da rua, com fundo para ficar legível sobre o tracejado.
-  ctx.font = '600 14px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const largura = ctx.measureText(rua.nome).width + 12;
-  if (larguraPx >= 14) {
-    ctx.fillStyle = 'rgba(255,255,255,0.92)';
-    ctx.fillRect(-largura / 2, -10, largura, 20);
-    ctx.fillStyle = '#26233f';
+  // Nome no meio do trecho que está à vista: com zoom, ele acompanha.
+  const [ax, ay] = paraTela(rua.x1, rua.y1);
+  const [bx, by] = paraTela(rua.x2, rua.y2);
+  const { largura, altura } = tamanhoCanvas();
+  const comprimento = Math.hypot(bx - ax, by - ay);
+  const visivel = (a, b, limite) => (Math.abs(b - a) < 1 ? [0, 1] : [(0 - a) / (b - a), (limite - a) / (b - a)].sort((m, n) => m - n));
+  const [vx, vy] = [visivel(ax, bx, largura), visivel(ay, by, altura)];
+  const [t0, t1] = [Math.max(0, vx[0], vy[0]), Math.min(1, vx[1], vy[1])];
+  const lados = cantosDaRua(rua);
+  const espessura = Math.hypot(lados[3][0] - lados[0][0], lados[3][1] - lados[0][1]);
+  if (t1 > t0 && comprimento >= 40 && espessura >= 14) {
+    const t = (t0 + t1) / 2;
+    const angulo = Math.atan2(by - ay, bx - ax);
+    ctx.translate(ax + (bx - ax) * t, ay + (by - ay) * t);
+    ctx.rotate(Math.abs(angulo) > Math.PI / 2 ? angulo + Math.PI : angulo);
+    ctx.font = `${selecionada ? 600 : 400} 14px Inter, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = selecionada ? '#26233f' : '#655f78';
     ctx.fillText(rua.nome, 0, 0);
   }
   ctx.restore();
 }
 
-// Cor de uma coluna de posições conforme o filtro. Com "todas", a cor é a da situação.
-function corDaCelula(cargas) {
-  if (estado.filtro === 'todas') {
-    // Uma célula junta todos os níveis: aparece o que mais importa (retida, agendada, DTA e, por último, só ocupada).
-    const ocupadas = cargas.filter((c) => c !== null);
-    const carga = ['retida', 'agendada', 'dta'].map((f) => ocupadas.find((c) => casaFiltro(c, f))).find(Boolean) ?? ocupadas[0];
-    return carga ? corDaSituacao(carga) : null;
-  }
-  if (estado.filtro === 'livre') return cargas.every((c) => c === null) ? corDoFiltro('livre') : null;
-  return cargas.some((c) => casaFiltro(c, estado.filtro)) ? corDoFiltro(estado.filtro) : null;
+// Uma coluna junta todos os níveis: aparece o que mais importa (retida, agendada, DTA e, por último, só ocupada).
+const IMPORTANCIA = ['retida', 'agendada', 'dta', 'ocupada'];
+function principalDaColuna(cargas) {
+  const ocupadas = cargas.filter((c) => c !== null);
+  return IMPORTANCIA.map((s) => ocupadas.find((c) => situacaoDaCarga(c) === s)).find(Boolean) ?? null;
 }
 
-// Cada coluna de posições vira uma célula colorida conforme a carga e o filtro.
-// A busca destaca com contorno, mesmo quando o filtro esconde a célula.
-// Cantos da posição p (1-based) na tela, já girados conforme a prateleira.
-function cantosDaCelula(shelf, p) {
-  const x0 = (p - 1) * shelf.larguraPosicao;
-  return [[x0, 0], [x0 + shelf.larguraPosicao, 0], [x0 + shelf.larguraPosicao, shelf.profundidade], [x0, shelf.profundidade]]
+// Cantos da posição p (1-based) na tela, já girados conforme a prateleira. `folgas` afasta, em metros, os dois lados.
+function cantosDaCelula(shelf, p, [antes, depois] = [0, 0]) {
+  const x0 = (p - 1) * shelf.larguraPosicao + antes;
+  const x1 = p * shelf.larguraPosicao - depois;
+  return [[x0, 0], [x1, 0], [x1, shelf.profundidade], [x0, shelf.profundidade]]
     .map(([lx, ly]) => { const [dx, dy] = rotatePoint(lx, ly, shelf.rotacao); return paraTela(shelf.x + dx, shelf.y + dy); });
 }
 
@@ -306,59 +289,20 @@ function atualizarHover(x, y) {
   else canvas.style.cursor = estado.hover ? 'pointer' : 'default';
 }
 
-// Marca azul sob o ponteiro: o contorno da posição ou da rua que o clique vai pegar.
+// Marca sob o ponteiro: o contorno da posição ou da rua que o clique vai pegar.
 function desenharMarcaHover() {
   const h = estado.hover;
   if (!h || estado.operacao) return;
   ctx.save();
+  tracar(h.tipo === 'celula' ? cantosDaCelula(h.shelf, h.p) : cantosDaRua(h.rua));
+  ctx.fillStyle = 'rgba(132, 120, 178, 0.22)';
+  ctx.fill();
   if (h.tipo === 'celula') {
-    const cantos = cantosDaCelula(h.shelf, h.p);
-    ctx.beginPath();
-    cantos.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(143, 128, 208, 0.35)';
-    ctx.fill();
     ctx.strokeStyle = '#4b4275';
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-  } else {
-    const [ax, ay] = paraTela(h.rua.x1, h.rua.y1);
-    const [bx, by] = paraTela(h.rua.x2, h.rua.y2);
-    ctx.lineCap = 'butt';
-    ctx.strokeStyle = 'rgba(143, 128, 208, 0.35)';
-    ctx.lineWidth = h.rua.largura * estado.camera.zoom + 4;
-    ctx.beginPath();
-    ctx.moveTo(ax, ay);
-    ctx.lineTo(bx, by);
+    ctx.lineWidth = 2;
     ctx.stroke();
   }
   ctx.restore();
-}
-
-function desenharCargasDaPrateleira(shelf) {
-  const rua = ruaPorId(shelf.ruaId);
-  for (let p = 1; p <= shelf.posicoes; p += 1) {
-    const cargas = [];
-    for (let nivel = 1; nivel <= shelf.niveis; nivel += 1) {
-      cargas.push(cargaDaPosicao(shelf, rua, nivel, p, estado.indiceEstoque));
-    }
-    const cor = corDaCelula(cargas);
-    const destacada = cargas.some((c) => c !== null && estado.destaque.has(c.endereco));
-    if (!cor && !destacada) continue;
-    const cantos = cantosDaCelula(shelf, p);
-    ctx.beginPath();
-    cantos.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-    ctx.closePath();
-    if (cor) {
-      ctx.fillStyle = cor;
-      ctx.fill();
-    }
-    if (destacada) {
-      ctx.strokeStyle = '#d9a53c';
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-    }
-  }
 }
 
 // Área (ex.: Heap, onde a carga é separada). Retângulo com nome; sem prateleiras dentro.
@@ -385,66 +329,65 @@ function desenharArea(area) {
   ctx.restore();
 }
 
+// Cada posição é um quadro com a cor da situação, igual ao mapa do armazém. Duas posições por vão: a folga maior separa os vãos.
 function desenharPrateleira(shelf) {
   const selecionada = estado.selecao?.tipo === 'prateleira' && estado.selecao.id === shelf.id;
-  const cantos = shelfCorners(shelf).map(([x, y]) => paraTela(x, y));
+  const rua = ruaPorId(shelf.ruaId);
+  const contorno = shelfCorners(shelf).map(([x, y]) => paraTela(x, y));
+  const comprimentoPx = Math.hypot(contorno[1][0] - contorno[0][0], contorno[1][1] - contorno[0][1]);
+  const profundidadePx = Math.hypot(contorno[3][0] - contorno[0][0], contorno[3][1] - contorno[0][1]);
+  const celulaPx = comprimentoPx / shelf.posicoes;
+  const porPx = shelf.larguraPosicao / celulaPx;
+  const folga = (celulaPx > 12 ? 1 : 0.5) * porPx;
+  const entreVaos = Math.min(celulaPx * 0.12, 4) * porPx;
 
   ctx.save();
-  ctx.beginPath();
-  cantos.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-  ctx.closePath();
-  ctx.globalAlpha = estado.filtro === 'todas' ? 0.75 : 0.22;
-  ctx.fillStyle = COR_PRATELEIRA;
-  ctx.fill();
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = selecionada ? '#d9a53c' : '#4b4275';
-  ctx.lineWidth = selecionada ? 3 : 1;
-  ctx.stroke();
-
-  // Divisórias entre as posições.
-  ctx.strokeStyle = '#8f89a8';
-  ctx.lineWidth = 1.5;
-  for (let k = 1; k < shelf.posicoes; k += 1) {
-    const [lx] = [k * shelf.larguraPosicao];
-    const [dx0, dy0] = rotatePoint(lx, 0, shelf.rotacao);
-    const [dx1, dy1] = rotatePoint(lx, shelf.profundidade, shelf.rotacao);
-    const [x0, y0] = paraTela(shelf.x + dx0, shelf.y + dy0);
-    const [x1, y1] = paraTela(shelf.x + dx1, shelf.y + dy1);
-    ctx.beginPath();
-    ctx.moveTo(x0, y0);
-    ctx.lineTo(x1, y1);
+  for (let p = 1; p <= shelf.posicoes; p += 1) {
+    const cargas = estado.indiceEstoque ? Array.from({ length: shelf.niveis }, (_, n) => cargaDaPosicao(shelf, rua, n + 1, p, estado.indiceEstoque)) : [];
+    const carga = principalDaColuna(cargas);
+    const inicioDoVao = (p - 1) % POSICOES_POR_VAO === 0;
+    tracar(cantosDaCelula(shelf, p, inicioDoVao ? [folga + entreVaos, folga] : [folga, folga + entreVaos]));
+    ctx.globalAlpha = estado.filtro !== 'todas' && (!carga || situacaoDaCarga(carga) !== estado.filtro) ? 0.16 : 1;
+    ctx.fillStyle = carga ? corDaSituacao(carga) : '#ffffff';
+    ctx.fill();
+    ctx.strokeStyle = '#a9a4ba';
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    if (cargas.some((c) => c !== null && (estado.destaque.has(c.endereco) || (estado.selecao?.tipo === 'carga' && estado.selecao.id === c.endereco)))) {
+      ctx.strokeStyle = '#26233f';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+    }
+    if (celulaPx >= 20 && profundidadePx >= 14) {
+      const cantos = cantosDaCelula(shelf, p);
+      ctx.fillStyle = '#26233f';
+      ctx.font = '11px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(p).padStart(2, '0'), (cantos[0][0] + cantos[2][0]) / 2, (cantos[0][1] + cantos[2][1]) / 2);
+    }
+  }
+  if (selecionada) {
+    tracar(contorno);
+    ctx.strokeStyle = '#26233f';
+    ctx.lineWidth = 2.4;
     ctx.stroke();
   }
-
-  if (estado.indiceEstoque) desenharCargasDaPrateleira(shelf);
-  const [cx, cy] = paraTela(...shelfCenter(shelf));
-  // Nome só quando a prateleira é grossa o bastante na tela para caber o texto.
-  if (estado.camera.zoom * shelf.larguraPosicao >= 18) {
-    ctx.fillStyle = '#26233f';
+  // Nome da prateleira antes da primeira posição.
+  if (profundidadePx >= 10) {
+    const [ix, iy] = [(contorno[0][0] + contorno[3][0]) / 2, (contorno[0][1] + contorno[3][1]) / 2];
+    const [dx, dy] = [(contorno[1][0] - contorno[0][0]) / comprimentoPx, (contorno[1][1] - contorno[0][1]) / comprimentoPx];
+    ctx.fillStyle = selecionada ? '#26233f' : '#655f78';
+    ctx.font = '600 13px Inter, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = `600 ${Math.max(8, Math.min(11, estado.camera.zoom * 0.22))}px sans-serif`;
-    for (let p = 1; p <= shelf.posicoes; p += 1) {
-      const [dx, dy] = rotatePoint((p - 0.5) * shelf.larguraPosicao, shelf.profundidade / 2, shelf.rotacao);
-      const [tx, ty] = paraTela(shelf.x + dx, shelf.y + dy);
-      ctx.fillText(`${shelf.nome}-${String(p).padStart(2, '0')}`, tx, ty);
-    }
-    ctx.textBaseline = 'alphabetic';
-  }
-  // Detalhes só quando há espaço na tela; o painel mostra tudo.
-  if (estado.camera.zoom >= 30) {
-    ctx.font = '11px sans-serif';
-    ctx.fillText(`${shelf.posicoes} pos · ${shelf.niveis} níveis`, cx, cy + 20);
-    if (shelf.ruaId) {
-      const rua = ruaPorId(shelf.ruaId);
-      ctx.fillText(`${shelf.lado} · ${rua ? rua.nome : ''}`, cx, cy + 34);
-    }
+    ctx.fillText(shelf.nome, ix - dx * 14, iy - dy * 14);
   }
   ctx.restore();
 }
 
 function desenhar() {
-  if (estado.modo === '3d') return;
   const dpr = window.devicePixelRatio || 1;
   const { largura, altura } = tamanhoCanvas();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -497,19 +440,29 @@ function enquadrar() {
   if (pontos.length === 0) return;
   const xs = pontos.map(([x]) => x);
   const ys = pontos.map(([, y]) => y);
-  const margem = 3;
-  const largura = Math.max(...xs) - Math.min(...xs) + 2 * margem;
-  const altura = Math.max(...ys) - Math.min(...ys) + 2 * margem;
   const { largura: telaL, altura: telaA } = tamanhoCanvas();
-  const zoom = Math.min(telaL / largura, telaA / altura, ZOOM_MAX);
-  // Armazém comprido em tela estreita: em vez de uma faixa ilegível, mostra o começo dele em tamanho de leitura. Arrastar mostra o resto.
-  const leitura = Math.min((telaA * 0.7) / altura, ZOOM_MAX);
-  const comecar = telaL < 600 && leitura > zoom * 2;
-  estado.camera = {
-    cx: comecar ? Math.min(...xs) - margem + telaL / leitura / 2 : (Math.max(...xs) + Math.min(...xs)) / 2,
-    cy: (Math.max(...ys) + Math.min(...ys)) / 2,
-    zoom: Math.max(ZOOM_MIN, comecar ? leitura : zoom),
-  };
+  const margemPx = 36; // Lugar para o nome da prateleira ao lado.
+  const caber = (tela, valores) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, (tela - 2 * margemPx) / Math.max(1, Math.max(...valores) - Math.min(...valores))));
+  let [zoom, zoomY] = [caber(telaL, xs), caber(telaA, ys)];
+  const real = Math.min(zoom, zoomY);
+  const menorPosicao = Math.min(...estado.layout.prateleiras.map((p) => Math.min(p.larguraPosicao, p.profundidade)));
+  const legivel = estado.escalaReal || !Number.isFinite(menorPosicao) || menorPosicao * real >= CELULA_LEGIVEL_PX;
+  if (legivel) [zoom, zoomY] = [real, real];
+  else [zoom, zoomY] = [Math.min(zoom, real * ESTICAR_MAX), Math.min(zoomY, real * ESTICAR_MAX)];
+  estado.camera = { cx: (Math.max(...xs) + Math.min(...xs)) / 2, cy: (Math.max(...ys) + Math.min(...ys)) / 2, zoom, zoomY };
+  agendarDesenho();
+}
+
+// Zoom que mantém parado o ponto (px, py) da tela. Sem ponto, usa o meio do mapa.
+function aplicarZoom(fator, px = canvas.clientWidth / 2, py = canvas.clientHeight / 2) {
+  const c = estado.camera;
+  const [antesX, antesY] = paraMundo(px, py);
+  const f = Math.min(ZOOM_MAX / Math.max(c.zoom, c.zoomY), Math.max(ZOOM_MIN / Math.min(c.zoom, c.zoomY), fator));
+  c.zoom *= f;
+  c.zoomY *= f;
+  const [depoisX, depoisY] = paraMundo(px, py);
+  c.cx += antesX - depoisX;
+  c.cy += antesY - depoisY;
   agendarDesenho();
 }
 
@@ -905,17 +858,12 @@ function renderPropriedades() {
 function atualizarTudo() {
   renderPropriedades();
   atualizarDica();
-  if (estado.modo === '3d' && estado.vista) estado.vista.atualizar(estado.layout, estado.selecao, estado.indiceEstoque, estado.filtro);
   agendarDesenho();
 }
 
 function atualizarDica() {
-  if (estado.modo === '3d') {
-    $('dica').textContent = 'Vista 3D: arraste para girar, botão direito para deslocar, roda para zoom, clique para selecionar.';
-    return;
-  }
   const dicas = {
-    selecionar: estado.desenhando ? 'Clique para selecionar. Arraste para mover.' : 'Clique em uma posição para ver a carga. Arraste para deslocar o mapa.',
+    selecionar: estado.desenhando ? 'Clique para selecionar. Arraste para mover. Use a roda do mouse para dar zoom.' : 'Clique em uma posição para ver a carga. Arraste para deslocar o mapa.',
     rua: 'Arraste no mapa para desenhar a rua.',
     prateleira: 'Clique no mapa para colocar a prateleira com o centro no clique.',
   };
@@ -923,7 +871,6 @@ function atualizarDica() {
 }
 
 function definirFerramenta(nome) {
-  if (estado.modo === '3d') alternarModo('2d');
   if (!estado.desenhando && nome !== 'selecionar') return;
   estado.ferramenta = nome;
   estado.operacao = null;
@@ -936,35 +883,18 @@ function definirFerramenta(nome) {
   agendarDesenho();
 }
 
-// ---------- modo 2D / 3D ----------
-function alternarModo(modo) {
-  estado.modo = modo;
-  estado.operacao = null;
-  const emTresD = modo === '3d';
-  $('mapa').hidden = emTresD;
-  if (emTresD) {
-    if (!estado.vista) {
-      estado.vista = criarVista3D($('vista3d'), {
-        aoSelecionar: (alvo) => {
-          estado.selecao = alvo ? { tipo: alvo.tipo, id: alvo.id } : null;
-          atualizarTudo();
-        },
-      });
-      // Primeiro aparece (e ganha tamanho), depois enquadra: a proporção da tela entra na conta.
-      estado.vista.mostrar();
-      estado.vista.enquadrarInicial(estado.layout);
-    } else estado.vista.mostrar();
-    estado.vista.atualizar(estado.layout, estado.selecao, estado.indiceEstoque, estado.filtro);
-  } else {
-    if (estado.vista) estado.vista.esconder();
-    ajustarCanvas();
-  }
-  document.querySelectorAll('.modo[data-modo]').forEach((b) => {
-    b.classList.toggle('ativa', b.dataset.modo === modo);
-    b.setAttribute('aria-pressed', String(b.dataset.modo === modo));
+// ---------- vista 3D ----------
+// O 3D é o mesmo do mapa do armazém: o painel pede as posições do desenho atual, salvas ou não, e mostra.
+function posicoesDoDesenho() {
+  return estado.layout.prateleiras.flatMap((shelf) => {
+    const rua = ruaPorId(shelf.ruaId);
+    return Array.from({ length: shelf.niveis * shelf.posicoes }, (_, i) => {
+      const nivel = Math.floor(i / shelf.posicoes) + 1;
+      const posicao = (i % shelf.posicoes) + 1;
+      return cargaDaPosicao(shelf, rua, nivel, posicao, estado.indiceEstoque ?? new Map())
+        ?? { rua: codeFromName(rua?.nome) || 'Sem rua', rack: codeFromName(shelf.nome), nivel, posicao, lpn: null, endereco: `${codeFromName(rua?.nome)}-${codeFromName(shelf.nome)}-N${nivel}-P${posicao}` };
+    });
   });
-  atualizarDica();
-  agendarDesenho();
 }
 
 // ---------- eventos do mapa ----------
@@ -1059,7 +989,7 @@ function aoMover(evento) {
     const dx = px - op.ultimo[0];
     const dy = py - op.ultimo[1];
     estado.camera.cx -= dx / estado.camera.zoom;
-    estado.camera.cy += dy / estado.camera.zoom;
+    estado.camera.cy += dy / estado.camera.zoomY;
     op.ultimo = [px, py];
   } else if (op.tipo === 'desenhar-rua') {
     op.rascunho.x2 = snap(x, estado.passo);
@@ -1132,14 +1062,7 @@ function aoSoltar() {
 
 function aoRolar(evento) {
   evento.preventDefault();
-  const [px, py] = posicaoNoCanvas(evento);
-  const [antesX, antesY] = paraMundo(px, py);
-  const fator = evento.deltaY < 0 ? 1.15 : 1 / 1.15;
-  estado.camera.zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, estado.camera.zoom * fator));
-  const [depoisX, depoisY] = paraMundo(px, py);
-  estado.camera.cx += antesX - depoisX;
-  estado.camera.cy += antesY - depoisY;
-  agendarDesenho();
+  aplicarZoom(evento.deltaY < 0 ? 1.15 : 1 / 1.15, ...posicaoNoCanvas(evento));
 }
 
 // ---------- teclado ----------
@@ -1154,18 +1077,6 @@ function aoTeclar(evento) {
   }
   if (evento.type !== 'keydown') return;
   if (!digitando(evento.target) && evento.key.toLowerCase() === 'd') return alternarDesenho();
-  if (estado.modo === '3d') {
-    if (evento.key === 'Escape') return alternarModo('2d');
-    if ((evento.ctrlKey || evento.metaKey) && evento.key.toLowerCase() === 'z') {
-      evento.preventDefault();
-      return desfazer();
-    }
-    if ((evento.key === 'Delete' || evento.key === 'Backspace') && estado.desenhando) {
-      evento.preventDefault();
-      return excluirSelecionado();
-    }
-    return undefined;
-  }
   if (!estado.desenhando) {
     if (!digitando(evento.target) && evento.key.toLowerCase() === 'f') enquadrar();
     return undefined;
@@ -1185,6 +1096,8 @@ function aoTeclar(evento) {
   const tecla = evento.key.toLowerCase();
   if (TOOL_KEYS[tecla]) return definirFerramenta(TOOL_KEYS[tecla]);
   if (tecla === 'f') return enquadrar();
+  if (tecla === '+' || tecla === '=') return aplicarZoom(PASSO_ZOOM);
+  if (tecla === '-') return aplicarZoom(1 / PASSO_ZOOM);
   if (evento.key === 'Delete' || evento.key === 'Backspace') {
     evento.preventDefault();
     return excluirSelecionado();
@@ -1349,7 +1262,6 @@ async function criarExemploNoBanco() {
     const totais = await resposta.json();
     await carregarLayoutDoBanco();
     avisar(`Armazém criado: ${totais.racksCreated} prateleiras, ${totais.positionsGenerated} posições.`);
-    alternarDesenho(false);
   } catch (erro) {
     avisar(`Não foi possível criar o armazém: ${erro.message}`, true);
   }
@@ -1430,13 +1342,16 @@ async function gerarEstoqueNoBanco() {
 }
 
 window.addEventListener('message', async (evento) => {
-  if (evento.origin !== window.location.origin || evento.data?.tipo !== 'luro:token') return;
+  if (evento.origin !== window.location.origin) return;
+  if (evento.data?.tipo === 'luro:pedir-posicoes') { window.parent.postMessage({ tipo: 'luro:posicoes', slots: posicoesDoDesenho() }, window.location.origin); return; }
+  if (evento.data?.tipo !== 'luro:token') return;
   estado.tokenPainel = evento.data.token;
   estado.papel = evento.data.papel ?? null;
   aplicarPapel();
   await carregarLayoutDoBanco();
   await carregarEstoque();
   if (evento.data.desenhar && estado.papel === 'ADMIN' && !estado.desenhando) alternarDesenho(true); // Aberto por "Editar layout".
+  requestAnimationFrame(enquadrar); // Os painéis abriram e mudaram o espaço do mapa.
 });
 
 function carregarInicial() {
@@ -1492,8 +1407,13 @@ function ligarEventos() {
   document.querySelectorAll('.ferramenta').forEach((b) => {
     b.addEventListener('click', () => definirFerramenta(b.dataset.ferramenta));
   });
-  document.querySelectorAll('.modo[data-modo]').forEach((b) => {
-    b.addEventListener('click', () => alternarModo(b.dataset.modo));
+  $('aproximar').addEventListener('click', () => aplicarZoom(PASSO_ZOOM));
+  $('afastar').addEventListener('click', () => aplicarZoom(1 / PASSO_ZOOM));
+  $('verTudo').addEventListener('click', enquadrar);
+  $('escalaReal').addEventListener('click', () => {
+    estado.escalaReal = !estado.escalaReal;
+    $('escalaReal').setAttribute('aria-pressed', String(estado.escalaReal));
+    enquadrar();
   });
 
   const painel = $('propriedades');

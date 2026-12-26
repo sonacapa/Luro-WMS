@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { blocosDoLado, lugarEmLinha, montarCorredores, nomeDaRua, procurar, resumoDoMapa, situacaoDaColuna, situacaoDe, slotDaColuna } from '../src/utils/mapa.js';
+import { lugarEmLinha, montarCorredores, nomeDaRua, procurar, resumoDoMapa, situacaoDaColuna, situacaoDe, slotDaColuna } from '../src/utils/mapa.js';
 
 const slot = (rua, rack, nivel, posicao, extra = {}) => ({ zona: 'Z', rua, rack, nivel, posicao, endereco: `${rua}-${rack}-N0${nivel}-P0${posicao}`, codigoCurto: `${rack}-0${posicao}0${nivel}`, lpn: null, regime: null, agendamento: null, bloqueada: false, lote: null, placa: null, ...extra });
 const DADOS = [
@@ -20,10 +20,6 @@ test('coluna mostra o que mais importa e abre o nível que explica a cor', () =>
   assert.equal(situacaoDaColuna(a, 1), 'retida');
   assert.equal(situacaoDaColuna(a, 1, 1), 'dta');
   assert.equal(slotDaColuna(a, 1).nivel, 2);
-});
-test('blocos juntam só vizinhas do mesmo vão e da mesma situação', () => {
-  const lado = montarCorredores([1, 2, 3, 4].map((p) => slot('R1', 'A', 1, p, p === 4 ? {} : { lpn: `L${p}`, regime: 'NACIONAL' })))[0].lados[0];
-  assert.deepEqual(blocosDoLado(lado, 2).map((b) => [b.de, b.ate]), [[1, 2], [3, 3]]);
 });
 test('nomes e endereços em palavras', () => {
   assert.equal(nomeDaRua('RUA2'), 'Rua 2');

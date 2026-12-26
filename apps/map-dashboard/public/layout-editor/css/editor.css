@@ -243,29 +243,6 @@ code {
   touch-action: none;
 }
 
-.vista3d {
-  flex: 1;
-  width: 100%;
-  min-height: 0;
-  position: relative;
-  overflow: hidden;
-}
-
-.vista3d[hidden], #mapa[hidden] {
-  display: none;
-}
-
-.vista3d canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  cursor: grab;
-}
-
-.vista3d canvas:active {
-  cursor: grabbing;
-}
-
 .status {
   display: flex;
   gap: 1.25rem;
@@ -275,7 +252,6 @@ code {
   border-top: 1px solid var(--borda);
   color: var(--texto-suave);
   font-size: 0.82rem;
-  font-family: Consolas, monospace;
   min-height: 32px;
 }
 
@@ -317,21 +293,17 @@ body.desenhando .corpo { grid-template-columns: 290px 1fr 300px; }
 }
 
 .barra__filtros { display: flex; gap: 0.35rem; flex-wrap: wrap; }
-.barra .filtro { font: inherit; font-size: 0.85rem; min-height: 36px; padding: 0 0.7rem; border: 1px solid var(--borda-forte); border-radius: 999px; background: var(--branco); color: var(--texto); cursor: pointer; }
-.barra .filtro.ativa { background: #ddd7ee; border-color: #c4bbdf; color: #352e58; font-weight: 600; }
+.barra .filtro { font: inherit; font-size: 0.85rem; min-height: 36px; padding: 0 0.7rem; border: 1px solid var(--borda-forte); border-radius: 10px; background: var(--branco); color: var(--texto); font-weight: 600; cursor: pointer; }
+.barra .filtro.ativa { background: #f3f1f9; border-color: #8478b2; color: #4b4275; }
 /* Barra de status com altura fixa: texto que cresce não pode mudar a altura do mapa (causava tremor). */
 .status { height: 32px; min-height: 32px; flex-wrap: nowrap; overflow: hidden; }
 #dica { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#coordenadas { width: 380px; flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#coordenadas { flex: 0 1 auto; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #salvo { flex: none; white-space: nowrap; }
 
 .lista-cargas { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.3rem; font-size: 0.85rem; }
 .lista-cargas li button { width: 100%; text-align: left; font: inherit; min-height: 34px; padding: 0.3rem 0.5rem; border: 1px solid var(--borda); border-radius: 8px; background: var(--branco); cursor: pointer; }
 #resultadoBusca { max-height: 220px; overflow: auto; }
-
-/* Aviso discreto do filtro na vista 3D */
-.filtro3d { position: absolute; top: 12px; left: 12px; padding: 6px 12px; border-radius: 999px; background: rgba(38, 35, 63, 0.85); color: #fff; font-size: 13px; font-weight: 600; pointer-events: none; }
-.filtro3d[hidden] { display: none !important; }
 
 /* Outros níveis da posição: tabela compacta, sem botões grandes */
 .tabela-niveis { width: 100%; border-collapse: collapse; font-size: 12px; }
@@ -350,12 +322,10 @@ body.desenhando .corpo { grid-template-columns: 290px 1fr 300px; }
 .cartao--ocupacao .ajuda { margin: 0.4rem 0 0; }
 
 /* Cada filtro mostra a cor que usa no mapa */
-.filtro:not([data-filtro='todas'])::before { content: ''; width: 10px; height: 10px; margin-right: 0.4rem; border-radius: 50%; border: 1px solid rgba(38, 35, 63, 0.35); }
+.filtro:not([data-filtro='todas'])::before { content: ''; width: 14px; height: 14px; margin-right: 0.5rem; border-radius: 4px; }
 .filtro[data-filtro='agendada']::before { background: #8fb1dd; }
 .filtro[data-filtro='retida']::before { background: #c4685c; }
 .filtro[data-filtro='dta']::before { background: #e6bd62; }
-.filtro[data-filtro='nacional']::before { background: #8cc4a4; }
-.filtro[data-filtro='livre']::before { background: #fff; }
 
 /* Vendo o mapa: ele ocupa a tela toda e os cartões ficam por cima, no canto */
 @media (min-width: 801px) {
@@ -370,10 +340,14 @@ body.desenhando .corpo { grid-template-columns: 290px 1fr 300px; }
   #modosLayout, #relatorio { display: none; }
   .barra__direita { flex: 1; margin: 0; }
   #buscaCarga { width: 100%; min-height: 44px; }
-  .barra .modo { min-width: 48px; min-height: 44px; }
   .barra__filtros { order: 3; flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; }
   .barra .filtro { flex: none; min-height: 44px; }
   .mapa-area { min-height: 62vh; }
   .painel--direita { max-height: none; }
   #coordenadas { display: none; }
 }
+
+/* Zoom, embaixo do mapa como no mapa do armazém */
+.zoom { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--borda-forte); }
+.zoom button { min-height: 44px; padding: 0 16px; border: 1px solid #a9a4ba; border-radius: 10px; background: var(--branco); color: var(--texto); font: inherit; font-size: 0.94rem; font-weight: 600; cursor: pointer; }
+.zoom button[aria-pressed='true'] { border-color: #8478b2; background: #f3f1f9; color: #4b4275; }

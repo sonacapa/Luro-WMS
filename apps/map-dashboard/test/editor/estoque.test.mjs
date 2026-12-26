@@ -87,32 +87,6 @@ test('resumo de ocupação traz ocupadas, livres e percentual cheio', () => {
   assert.equal(resumo.percentual, 67);
 });
 
-import { corDaCargaNoFiltro, corDoFiltro, esmaecerCor } from '../../public/layout-editor/js/estoque.js';
-
-const nacionalCarga = { lpn: 'N', regime: 'NACIONAL', agendamento: null, statusAgendamento: null, bloqueada: false };
-
-test('com filtro ativo, carga que bate mantém a cor da embalagem', () => {
-  const dtaCarga = { lpn: 'L', regime: 'DTA', agendamento: null, statusAgendamento: null, bloqueada: false };
-  assert.equal(corDaCargaNoFiltro('#c08a4b', dtaCarga, 'dta'), '#c08a4b');
-});
-
-test('carga que não bate fica mais clara, mas continua na cor da embalagem', () => {
-  const nacionalCarga = { lpn: 'N', regime: 'NACIONAL', agendamento: null, statusAgendamento: null, bloqueada: false };
-  const esmaecida = corDaCargaNoFiltro('#c08a4b', nacionalCarga, 'agendada');
-  assert.notEqual(esmaecida, '#c08a4b');
-  assert.equal(esmaecida.length, 7);
-});
-
-test('sem filtro, a cor é a da embalagem', () => {
-  const nacionalCarga = { lpn: 'N', regime: 'NACIONAL', agendamento: null, statusAgendamento: null, bloqueada: false };
-  assert.equal(corDaCargaNoFiltro('#8f9baa', nacionalCarga, 'todas'), '#8f9baa');
-});
-
-test('esmaecer mistura com branco e não muda o formato', () => {
-  assert.equal(esmaecerCor('#000000', 0.5), '#808080');
-  assert.equal(esmaecerCor('#ffffff', 0.7), '#ffffff');
-});
-
 import { rotuloPosicao } from '../../public/layout-editor/js/estoque.js';
 
 test('código curto da posição: prateleira, posição com 2 dígitos e nível com 2 dígitos (P-2002)', () => {

@@ -8,21 +8,15 @@
 </head>
 <body>
   <header class="barra">
-    <div class="barra__modo" role="group" aria-label="Modo de visualização">
-      <button type="button" class="modo ativa" data-modo="2d" aria-pressed="true" title="Plano 2D">2D</button>
-      <button type="button" class="modo" data-modo="3d" aria-pressed="false" title="Vista 3D">3D</button>
-    </div>
-    <div class="barra__modo" role="group" aria-label="Opções do layout" id="modosLayout">
+    <div class="barra__modo" role="group" aria-label="Opções do layout" id="modosLayout" hidden>
       <button type="button" id="visualizar" class="modo ativa" aria-pressed="true" title="Ver o layout salvo (somente leitura)">Visualizar</button>
       <button type="button" id="desenhar" class="modo" aria-pressed="false" title="Criar ou alterar o layout à mão (D)">Desenhar</button>
     </div>
-    <div class="barra__filtros" role="group" aria-label="Filtrar o mapa pelas cargas">
-      <button type="button" class="filtro ativa" data-filtro="todas" aria-pressed="true">Todas</button>
-      <button type="button" class="filtro" data-filtro="agendada" aria-pressed="false">Agendada</button>
-      <button type="button" class="filtro" data-filtro="retida" aria-pressed="false">Retida</button>
+    <div class="barra__filtros" role="group" aria-label="Destacar no mapa">
+      <button type="button" class="filtro ativa" data-filtro="todas" aria-pressed="true">Tudo</button>
+      <button type="button" class="filtro" data-filtro="agendada" aria-pressed="false">Agendadas</button>
       <button type="button" class="filtro" data-filtro="dta" aria-pressed="false">DTA</button>
-      <button type="button" class="filtro" data-filtro="nacional" aria-pressed="false">Nacional</button>
-      <button type="button" class="filtro" data-filtro="livre" aria-pressed="false">Livre</button>
+      <button type="button" class="filtro" data-filtro="retida" aria-pressed="false">Retidas</button>
     </div>
     <div class="barra__direita">
       <input id="buscaCarga" type="search" placeholder="Buscar lote ou endereço" autocomplete="off" aria-label="Buscar por lote ou endereço" />
@@ -98,7 +92,12 @@
 
     <main class="mapa-area">
       <canvas id="mapa" aria-label="Mapa do armazém. Clique numa carga ou prateleira para ver os dados."></canvas>
-      <div id="vista3d" class="vista3d" hidden aria-label="Vista 3D do armazém"></div>
+      <div class="zoom" role="group" aria-label="Zoom do mapa">
+        <button type="button" id="aproximar">Aproximar</button>
+        <button type="button" id="afastar">Afastar</button>
+        <button type="button" id="verTudo">Ver tudo</button>
+        <button type="button" id="escalaReal" aria-pressed="false" title="Largura e altura na mesma escala, em metros">Escala real</button>
+      </div>
       <div class="status" role="status" aria-live="polite">
         <span id="dica"></span>
         <span id="coordenadas"></span>

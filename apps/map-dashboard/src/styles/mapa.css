@@ -13,14 +13,17 @@
 .mp__palco, .mp__detalhe { min-width: 0; border: 1px solid var(--border); border-radius: 14px; background: #fff; }
 .mp__palco { overflow: hidden; }
 .mp__aviso { margin: 0; padding: 40px 20px; color: var(--muted); text-align: center; }
-.mp2 { padding: 0; overflow-x: auto; overscroll-behavior-x: contain; }
+.mp2 { overflow: auto; overscroll-behavior-x: contain; touch-action: pan-x pan-y; }
+.mp2--zoom { cursor: grab; }
+.mp2--zoom:active { cursor: grabbing; }
 .mp2 svg { display: block; margin: 0 auto; }
 .mp2 svg:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 .mp2 text { font-size: 14px; fill: var(--muted); }
+.mp2 .mp2__numero { font-size: 11px; fill: var(--ink); pointer-events: none; }
 .mp2 g rect { stroke: #a9a4ba; stroke-width: 0.6; cursor: pointer; }
 .mp2__escolhido, .mp2__achado { fill: none; stroke: #26233f; stroke-width: 2.4; pointer-events: none; }
 .mp2__achado { stroke: #8478b2; stroke-width: 2; }
-.mp__legenda { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 8px 20px 18px; font-size: 0.875rem; }
+.mp__legenda { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 14px 20px; font-size: 0.875rem; }
 .mp__legenda span { display: inline-flex; align-items: center; gap: 8px; }
 .mp__legenda i { width: 16px; height: 16px; border: 1px solid #a9a4ba; }
 .mp__legenda small { color: var(--muted); font-size: 0.8125rem; }
@@ -64,3 +67,7 @@
   .mp__filtros label { flex: 1 1 130px; }
   .mp3 { height: min(50vh, 350px); }
 }
+.mp2 + .mp3__controles .mp3__dica::before { content: 'Role para dar zoom, arraste para andar'; }
+@media (pointer: coarse) { .mp2 + .mp3__controles .mp3__dica::before { content: 'Use dois dedos para dar zoom'; } }
+.layout-3d { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 clamp(16px, 2.4vw, 32px) 24px; border: 1px solid var(--border); border-radius: 14px; background: #fff; overflow: hidden; }
+.layout-3d .mp3 { flex: 1; height: auto; min-height: 320px; }

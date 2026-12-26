@@ -54,6 +54,9 @@ export function montarCorredores(slots) {
     .sort((a, b) => a.codigo.localeCompare(b.codigo, 'pt-BR', { numeric: true }));
 }
 
+// Cada vão da prateleira (entre dois montantes) recebe no máximo duas posições.
+export const POSICOES_POR_VAO = 2;
+
 export const celula = (lado, nivel, posicao) => lado.celulas.get(`${nivel}|${posicao}`) ?? null;
 
 // Situação de uma coluna no mapa de cima: a do nível escolhido ou a mais importante entre todos.
@@ -71,21 +74,6 @@ export function slotDaColuna(lado, posicao, nivel) {
     if (s && situacaoDe(s) === alvo) return s;
   }
   return null;
-}
-
-// Vizinhas no mesmo vão da prateleira e com a mesma situação viram um bloco só no 3D: mesmo dado, desenho mais limpo.
-export function blocosDoLado(lado, porVao) {
-  const blocos = [];
-  for (let nivel = 1; nivel <= lado.niveis; nivel += 1) {
-    let atual = null;
-    for (let p = 1; p <= lado.posicoes; p += 1) {
-      const situacao = situacaoDe(celula(lado, nivel, p));
-      const vao = Math.floor((p - 1) / porVao);
-      if (atual && atual.situacao === situacao && atual.vao === vao) atual.ate = p;
-      else { atual = { nivel, de: p, ate: p, vao, situacao }; if (situacao !== 'livre') blocos.push(atual); else atual = { ...atual }; }
-    }
-  }
-  return blocos;
 }
 
 const limpar = (t) => (t ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');

@@ -5,9 +5,9 @@ import {
   PerspectiveCamera, PlaneGeometry, Raycaster, Scene, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { SITUACOES, blocosDoLado, celula } from '../../utils/mapa.js';
+import { POSICOES_POR_VAO, SITUACOES, situacaoDe } from '../../utils/mapa.js';
 
-const COMPRIMENTO = 36;
+const COMPRIMENTO = 46;
 const PROFUNDIDADE = 1.15;
 const RUA = 4.4;
 const ENTRE = 0.35;
@@ -139,16 +139,18 @@ export function criarCena(caixaDom, { aoEscolher, aoDesenhar }) {
         const comprimento = lado.posicoes * vao;
         const alto = lado.niveis * NIVEL;
         topo = Math.max(topo, alto);
-        const cada = Math.max(1, Math.round(1.3 / vao));
-        for (let i = 0; i <= lado.posicoes; i += cada) { const x = i * vao; frente.push(x, 0, perto, x, alto + 0.08, perto); fundo.push(x, 0, longe, x, alto, longe); }
+        for (let i = 0; i <= lado.posicoes; i += POSICOES_POR_VAO) { const x = i * vao; frente.push(x, 0, perto, x, alto + 0.08, perto); fundo.push(x, 0, longe, x, alto, longe); }
         for (let l = 0; l <= lado.niveis; l += 1) { frente.push(0, l * NIVEL, perto, comprimento, l * NIVEL, perto); if (l) fundo.push(0, l * NIVEL, longe, comprimento, l * NIVEL, longe); }
-        const folga = Math.min(0.09, (cada * vao) * 0.06);
-        const medir = (n, de, ate) => ({
-          centro: new Vector3(((de - 1 + ate) / 2) * vao, (n - 1) * NIVEL + 0.04 + (NIVEL * CARGA_ALTURA) / 2, (perto + longe) / 2),
-          medida: new Vector3((ate - de + 1) * vao - folga * 2, NIVEL * CARGA_ALTURA, PROFUNDIDADE - 0.16),
-        });
-        for (const s of lado.celulas.values()) lugares.set(s.endereco, medir(s.nivel, s.posicao, s.posicao));
-        for (const b of blocosDoLado(lado, cada)) if (!nivel || b.nivel === nivel) porSituacao[b.situacao].push({ ...medir(b.nivel, b.de, b.ate), bloco: b, lado, vao });
+        const folga = Math.min(0.09, vao * 0.1);
+        // Uma carga por posição, encostada na vizinha do mesmo vão e afastada do montante.
+        for (const s of lado.celulas.values()) {
+          const desvio = (s.posicao % POSICOES_POR_VAO === 1 ? 1 : -1) * folga * 0.5;
+          const centro = new Vector3((s.posicao - 0.5) * vao + desvio, (s.nivel - 1) * NIVEL + 0.04 + (NIVEL * CARGA_ALTURA) / 2, (perto + longe) / 2);
+          const medida = new Vector3(vao - folga * 2, NIVEL * CARGA_ALTURA, PROFUNDIDADE - 0.16);
+          lugares.set(s.endereco, { centro, medida });
+          const situacao = situacaoDe(s);
+          if (situacao !== 'livre' && (!nivel || s.nivel === nivel)) porSituacao[situacao].push({ slot: s, centro, medida });
+        }
         z += PROFUNDIDADE;
         const temPar = n % 2 === 0;
         if (temPar) { ruas.push(plano(0, comprimento, -(z + RUA - 0.35), -(z + 0.35), 0.01, c.codigo === atual ? RUA_ATUAL : RUA_COR)); z += RUA; }
@@ -218,9 +220,7 @@ export function criarCena(caixaDom, { aoEscolher, aoDesenhar }) {
     const r = renderer.domElement.getBoundingClientRect();
     raio.setFromCamera(new Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
     const [achou] = raio.intersectObjects(cargas.filter((m) => !m.material.transparent), false);
-    if (!achou) return;
-    const { bloco, lado, vao } = achou.object.userData.itens[achou.instanceId];
-    aoEscolher(celula(lado, bloco.nivel, Math.min(bloco.ate, Math.max(bloco.de, Math.ceil(achou.point.x / vao)))));
+    if (achou) aoEscolher(achou.object.userData.itens[achou.instanceId].slot);
   }
   renderer.domElement.addEventListener('pointerdown', abaixou);
   renderer.domElement.addEventListener('pointerup', soltou);
