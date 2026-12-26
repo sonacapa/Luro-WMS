@@ -9,6 +9,8 @@ const LARGURA_ABERTO = '(min-width: 1100px)';
 const CHAVE_MENU = 'luro.menu';
 // Telas que precisam de largura: o menu começa recolhido.
 const TELAS_LARGAS = ['agendamentos', 'layout'];
+// Trabalho no galpão: no tablet, com a tarefa aberta, o menu dá lugar à tela inteira.
+const TELAS_DE_OPERACAO = ['coletor', 'desovas'];
 
 function preferencia() {
   try { return window.localStorage.getItem(CHAVE_MENU); } catch { return null; }
@@ -71,8 +73,9 @@ export function Casca({ session, papel, tela, onAbrir, onSair, children }) {
   // Com algo aberto dentro da tela (um contêiner, uma tarefa), a barra do celular dá lugar ao trabalho.
   const dentro = useNivelAberto();
   const barra = barraDo(papel.codigo);
+  const operacao = dentro && TELAS_DE_OPERACAO.includes(tela);
   return (
-    <div className={`casca${aberto ? '' : ' casca--recolhida'}${dentro ? ' casca--dentro' : ''}`}>
+    <div className={`casca${aberto ? '' : ' casca--recolhida'}${dentro ? ' casca--dentro' : ''}${operacao ? ' casca--operacao' : ''}`}>
       <nav className="menu" aria-label="Menu principal">
         <div className="menu__marca">
           {aberto ? <img src="/brand/luro-logo.png" alt="LuRo WMS" width={120} height={55} /> : <img src="/brand/luro-icone.png" alt="LuRo WMS" width={30} height={35} />}
@@ -95,7 +98,10 @@ export function Casca({ session, papel, tela, onAbrir, onSair, children }) {
           <ItemDoMenu tela="sair" nome="Sair" onAbrir={onSair} />
         </div>
       </nav>
-      <div className="casca__tela">{children}</div>
+      <div className="casca__tela">
+        <header className="topo"><img src="/brand/luro-logo.png" alt="LuRo WMS" width={92} height={42} /><button type="button" onClick={() => onAbrir('senha')}>Minha conta</button></header>
+        {children}
+      </div>
       <nav className="barra" aria-label="Atalhos">
         {barra.map(([t, , curto]) => (
           <button key={t} type="button" aria-current={t === tela ? 'page' : undefined} onClick={() => onAbrir(t)}><Icone nome={t} />{curto}</button>

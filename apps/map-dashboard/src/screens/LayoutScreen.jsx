@@ -1,5 +1,5 @@
 // Tela de layout (spec, seção 9.4).
-// Coordenador e admin editam com o editor de layout, adaptado da base warehouse_layout_editor (MIT; ver public/layout-editor/NOTICE.md).
+// Aberta pelo botão Editar layout do mapa (screens/MapaScreen.jsx), só para o administrador, com o editor de layout, adaptado da base warehouse_layout_editor (MIT; ver public/layout-editor/NOTICE.md).
 // Os outros perfis veem o mapa somente leitura, a partir da API.
 // O editor abre o último layout salvo no banco (/layout/atual) e grava por /layout/salvar. Também exporta e importa JSON.
 import { Cabecalho } from '../components/Cabecalho.jsx';
@@ -55,13 +55,13 @@ export function LayoutScreen({ session, onSessionExpired }) {
   const frameRef = useRef(null);
   // Envia o token ao editor por mensagem (não vai na URL). O editor usa para ler o estoque do banco.
   const enviarToken = useCallback(() => {
-    frameRef.current?.contentWindow?.postMessage({ tipo: 'luro:token', token: session.token, papel: session.user.role }, window.location.origin);
+    frameRef.current?.contentWindow?.postMessage({ tipo: 'luro:token', token: session.token, papel: session.user.role, desenhar: true }, window.location.origin);
   }, [session.token, session.user.role]);
   const { zones, loadError, limparErro } = useLayout(session.token, onSessionExpired);
 
   return (
     <div className="layout-screen">
-      <Cabecalho titulo="Mapa do armazém" />
+      <Cabecalho titulo="Editar layout" subtitulo="Desenhe ruas e prateleiras. Prateleira com carga não muda nem some." />
 
       {canEdit ? (
         <iframe

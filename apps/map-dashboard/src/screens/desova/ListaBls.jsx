@@ -19,7 +19,7 @@ function situacao(desova, lote) {
 
 export function SeloBl({ desova, lote }) {
   const ok = blTerminado(desova, lote) && lote.pendencias.length === 0;
-  return <span className={`usr-badge ${ok ? 'usr-badge--ativo' : 'usr-badge--pendente'}`}>{situacao(desova, lote)}</span>;
+  return <span className={`selo selo--${ok ? 'ok' : 'aviso'}`}>{situacao(desova, lote)}</span>;
 }
 
 export function ListaBls({ desova, lotes, vazio, onAbrir }) {

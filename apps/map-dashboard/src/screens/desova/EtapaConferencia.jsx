@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { cancelarDivergencia, cancelarEtiqueta, conferirEtiqueta, enviarFoto, gerarEtiqueta, medirAvaria, registrarDivergencia } from '../../api/desova.js';
 import { confirmar } from '../../components/Dialogo.jsx';
+import { Progresso } from '../../components/Pecas.jsx';
 import { Campo, FotoCampo, mensagem } from './comum.jsx';
 import { FotosDesova, fotoQueFalta, temFotoVazio } from './FotosDesova.jsx';
 import { ListaBls, SeloBl, blTerminado } from './ListaBls.jsx';
@@ -13,7 +14,7 @@ import { AVARIA_VAZIA, CamposAvaria, CamposMedida, FichaMarcante, NOME_EMBALAGEM
 const NOMES = { FALTA: 'Falta', SOBRA: 'Sobra', AVARIA: 'Avaria' };
 const NOME_OCORRENCIA = { ...NOMES, DIVERGENCIA: 'Divergência' };
 
-function Ocorrencia({ token, desova, lote, executar, onImprimir }) {
+function Ocorrencia({ token, desova, lote, executar, onImprimir, onErro }) {
   const [tipo, setTipo] = useState('FALTA');
   const pendente = lote.diferenca - (lote.sobras - lote.faltas);
   const sugestao = tipo === 'FALTA' ? Math.max(-pendente, 1) : tipo === 'SOBRA' ? Math.max(pendente, 1) : 1;
@@ -25,6 +26,7 @@ function Ocorrencia({ token, desova, lote, executar, onImprimir }) {
 
   async function registrar(e) {
     e.preventDefault();
+    if (tipo === 'AVARIA' && !avaria.tipoAvaria) { onErro('Escolha o tipo de avaria.'); return; }
     const r = await executar(() => registrarDivergencia(token, desova.id, {
       loteId: lote.id, tipo, quantidade: Number(qtd), observacao, ...(tipo === 'AVARIA' ? { ...avaria, etiqueta } : {}),
     }));
@@ -201,6 +203,7 @@ export function EtapaConferencia({ token, desova, coordenacao, executar, recarre
   }
   return (
     <>
+      <Progresso feito={contado} total={declarado} texto={`${contado} de ${declarado} volumes conferidos`} />
       {bipada
         ? <FichaMarcante key={bipada.etiqueta} etiqueta={bipada} lote={desova.lotes.find((l) => l.id === bipada.loteId)} onRegistrar={registrar} onCancelar={() => setBipada(null)} />
         : (
@@ -208,7 +211,6 @@ export function EtapaConferencia({ token, desova, coordenacao, executar, recarre
             <input ref={campo} className="usr-input dsv-bipe" aria-label="Etiqueta do volume" placeholder="Bipe o marcante" autoComplete="off" autoCapitalize="characters" spellCheck={false}
               value={codigo} onChange={(e) => setCodigo(e.target.value)} />
             <BotaoCamera campo={campo} />
-            <strong>{contado} de {declarado} volumes</strong>
             <p className="dsv-ultima" role="status">{ultima}</p>
           </form>
         )}

@@ -7,6 +7,7 @@ import { useVoltar } from '../utils/voltar.js';
 import {
   atualizarUsuario, criarUsuario, excluirUsuario, listarUsuarios, redefinirSenhaUsuario,
 } from '../api/usuarios.js';
+import { quandoCurto } from '../utils/quando.js';
 import '../styles/usuarios.css';
 
 export const PAPEIS = [
@@ -66,7 +67,7 @@ function FormularioNovo({ token, onCriado }) {
         <label className="usr-field">Nome completo
           <input className="usr-input" value={dados.fullName} onChange={alterar('fullName')} required maxLength={120} />
         </label>
-        <label className="usr-field">Papel
+        <label className="usr-field">Perfil
           <SelectPapel value={dados.role} onChange={alterar('role')} />
         </label>
         <label className="usr-field">Senha inicial
@@ -95,19 +96,20 @@ function EdicaoLinha({ usuario, euMesmo, token, onSalvo, onCancelar, onErro }) {
 
   return (
     <tr className="usr-edicao">
-      <td data-rotulo="Login"><span className="usr-login">{usuario.login}</span></td>
       <td data-rotulo="Nome">
-        <input className="usr-input" type="text" value={rascunho.fullName}
+        <input className="usr-input" type="text" aria-label="Nome" value={rascunho.fullName}
           onChange={(e) => setRascunho({ ...rascunho, fullName: e.target.value })} />
       </td>
-      <td data-rotulo="Papel">
+      <td data-rotulo="Login">{usuario.login}</td>
+      <td data-rotulo="Perfil">
         <SelectPapel value={rascunho.role} onChange={(e) => setRascunho({ ...rascunho, role: e.target.value })} />
       </td>
+      <td data-rotulo="Último acesso">{quandoCurto(usuario.lastLoginAt)}</td>
       <td data-rotulo="Situação">
         <label className="usr-ativo">
           <input type="checkbox" checked={rascunho.isActive} disabled={euMesmo}
             onChange={(e) => setRascunho({ ...rascunho, isActive: e.target.checked })} />
-          {rascunho.isActive ? 'Ativo' : 'Desativado'}
+          {rascunho.isActive ? 'Ativo' : 'Inativo'}
         </label>
       </td>
       <td data-rotulo="Ações">
@@ -136,7 +138,7 @@ function SenhaLinha({ usuario, token, onSalvo, onCancelar, onErro }) {
 
   return (
     <tr>
-      <td colSpan={5}>
+      <td colSpan={6}>
         <form className="usr-acoes" onSubmit={redefinir} autoComplete="off">
           <span>Nova senha temporária para <strong>{usuario.login}</strong>:</span>
           <input className="usr-input" type="password" value={senha} autoComplete="new-password"
@@ -175,23 +177,18 @@ function LinhaUsuario({ usuario, token, euMesmo, onAlterado, onErro }) {
     );
   }
 
+  const situacao = !usuario.isActive ? ['neutro', 'Inativo'] : usuario.senhaVencida ? ['aviso', 'Senha vencida'] : usuario.mustChangePassword ? ['aviso', 'Troca de senha pendente'] : ['ok', 'Ativo'];
   return (
     <tr>
-      <td data-rotulo="Login">
-        <span className="usr-login">{usuario.login}</span>
-        {usuario.mustChangePassword && <span className="usr-badge usr-badge--pendente">troca pendente</span>}
-      </td>
-      <td data-rotulo="Nome">{usuario.fullName}</td>
-      <td data-rotulo="Papel">{rotuloPapel(usuario.role)}</td>
-      <td data-rotulo="Situação">
-        <span className={`usr-badge ${usuario.isActive ? 'usr-badge--ativo' : 'usr-badge--inativo'}`}>
-          {usuario.isActive ? 'Ativo' : 'Desativado'}
-        </span>
-      </td>
+      <td data-rotulo="Nome"><span className="usr-login">{usuario.fullName}</span></td>
+      <td data-rotulo="Login">{usuario.login}</td>
+      <td data-rotulo="Perfil">{rotuloPapel(usuario.role)}</td>
+      <td data-rotulo="Último acesso">{quandoCurto(usuario.lastLoginAt)}</td>
+      <td data-rotulo="Situação"><span className={`selo selo--${situacao[0]}`}>{situacao[1]}</span></td>
       <td data-rotulo="Ações">
         <div className="usr-acoes">
-          <button type="button" className="usr-btn usr-btn--secundario" onClick={() => setModo('editar')}>Editar</button>
-          <button type="button" className="usr-btn usr-btn--secundario" onClick={() => setModo('senha')}>Redefinir senha</button>
+          <button type="button" className="usr-btn usr-btn--linha" onClick={() => setModo('editar')}>Editar</button>
+          <button type="button" className="usr-btn usr-btn--linha" onClick={() => setModo('senha')}>Nova senha</button>
           {!euMesmo && usuario.isActive && (
             <button type="button" className="usr-btn usr-btn--perigo" onClick={excluir}>Desativar</button>
           )}
@@ -223,8 +220,8 @@ export function UsuariosScreen({ session, onSessionExpired }) {
 
   return (
     <>
-      <Cabecalho titulo={criando ? 'Novo usuário' : 'Usuários'}
-        acoes={!criando && <button type="button" className="cab__novo" onClick={() => setCriando(true)}>Novo</button>} />
+      <Cabecalho titulo={criando ? 'Novo usuário' : 'Usuários'} subtitulo={criando ? 'A pessoa troca a senha no primeiro acesso' : 'Cadastro, perfis e senhas'}
+        acoes={!criando && <button type="button" className="cab__novo" onClick={() => setCriando(true)}>Novo usuário</button>} />
       <main className="usr-page">
 
       {criando && <FormularioNovo token={token} onCriado={() => { setCriando(false); carregar(); }} />}
@@ -234,10 +231,10 @@ export function UsuariosScreen({ session, onSessionExpired }) {
       {!criando && <section className="usr-card usr-card--tabela">
         <table className="usr-tabela">
           <thead>
-            <tr><th>Login</th><th>Nome</th><th>Papel</th><th>Situação</th><th>Ações</th></tr>
+            <tr><th>Nome</th><th>Login</th><th>Perfil</th><th>Último acesso</th><th>Situação</th><th>Ações</th></tr>
           </thead>
           <tbody>
-            {usuarios === null && <tr><td colSpan={5} className="usr-aviso">Carregando…</td></tr>}
+            {usuarios === null && <tr><td colSpan={6} className="usr-aviso">Carregando…</td></tr>}
             {usuarios?.map((usuario) => (
               <LinhaUsuario
                 key={usuario.id}

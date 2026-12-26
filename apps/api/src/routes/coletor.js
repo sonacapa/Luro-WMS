@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { DomainError } from '../http/problem.js';
 import { requireAuth } from '../auth/middleware.js';
 import { requireRole } from '../auth/roles.js';
-import { buscar, consultarPosicao, enderecamento, listarQuadras, resumoDoColetor, sugerirPosicoes, transferencia } from '../coletor/service.js';
+import { buscar, consultarPosicao, enderecamento, listarQuadras, resumoDoColetor, semPosicao, sugerirParaEtiqueta, sugerirPosicoes, transferencia } from '../coletor/service.js';
 import { listaDeSeparacao, quantasASeparar, separarEtiqueta } from '../coletor/separacao.js';
 import {
   agendamentosDoDia, coletarEtiqueta, detalheAgendamento, etiquetasPendentesDoLote, iniciarCarregamento, lotesDoAgendamento,
@@ -81,6 +81,14 @@ export function coletorRouter() {
     const tipo = req.query.area === 'SEPARACAO' ? 'SEPARACAO' : 'RACK';
     const quadra = texto(req.query.quadra).toUpperCase() || null;
     res.json({ enderecos: await sugerirPosicoes(tipo, 5, quadra) });
+  });
+
+  router.get('/collector/sem-posicao', ...proteger, async (req, res) => {
+    res.json(await semPosicao());
+  });
+
+  router.get('/collector/sugestao/:lpn', ...proteger, async (req, res) => {
+    res.json({ sugestao: await sugerirParaEtiqueta(texto(req.params.lpn)) });
   });
 
   router.get('/collector/quadras', ...proteger, async (req, res) => {

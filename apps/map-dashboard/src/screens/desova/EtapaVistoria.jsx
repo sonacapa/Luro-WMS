@@ -2,14 +2,16 @@
 import { useState } from 'react';
 import { confirmar } from '../../components/Dialogo.jsx';
 import { fecharDesova, registrarPonto } from '../../api/desova.js';
-import { Campo, FotoCampo, mensagem, quando } from './comum.jsx';
-import { FotosDesova, temFotoVazio } from './FotosDesova.jsx';
+import { Progresso } from '../../components/Pecas.jsx';
+import { Campo, FotoCampo, Miniatura, mensagem, quando } from './comum.jsx';
+import { FotosDesova, fotoQueFalta, temFotoVazio } from './FotosDesova.jsx';
 
 const PONTOS = ['Parede frontal', 'Lado esquerdo', 'Lado direito', 'Piso', 'Teto', 'Portas internas e externas', 'Parte inferior e vedação'];
 
 function Ponto({ token, desova, numero, nome, onMudar, onFoto, onErro }) {
   const salvo = desova.pontos.find((p) => p.ponto === numero);
   const [problema, setProblema] = useState(false);
+  const [mudando, setMudando] = useState(false);
   const [observacao, setObservacao] = useState('');
   const fechada = desova.status === 'FECHADA';
   async function salvar(ok) {
@@ -18,33 +20,44 @@ function Ponto({ token, desova, numero, nome, onMudar, onFoto, onErro }) {
     const trocar = (p) => onMudar((d) => ({ ...d, pontos: [...d.pontos.filter((x) => x.ponto !== numero), ...(p ? [p] : [])] }));
     trocar(novo);
     setProblema(false);
+    setMudando(false);
     try { await registrarPonto(token, desova.id, novo); setObservacao(''); } catch (error) {
       trocar(salvo);
       setProblema(!ok);
       onErro(`${numero}. ${nome}: ${mensagem(error)}`);
     }
   }
+  const comFoto = desova.fotos.some((f) => f.tipo === `PONTO_${numero}`);
+  const responder = salvo && !mudando ? null : 'perguntar';
+  // Tocar em "Em ordem" grava a resposta e já abre a câmera. O campo da foto continua na tela enquanto a câmera está aberta: se ele saísse, a foto se perderia.
+  const respondendo = Boolean(responder) && !problema;
+  const mostraCamera = !fechada && !comFoto && (respondendo || !responder);
   return (
-    <section className="usr-card dsv-ponto">
-      <h2>{numero}. {nome}</h2>
-      {fechada
-        ? <p className="dsv-nota">{salvo ? (salvo.ok ? 'Em ordem' : `Problema: ${salvo.observacao}`) : 'Sem registro'}</p>
-        : (
-          <div className="dsv-alternar" role="group" aria-label={nome}>
-            <button type="button" aria-pressed={!problema && salvo?.ok === true} onClick={() => { setProblema(false); salvar(true); }}>Em ordem</button>
-            <button type="button" aria-pressed={problema || salvo?.ok === false} onClick={() => setProblema(true)}>Com problema</button>
-          </div>
-        )}
-      {!fechada && !problema && salvo?.ok === false && <p className="dsv-nota">Problema: {salvo.observacao}</p>}
+    <li>
+      <b>{numero}. {nome}{salvo?.ok === false && <small>{salvo.observacao}</small>}</b>
+      <span className="usr-acoes">
+        {fechada && !salvo && <span className="selo selo--neutro">Sem registro</span>}
+        {salvo && !responder && <span className={`selo selo--${salvo.ok ? 'ok' : 'erro'}`}>{salvo.ok ? 'Em ordem' : 'Com problema'}{comFoto ? ', com foto' : ', falta foto'}</span>}
+        {mostraCamera && <FotoCampo token={token} desova={desova} tipo={`PONTO_${numero}`} rotulo={nome} texto={respondendo ? 'Em ordem' : 'Tirar foto'} onTocar={respondendo ? () => salvar(true) : undefined} semLista onFeito={onFoto} onErro={onErro} />}
+        {salvo && !responder && !fechada && <button type="button" className="usr-btn usr-btn--linha" aria-label={`Mudar resposta de ${nome}`} onClick={() => setMudando(true)}>Mudar</button>}
+        {!fechada && respondendo && comFoto && <button type="button" className="usr-btn usr-btn--secundario" onClick={() => salvar(true)}>Em ordem</button>}
+        {!fechada && respondendo && <button type="button" className="usr-btn usr-btn--secundario" onClick={() => setProblema(true)}>Problema</button>}
+      </span>
       {problema && (
         <form className="dsv-form" onSubmit={(e) => { e.preventDefault(); salvar(false); }}>
           <Campo rotulo="Descreva o problema" required autoFocus value={observacao} onChange={(e) => setObservacao(e.target.value)} />
-          <button type="submit" className="usr-btn usr-btn--primario">Salvar problema</button>
+          <span className="usr-acoes"><button type="button" className="usr-btn usr-btn--secundario" onClick={() => setProblema(false)}>Cancelar</button><button type="submit" className="usr-btn usr-btn--primario">Salvar problema</button></span>
         </form>
       )}
-      <FotoCampo token={token} desova={desova} tipo={`PONTO_${numero}`} somenteLeitura={fechada} onFeito={onFoto} onErro={onErro} />
-    </section>
+    </li>
   );
+}
+
+// Fotos dos pontos já respondidos, na ordem da vistoria.
+function Galeria({ token, desova }) {
+  const fotos = PONTOS.flatMap((nome, i) => desova.fotos.filter((f) => f.tipo === `PONTO_${i + 1}`).map((f) => [nome, f]));
+  if (fotos.length === 0) return null;
+  return <ul className="dsv-galeria">{fotos.map(([nome, f]) => <li key={f.id}><Miniatura token={token} desovaId={desova.id} foto={f} /><small>{nome}</small></li>)}</ul>;
 }
 
 export function EtapaVistoria({ token, desova, coordenacao, executar, onMudar, onFoto, onErro }) {
@@ -57,19 +70,26 @@ export function EtapaVistoria({ token, desova, coordenacao, executar, onMudar, o
     e.preventDefault();
     if (await confirmar(`Fechar a desova do contêiner ${desova.conteiner}? Depois de fechada ela não aceita mais registros.`, 'Fechar desova?')) executar(() => fecharDesova(token, desova.id, { justificativa }), { mostrarOk: true });
   }
+  const falta = fotoQueFalta(desova);
+  const sequencia = <FotosDesova token={token} desova={desova} onFoto={onFoto} onErro={onErro} />;
   return (
     <>
-      <FotosDesova token={token} desova={desova} onFoto={onFoto} onErro={onErro} />
-      <h2 className="dsv-titulo">Contêiner vazio: {feitos} de {PONTOS.length} pontos com resposta e foto</h2>
-      {fechada && <p className="usr-aviso">Fechada por {desova.fechadaPor}, {quando(desova.fechadaEm)}.{desova.justificativa ? ` Justificativa: ${desova.justificativa}` : ''}</p>}
-      {PONTOS.map((nome, i) => <Ponto key={nome} token={token} desova={desova} numero={i + 1} nome={nome} onMudar={onMudar} onFoto={onFoto} onErro={onErro} />)}
+      {falta && sequencia}
+      <Progresso feito={feitos} total={PONTOS.length} texto={`${feitos} de ${PONTOS.length} pontos vistoriados`} />
+      {fechada && <p className="dsv-faixa dsv-faixa--ok">Fechada por {desova.fechadaPor}, {quando(desova.fechadaEm)}.{desova.justificativa ? ` Justificativa: ${desova.justificativa}` : ''}</p>}
+      <ul className="pc-lista dsv-pontos">
+        {PONTOS.map((nome, i) => <Ponto key={nome} token={token} desova={desova} numero={i + 1} nome={nome} onMudar={onMudar} onFoto={onFoto} onErro={onErro} />)}
+      </ul>
+      {!fechada && feitos < PONTOS.length && <p className="dsv-nota">Ao tocar em Em ordem, a câmera abre para a foto daquele ponto.</p>}
+      <Galeria token={token} desova={desova} />
+      {!falta && sequencia}
       {!fechada && pronta && (coordenacao ? (
         <form className="usr-card dsv-form" onSubmit={fechar}>
           <h2>Fechar desova</h2>
           <Campo rotulo={exigeJustificativa ? 'Justificativa (há ocorrência, lote pendente, problema ou lacre não íntegro)' : 'Observação (opcional)'} required={exigeJustificativa} value={justificativa} onChange={(e) => setJustificativa(e.target.value)} />
           <button type="submit" className="usr-btn usr-btn--primario">Fechar desova</button>
         </form>
-      ) : <p className="usr-aviso">Vistoria completa. Falta a coordenação fechar a desova.</p>)}
+      ) : <p className="dsv-faixa dsv-faixa--ok">Vistoria completa. Falta a coordenação fechar a desova.</p>)}
     </>
   );
 }

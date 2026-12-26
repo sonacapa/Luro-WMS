@@ -1,0 +1,244 @@
+// Cena 3D do armazém: prateleiras em corredores, com a carga como blocos na cor da situação.
+// As medidas são de desenho, não de escala real: o corredor é encurtado para caber inteiro e dar para ler.
+import {
+  BufferAttribute, BufferGeometry, BoxGeometry, Color, DoubleSide, Group, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial,
+  PerspectiveCamera, PlaneGeometry, Raycaster, Scene, Vector2, Vector3, WebGLRenderer,
+} from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { SITUACOES, blocosDoLado, celula } from '../../utils/mapa.js';
+
+const COMPRIMENTO = 36;
+const PROFUNDIDADE = 1.15;
+const RUA = 4.4;
+const ENTRE = 0.35;
+const NIVEL = 0.68;
+const VAO_MAX = 1.7;
+const CARGA_ALTURA = 0.76;
+const FOV = 23.5;
+const GIRO = Math.PI / 8;
+const PASSO_ZOOM = 0.78;
+const APAGADA = 0.1;
+// Câmera inicial: de frente para o corredor 1, um pouco à esquerda e do alto.
+const DIRECAO = new Vector3(-0.36, 0.78, 0.72).normalize();
+const MARGEM = 0.95;
+
+const PISO = '#f1f0f5';
+const RUA_COR = '#e7e6ed';
+const RUA_ATUAL = '#e0daf0';
+const FRENTE = '#8f89a8';
+const FUNDO = '#c6c2d4';
+
+// Caixa com três tons fixos (frente, topo e lado): dá volume sem depender de luz.
+function caixa(situacao) {
+  const g = new BoxGeometry(1, 1, 1);
+  const { cor, topo, lado } = SITUACOES[situacao];
+  const cores = [lado, lado, topo, lado, cor, lado].map((c) => new Color(c)); // +x −x +y −y +z −z
+  const dados = new Float32Array(24 * 3);
+  cores.forEach((c, face) => { for (let v = 0; v < 4; v += 1) c.toArray(dados, (face * 4 + v) * 3); });
+  g.setAttribute('color', new BufferAttribute(dados, 3));
+  return g;
+}
+
+function linhas(pontos, cor) {
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pontos), 3));
+  return new LineSegments(g, new LineBasicMaterial({ color: cor }));
+}
+
+function plano(x0, x1, z0, z1, y, cor) {
+  const g = new PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2);
+  const m = new Mesh(g, new MeshBasicMaterial({ color: cor, side: DoubleSide }));
+  m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
+  return m;
+}
+
+export function criarCena(caixaDom, { aoEscolher, aoDesenhar }) {
+  const renderer = new WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  caixaDom.appendChild(renderer.domElement);
+  const cena = new Scene();
+  const camera = new PerspectiveCamera(FOV, 1, 1, 400);
+  const controles = new OrbitControls(camera, renderer.domElement);
+  controles.maxPolarAngle = Math.PI / 2.15;
+  controles.minDistance = 8;
+  controles.maxDistance = 160;
+  controles.zoomToCursor = true;
+  let conteudo = new Group();
+  let cargas = [];
+  let limites = null;
+  let rotulos = [];
+  let lugares = new Map();
+  let marca = null;
+  let quadro = 0;
+  let mexeu = false;
+
+  function desenhar() {
+    quadro = 0;
+    renderer.render(cena, camera);
+    const { width, height } = renderer.domElement.getBoundingClientRect();
+    const naTela = (v) => { const p = v.clone().project(camera); return { x: ((p.x + 1) / 2) * width, y: ((1 - p.y) / 2) * height }; };
+    aoDesenhar({ rotulos: rotulos.map((r) => ({ ...r, ...naTela(r.ponto) })), marca: marca && naTela(marca) });
+  }
+  const pedir = () => { if (!quadro) quadro = requestAnimationFrame(desenhar); };
+  controles.addEventListener('change', pedir);
+  controles.addEventListener('start', () => { mexeu = true; });
+
+  // Menor distância em que tudo cabe, com o conjunto no centro, para a direção de câmera dada.
+  function enquadrar(direcao = DIRECAO) {
+    if (!limites) return;
+    const { x0, x1, z0, z1, topo } = limites;
+    const cantos = [x0, x1].flatMap((x) => [z0, z1].flatMap((z) => [0, topo].map((y) => new Vector3(x, y, z))));
+    const direita = new Vector3(0, 1, 0).cross(direcao).normalize();
+    const cima = direcao.clone().cross(direita);
+    const alvo = new Vector3((x0 + x1) / 2, topo / 2, (z0 + z1) / 2);
+    const ty = Math.tan((FOV * Math.PI) / 360) * MARGEM;
+    const tx = ty * camera.aspect;
+    let distancia = 10;
+    for (let i = 0; i < 6; i += 1) {
+      const v = cantos.map((c) => { const d = c.clone().sub(alvo); return [d.dot(direita), d.dot(cima), d.dot(direcao)]; });
+      distancia = Math.max(...v.map(([x, y, z]) => z + Math.max(Math.abs(x) / tx, Math.abs(y) / ty)));
+      const meio = (k) => { const t = v.map((p) => p[k] / (distancia - p[2])); return (Math.min(...t) + Math.max(...t)) / 2; };
+      alvo.addScaledVector(direita, meio(0) * distancia).addScaledVector(cima, meio(1) * distancia);
+    }
+    controles.target.copy(alvo);
+    camera.position.copy(alvo).addScaledVector(direcao, distancia);
+    controles.update();
+    pedir();
+  }
+
+  function ajustar() {
+    const { clientWidth: w, clientHeight: h } = caixaDom;
+    if (!w || !h) return;
+    renderer.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    if (mexeu) pedir(); else enquadrar();
+  }
+  const observador = new ResizeObserver(ajustar);
+  observador.observe(caixaDom);
+
+  function limpar() {
+    cena.remove(conteudo);
+    conteudo.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+  }
+
+  // `nivel` nulo mostra todos os andares. `atual` é o corredor em destaque.
+  function montar(corredores, { nivel, atual }) {
+    limpar();
+    conteudo = new Group(); cargas = []; rotulos = []; lugares = new Map(); marca = null;
+    const maior = Math.max(1, ...corredores.flatMap((c) => c.lados.map((l) => l.posicoes)));
+    const vao = Math.min(VAO_MAX, COMPRIMENTO / maior);
+    const porSituacao = { retida: [], agendada: [], dta: [], ocupada: [] };
+    const frente = []; const fundo = []; const ruas = [];
+    let z = 0; let topo = 0;
+    corredores.forEach((c) => {
+      const inicio = z;
+      c.lados.forEach((lado, n) => {
+        // z cresce para longe de quem olha; no three, longe é −z.
+        const [perto, longe] = [-z, -(z + PROFUNDIDADE)];
+        const comprimento = lado.posicoes * vao;
+        const alto = lado.niveis * NIVEL;
+        topo = Math.max(topo, alto);
+        const cada = Math.max(1, Math.round(1.3 / vao));
+        for (let i = 0; i <= lado.posicoes; i += cada) { const x = i * vao; frente.push(x, 0, perto, x, alto + 0.08, perto); fundo.push(x, 0, longe, x, alto, longe); }
+        for (let l = 0; l <= lado.niveis; l += 1) { frente.push(0, l * NIVEL, perto, comprimento, l * NIVEL, perto); if (l) fundo.push(0, l * NIVEL, longe, comprimento, l * NIVEL, longe); }
+        const folga = Math.min(0.09, (cada * vao) * 0.06);
+        const medir = (n, de, ate) => ({
+          centro: new Vector3(((de - 1 + ate) / 2) * vao, (n - 1) * NIVEL + 0.04 + (NIVEL * CARGA_ALTURA) / 2, (perto + longe) / 2),
+          medida: new Vector3((ate - de + 1) * vao - folga * 2, NIVEL * CARGA_ALTURA, PROFUNDIDADE - 0.16),
+        });
+        for (const s of lado.celulas.values()) lugares.set(s.endereco, medir(s.nivel, s.posicao, s.posicao));
+        for (const b of blocosDoLado(lado, cada)) if (!nivel || b.nivel === nivel) porSituacao[b.situacao].push({ ...medir(b.nivel, b.de, b.ate), bloco: b, lado, vao });
+        z += PROFUNDIDADE;
+        const temPar = n % 2 === 0;
+        if (temPar) { ruas.push(plano(0, comprimento, -(z + RUA - 0.35), -(z + 0.35), 0.01, c.codigo === atual ? RUA_ATUAL : RUA_COR)); z += RUA; }
+        else if (n < c.lados.length - 1) z += ENTRE;
+      });
+      rotulos.push({ codigo: c.codigo, nome: c.nome, atual: c.codigo === atual, ponto: new Vector3(-0.7, 0, -(inicio + PROFUNDIDADE + RUA / 2)) });
+      z += ENTRE;
+    });
+    const largura = maior * vao;
+    const estreita = caixaDom.clientWidth < 600;
+    limites = { x0: estreita ? -11.5 : -4, x1: largura + 0.4, z0: -z, z1: 0.4, topo: topo + 1 };
+    conteudo.add(plano(-1.4, largura + 1.4, -z - 0.8, 1.4, 0, PISO), ...ruas, linhas(fundo, FUNDO), linhas(frente, FRENTE));
+    const matriz = new Matrix4();
+    for (const [situacao, itens] of Object.entries(porSituacao)) {
+      if (itens.length === 0) continue;
+      const malha = new InstancedMesh(caixa(situacao), new MeshBasicMaterial({ vertexColors: true }), itens.length);
+      itens.forEach(({ centro, medida }, i) => malha.setMatrixAt(i, matriz.makeScale(medida.x, medida.y, medida.z).setPosition(centro)));
+      malha.userData = { situacao, itens };
+      malha.computeBoundingSphere();
+      cargas.push(malha);
+      conteudo.add(malha);
+    }
+    cena.add(conteudo);
+    mexeu = false;
+    enquadrar();
+  }
+
+  function filtrar(filtro) {
+    for (const m of cargas) {
+      const apagar = Boolean(filtro) && m.userData.situacao !== filtro;
+      m.material.transparent = apagar;
+      m.material.opacity = apagar ? APAGADA : 1;
+      m.material.depthWrite = !apagar;
+      m.material.needsUpdate = true;
+    }
+    pedir();
+  }
+
+  let contorno = null;
+  function marcar(endereco) {
+    if (contorno) { conteudo.remove(contorno); contorno.geometry.dispose(); contorno.material.dispose(); contorno = null; }
+    const lugar = lugares.get(endereco);
+    marca = null;
+    if (lugar) {
+      const { centro: c, medida: m } = lugar;
+      const [x0, x1, y0, y1, zf] = [c.x - m.x / 2 - 0.04, c.x + m.x / 2 + 0.04, c.y - m.y / 2 - 0.04, c.y + m.y / 2 + 0.06, c.z + m.z / 2 + 0.12];
+      // Moldura com largura própria: linha simples some de longe.
+      const e = 0.07;
+      contorno = new Group();
+      const faces = [[x0 - e, x1 + e, y1, y1 + e], [x0 - e, x1 + e, y0 - e, y0], [x0 - e, x0, y0, y1], [x1, x1 + e, y0, y1]];
+      const pontos = faces.flatMap(([a, b, d, f]) => [a, d, zf, b, d, zf, b, f, zf, a, d, zf, b, f, zf, a, f, zf]);
+      const g = new BufferGeometry();
+      g.setAttribute('position', new BufferAttribute(new Float32Array(pontos), 3));
+      contorno = new Mesh(g, new MeshBasicMaterial({ color: '#26233f', side: DoubleSide }));
+      conteudo.add(contorno);
+      marca = new Vector3(c.x, y1 + e, zf);
+    }
+    pedir();
+  }
+
+  // Toque sem arrastar escolhe a carga.
+  const raio = new Raycaster();
+  let desceu = null;
+  function abaixou(e) { desceu = [e.clientX, e.clientY]; }
+  function soltou(e) {
+    if (!desceu || Math.hypot(e.clientX - desceu[0], e.clientY - desceu[1]) > 6) return;
+    const r = renderer.domElement.getBoundingClientRect();
+    raio.setFromCamera(new Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
+    const [achou] = raio.intersectObjects(cargas.filter((m) => !m.material.transparent), false);
+    if (!achou) return;
+    const { bloco, lado, vao } = achou.object.userData.itens[achou.instanceId];
+    aoEscolher(celula(lado, bloco.nivel, Math.min(bloco.ate, Math.max(bloco.de, Math.ceil(achou.point.x / vao)))));
+  }
+  renderer.domElement.addEventListener('pointerdown', abaixou);
+  renderer.domElement.addEventListener('pointerup', soltou);
+
+  function aproximar(fator) {
+    const d = camera.position.clone().sub(controles.target);
+    d.setLength(Math.min(controles.maxDistance, Math.max(controles.minDistance, d.length() * fator)));
+    camera.position.copy(controles.target).add(d);
+    mexeu = true;
+    controles.update(); pedir();
+  }
+  return {
+    montar, filtrar, marcar, enquadrar: () => { mexeu = false; enquadrar(); },
+    aproximar: () => aproximar(PASSO_ZOOM), afastar: () => aproximar(1 / PASSO_ZOOM),
+    girar() { const d = camera.position.clone().sub(controles.target).normalize().applyAxisAngle(new Vector3(0, 1, 0), GIRO); enquadrar(d); mexeu = true; },
+    descartar() {
+      cancelAnimationFrame(quadro);
+      observador.disconnect(); limpar(); controles.dispose(); renderer.dispose(); renderer.domElement.remove();
+    },
+  };
+}

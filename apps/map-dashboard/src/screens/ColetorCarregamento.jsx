@@ -6,36 +6,41 @@ import {
   coletarEtiqueta, detalharAgendamento, etiquetasPendentesLote, iniciarCarregamento, listarAgendamentos, listarLotes,
   registrarChegada, registroAgendamento, veiculosNoTerminal,
 } from '../api/coletor.js';
+import { confirmar } from '../components/Dialogo.jsx';
+import { Destaque, Pares, Progresso } from '../components/Pecas.jsx';
+import { lugarEmLinha } from '../utils/mapa.js';
+import { horaDe, quandoCurto } from '../utils/quando.js';
+import { CartaoVeiculo } from './coletor/CartaoVeiculo.jsx';
 import { sinal } from '../utils/sinal.js';
 import { useLeitor } from './coletor/leitor.js';
 import { BotaoCamera } from '../components/BotaoCamera.jsx';
 import { useVoltar } from '../utils/voltar.js';
 
-export const STATUS_LABEL = {
-  AGENDADO: 'agendado', NO_PATIO: 'no terminal', EM_DOCA: 'em doca', CARREGANDO: 'carregando',
-  CONFERIDO: 'conferido', FINALIZADO: 'finalizado', RETIDO_BLOQUEIO: 'retido', NO_SHOW: 'não compareceu',
+const STATUS_LABEL = {
+  AGENDADO: 'Agendado', NO_PATIO: 'No terminal', EM_DOCA: 'Em doca', CARREGANDO: 'Carregando',
+  CONFERIDO: 'Conferido', FINALIZADO: 'Finalizado', RETIDO_BLOQUEIO: 'Retido', NO_SHOW: 'Não compareceu',
 };
 
 const ROTULO_ACAO = {
-  VEICULO_CHEGOU: 'veículo chegou ao terminal',
-  CARREGAMENTO_INICIADO: 'carregamento iniciado',
-  ETIQUETA_COLETADA: 'etiqueta coletada',
-  CARREGAMENTO_CONCLUIDO: 'carregamento concluído',
-  ETIQUETA_SEPARADA: 'etiqueta separada (Heap)',
-  ENDERECADA: 'etiqueta endereçada',
-  TRANSFERIDA: 'etiqueta transferida',
+  VEICULO_CHEGOU: 'Veículo chegou ao terminal',
+  CARREGAMENTO_INICIADO: 'Carregamento iniciado',
+  ETIQUETA_COLETADA: 'Etiqueta coletada',
+  CARREGAMENTO_CONCLUIDO: 'Carregamento concluído',
+  ETIQUETA_SEPARADA: 'Etiqueta separada',
+  ENDERECADA: 'Etiqueta endereçada',
+  TRANSFERIDA: 'Etiqueta transferida',
 };
-
-// Data e hora do agendamento no horário de Brasília (ex.: 21/12 e 14:30).
-const dia = (iso) => new Date(iso).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
-const horaDe = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
 
 export function mensagemDe(error) {
   return error instanceof ApiError ? error.message : 'Sem conexão com o servidor. Tente de novo.';
 }
 
-// Detalhe: tudo o que vai ser carregado, com separação e coleta de cada etiqueta.
-export function VisaoDetalhe({ token, codigo, onVoltar, onErro, onResultado }) {
+const TOM_VEICULO = { NO_PATIO: 'aviso', EM_DOCA: 'andamento', CARREGANDO: 'andamento', CONFERIDO: 'ok', RETIDO_BLOQUEIO: 'erro' };
+const SELO_VEICULO = { NO_PATIO: 'Sem doca', EM_DOCA: 'Em doca', CARREGANDO: 'Carregando', CONFERIDO: 'Conferido', RETIDO_BLOQUEIO: 'Retido' };
+const empresa = (v) => [v.transportadora ?? 'Sem transportadora', v.doca].filter(Boolean).join(', ');
+
+// Detalhe do veículo: o que vai ser carregado, com separação e coleta, e tudo o que já aconteceu. Também abre pela tela de docas.
+export function VisaoDetalhe({ token, codigo, onVoltar, onErro, onResultado, onTitulo }) {
   const [dados, setDados] = useState(null);
   const [lotes, setLotes] = useState(null);
   const [lote, setLote] = useState(null);
@@ -46,6 +51,7 @@ export function VisaoDetalhe({ token, codigo, onVoltar, onErro, onResultado }) {
     try {
       const [d, l, r] = await Promise.all([detalharAgendamento(token, codigo), listarLotes(token, codigo), registroAgendamento(token, codigo)]);
       setDados(d); setLotes(l); setRegistro(r);
+      onTitulo(d.placa, `${codigo}, ${empresa(d)}, ${quandoCurto(d.agendadoPara)}`);
     } catch (error) { onErro(mensagemDe(error)); }
   }
   useEffect(() => { carregar(); }, [codigo]);
@@ -53,6 +59,7 @@ export function VisaoDetalhe({ token, codigo, onVoltar, onErro, onResultado }) {
   if (lote) return <VisaoLote token={token} codigo={codigo} lote={lote} onVoltar={() => { setLote(null); carregar(); }} onErro={onErro} />;
 
   async function chegou() {
+    if (!(await confirmar(`Confira a placa: ${dados.placa}. Registrar a chegada?`, 'Registrar chegada?'))) return;
     try {
       const r = await registrarChegada(token, codigo);
       onResultado({ ok: r.resultado === 'ALLOW', texto: r.mensagem });
@@ -61,38 +68,24 @@ export function VisaoDetalhe({ token, codigo, onVoltar, onErro, onResultado }) {
   }
 
   if (!dados || !lotes) return <section className="col-conteudo"><p className="col-ajuda">Carregando…</p></section>;
+  const { total, separadas, coletadas } = dados.resumo;
+  const travadas = dados.etiquetas.filter((e) => e.travada);
   return (
     <section className="col-conteudo" aria-label="Detalhe do agendamento">
-      <h1 className="col-titulo">{dados.placa} · {dados.transportadora ?? '—'}</h1>
-      <p className="col-ajuda">{dados.veiculo ?? 'Veículo não informado'} · {STATUS_LABEL[dados.status] ?? dados.status}</p>
-      <ul className="col-lista">
-        <li><strong>Separadas:</strong> {dados.resumo.separadas} de {dados.resumo.total}</li>
-        <li><strong>Coletadas:</strong> {dados.resumo.coletadas} de {dados.resumo.total}</li>
-        {dados.iniciadoPor && <li><strong>Iniciado por:</strong> {dados.iniciadoPor}</li>}
-      </ul>
-      {dados.status === 'AGENDADO' && (
-        <button type="button" className="col-botao" onClick={chegou}>Liberar chegada</button>
-      )}
-      <ul className="col-lista">
+      {travadas.length > 0 && <p className="col-alerta">{travadas.length === 1 ? `A etiqueta ${travadas[0].etiqueta} tem trava ativa.` : `${travadas.length} etiquetas têm trava ativa.`} O veículo só sai sem travas e com tudo carregado.</p>}
+      <div className="col-carga"><Pares itens={[['Situação', STATUS_LABEL[dados.status] ?? dados.status], ['Doca', dados.doca ?? 'Sem doca'], ['Veículo', dados.veiculo], dados.chegada && ['Chegou', quandoCurto(dados.chegada)], dados.iniciadoPor && ['Carregamento iniciado por', dados.iniciadoPor]]} /></div>
+      <Progresso feito={separadas} total={total} texto={`${separadas} de ${total} etiquetas separadas`} />
+      <Progresso feito={coletadas} total={total} texto={`${coletadas} de ${total} etiquetas no veículo`} />
+      {dados.status === 'AGENDADO' && <button type="button" className="col-botao" onClick={chegou}>Registrar chegada</button>}
+      <h2 className="col-subtitulo">Lotes</h2>
+      <ul className="pc-lista">
         {lotes.map((l) => (
-          <li key={l.lote} className="col-lista__toque">
-            <button type="button" onClick={() => setLote(l.lote)}>
-              <strong>Lote {l.lote}</strong>
-              <span>{l.etiquetasSeparadas} de {l.etiquetas} etiquetas separadas · {Math.round(l.volumes)} volumes</span>
-            </button>
-          </li>
+          <li key={l.lote}><button type="button" className="col-linha" onClick={() => setLote(l.lote)}><b>{l.lote === 'SEM LOTE' ? 'Sem lote' : `Lote ${l.lote}`}</b><small>{l.etiquetasSeparadas} de {l.etiquetas} separadas, {Math.round(l.volumes)} volumes</small></button></li>
         ))}
       </ul>
       <h2 className="col-subtitulo">Registro</h2>
       {registro.length === 0 && <p className="col-ajuda">Nenhuma ação registrada ainda.</p>}
-      <ul className="col-lista">
-        {registro.map((e, i) => (
-          <li key={`${e.quando}-${i}`}>
-            <strong>{new Date(e.quando).toLocaleString('pt-BR')}</strong>
-            <span>{ROTULO_ACAO[e.acao] ?? e.acao} · por {e.quem}{e.alvo ? ` · ${e.alvo}` : ''}</span>
-          </li>
-        ))}
-      </ul>
+      {registro.length > 0 && <ul className="pc-lista">{registro.map((e, i) => <li key={`${e.quando}-${i}`}><span><b>{ROTULO_ACAO[e.acao] ?? e.acao}</b><small>{[e.alvo, `por ${e.quem}`].filter(Boolean).join(', ')}</small></span><small>{quandoCurto(e.quando)}</small></li>)}</ul>}
     </section>
   );
 }
@@ -100,7 +93,7 @@ export function VisaoDetalhe({ token, codigo, onVoltar, onErro, onResultado }) {
 // Etiquetas de um lote que ainda faltam separar (estão fora da área de separação).
 export function VisaoLote({ token, codigo, lote, onVoltar, onErro }) {
   const [etiquetas, setEtiquetas] = useState(null);
-  useVoltar(true, onVoltar);
+  useVoltar(true, onVoltar, 2);
 
   useEffect(() => {
     etiquetasPendentesLote(token, codigo, lote).then(setEtiquetas).catch((error) => onErro(mensagemDe(error)));
@@ -108,28 +101,24 @@ export function VisaoLote({ token, codigo, lote, onVoltar, onErro }) {
 
   return (
     <section className="col-conteudo" aria-label="Etiquetas a separar">
-      <h1 className="col-titulo">Lote {lote}</h1>
-      <p className="col-ajuda">Etiquetas que ainda faltam separar para a área Heap.</p>
+      <h2 className="col-titulo">{lote === 'SEM LOTE' ? 'Sem lote' : `Lote ${lote}`}</h2>
       {etiquetas === null && <p className="col-ajuda">Carregando…</p>}
-      {etiquetas && etiquetas.length === 0 && <p className="col-ajuda">Todas as etiquetas deste lote já estão separadas.</p>}
-      {etiquetas && etiquetas.length > 0 && (
-        <ul className="col-lista">
-          {etiquetas.map((e) => (
-            <li key={e.etiqueta}>
-              <strong>{e.etiqueta}</strong>
-              <span>{Math.round(e.volumes ?? 0)} volumes · hoje em {e.endereco ?? 'sem posição'}</span>
-            </li>
-          ))}
-        </ul>
+      {etiquetas?.length === 0 && <p className="col-feito">Todas as etiquetas deste lote já estão separadas.</p>}
+      {etiquetas?.length > 0 && (
+        <>
+          <p className="col-ajuda">{etiquetas.length === 1 ? 'Falta separar 1 etiqueta.' : `Faltam separar ${etiquetas.length} etiquetas.`}</p>
+          <ul className="pc-lista">{etiquetas.map((e) => <li key={e.etiqueta}><b>{e.etiqueta}</b><small>{Math.round(e.volumes ?? 0)} volumes, {e.endereco ?? 'sem posição'}</small></li>)}</ul>
+        </>
       )}
     </section>
   );
 }
 
-// Veículos agendados, do mais cedo ao mais tarde. Tocar no veículo mostra os lotes; Liberar chegada põe no terminal.
-export function VisaoLiberar({ token, onErro, onResultado }) {
+// Veículos agendados, do mais cedo ao mais tarde. Tocar no veículo mostra os lotes; Chegou põe no terminal.
+export function VisaoLiberar({ token, onErro, onResultado, onTitulo }) {
   const [lista, setLista] = useState(null);
   const [aberto, setAberto] = useState(null);
+  const [placa, setPlaca] = useState('');
   const [periodo, setPeriodo] = useState('hoje');
   const [versao, setVersao] = useState(0);
   const recarregar = () => setVersao((v) => v + 1);
@@ -140,43 +129,45 @@ export function VisaoLiberar({ token, onErro, onResultado }) {
     listarAgendamentos(token, periodo).then((l) => ativo && setLista(l)).catch((error) => { if (ativo) { setLista([]); onErro(mensagemDe(error)); } });
     return () => { ativo = false; };
   }, [token, periodo, versao]);
+  useEffect(() => {
+    if (!aberto && lista) onTitulo('Liberar veículo', periodo === 'hoje' ? `${lista.length} ${lista.length === 1 ? 'esperado' : 'esperados'} hoje` : `${lista.length} nos próximos dias`);
+  }, [aberto, lista, periodo, onTitulo]);
 
-  async function liberarChegada(codigo) {
+  async function chegou(v) {
+    if (!(await confirmar(`Confira a placa: ${v.placa}. Registrar a chegada?`, 'Registrar chegada?'))) return;
     try {
-      const r = await registrarChegada(token, codigo);
+      const r = await registrarChegada(token, v.agendamento);
       onResultado({ ok: r.resultado === 'ALLOW', texto: r.mensagem });
       recarregar();
     } catch (error) { onErro(mensagemDe(error)); }
   }
 
-  if (aberto) return <VisaoDetalhe token={token} codigo={aberto} onVoltar={() => { setAberto(null); recarregar(); }} onErro={onErro} onResultado={onResultado} />;
+  if (aberto) return <VisaoDetalhe token={token} codigo={aberto} onVoltar={() => { setAberto(null); recarregar(); }} onErro={onErro} onResultado={onResultado} onTitulo={onTitulo} />;
+  const so = (t) => t.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const visiveis = lista?.filter((v) => so(v.placa).includes(so(placa))) ?? [];
   return (
     <section className="col-conteudo" aria-label="Veículos agendados">
+      <label className="col-campo"><span>Placa</span><input className="col-input" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="Digite a placa do veículo" value={placa} onChange={(e) => setPlaca(e.target.value)} /></label>
       <div className="col-alternar" role="group" aria-label="Período">
         {[['hoje', 'Hoje'], ['futuros', 'Próximos dias']].map(([v, r]) => <button key={v} type="button" aria-pressed={periodo === v} onClick={() => setPeriodo(v)}>{r}</button>)}
       </div>
       {lista === null && <p className="col-ajuda" role="status">Carregando…</p>}
-      {lista?.length === 0 && <p className="col-vazio">{periodo === 'hoje' ? 'Nenhum veículo esperado para hoje.' : 'Nenhum agendamento nos próximos dias.'}</p>}
-      <ul className="col-lista">
-        {lista?.map((a) => (
-          <li key={a.agendamento} className="col-lista__toque">
-            <button type="button" onClick={() => setAberto(a.agendamento)}>
-              <span className="col-horario">{dia(a.agendadoPara)} às {horaDe(a.agendadoPara)}</span>
-              <strong>{a.placa} · {a.transportadora ?? '—'}</strong>
-              <span>{a.etiquetasSeparadas} de {a.etiquetasTotal} etiquetas separadas · {Math.round(Number(a.volumes))} volumes</span>
-            </button>
-            <button type="button" className="col-botao" onClick={() => liberarChegada(a.agendamento)}>Liberar chegada</button>
-          </li>
-        ))}
-      </ul>
+      {lista !== null && visiveis.length === 0 && <p className="col-vazio">{placa.trim() ? `Nenhum veículo com a placa "${placa.trim()}" neste período.` : periodo === 'hoje' ? 'Nenhum veículo esperado para hoje.' : 'Nenhum agendamento nos próximos dias.'}</p>}
+      {visiveis.map((a) => (
+        <CartaoVeiculo key={a.agendamento} placa={a.placa} apoio={a.transportadora ?? 'Sem transportadora'} selo={a.etiquetasTotal === 0 ? 'Sem carga' : a.etiquetasSeparadas < a.etiquetasTotal ? 'Falta separar' : 'Separado'} tom={a.etiquetasTotal === 0 ? 'neutro' : a.etiquetasSeparadas < a.etiquetasTotal ? 'aviso' : 'ok'}
+          detalhe={`${periodo === 'hoje' ? horaDe(a.agendadoPara) : quandoCurto(a.agendadoPara)}, ${a.etiquetasSeparadas} de ${a.etiquetasTotal} separadas`} onAbrir={() => setAberto(a.agendamento)}>
+          <button type="button" className="col-botao col-botao--linha" aria-label={`Chegou ${a.placa}`} onClick={() => chegou(a)}>Chegou</button>
+        </CartaoVeiculo>
+      ))}
+      {visiveis.length > 0 && <p className="col-ajuda col-fim">O sistema pede confirmação da placa antes de registrar a chegada.</p>}
     </section>
   );
 }
 
-const ULTIMAS_COLETADAS = 5;
+const MAX_NA_LISTA = 8;
 
-// Carregar: veículos no terminal → iniciar → bipar etiquetas uma a uma → completo.
-export function VisaoCarregar({ token, bloqueado, onResultado, onErro }) {
+// Carregar: veículos no terminal, iniciar, bipar etiquetas uma a uma até completar.
+export function VisaoCarregar({ token, bloqueado, onResultado, onErro, onTitulo }) {
   const [veiculos, setVeiculos] = useState(null);
   const [escolhido, setEscolhido] = useState(null);
   const [detalhe, setDetalhe] = useState(null);
@@ -198,6 +189,10 @@ export function VisaoCarregar({ token, bloqueado, onResultado, onErro }) {
   }
   useEffect(() => { carregarVeiculos(); return () => { atual.current = null; }; }, []);
   useEffect(() => { if (!bloqueado) campo.current?.focus(); }, [bloqueado, detalhe?.status]);
+
+  useEffect(() => {
+    if (escolhido && detalhe) onTitulo(`Carregar ${detalhe.placa}`, detalhe.doca ?? 'Sem doca'); else if (!escolhido) onTitulo('Carregar', 'Veículos no terminal');
+  }, [escolhido, detalhe, onTitulo]);
 
   function voltar() {
     atual.current = null;
@@ -238,32 +233,22 @@ export function VisaoCarregar({ token, bloqueado, onResultado, onErro }) {
   if (!escolhido) {
     return (
       <section className="col-conteudo" aria-label="Veículos no terminal">
-        <p className="col-ajuda">Escolha o veículo que está no terminal.</p>
         {veiculos === null && <p className="col-ajuda" role="status">Carregando…</p>}
-        {veiculos?.length === 0 && <p className="col-vazio">Nenhum veículo no terminal agora. Libere a chegada em Liberar veículo.</p>}
-        <ul className="col-lista">
-          {veiculos?.map((v) => (
-            <li key={v.agendamento} className="col-lista__toque">
-              <button type="button" onClick={() => selecionar(v.agendamento)}>
-                <strong>{v.placa} · {v.transportadora ?? '—'}</strong>
-                <span>{v.veiculo ?? '—'} · {STATUS_LABEL[v.status] ?? v.status}{v.iniciadoPor ? ` · iniciado por ${v.iniciadoPor}` : ''}</span>
-                <span className="col-lista__acao">{v.status === 'CARREGANDO' ? 'Continuar' : 'Abrir'} →</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        {veiculos?.length === 0 && <p className="col-vazio">Nenhum veículo no terminal agora.</p>}
+        {veiculos?.map((v) => <CartaoVeiculo key={v.agendamento} placa={v.placa} apoio={empresa(v)} selo={SELO_VEICULO[v.status] ?? v.status} tom={TOM_VEICULO[v.status] ?? 'neutro'} detalhe={`${v.coletadas} de ${v.etiquetas} no veículo`} onAbrir={() => selecionar(v.agendamento)} />)}
+        {veiculos !== null && <p className="col-ajuda col-fim">Se o veículo não aparece, registre a chegada em Liberar veículo.</p>}
       </section>
     );
   }
   if (!detalhe) return <section className="col-conteudo"><p className="col-ajuda" role="status">Carregando…</p></section>;
 
   const { total, coletadas, separadas } = detalhe.resumo;
-  const veiculo = <p className="col-veiculo"><strong>{detalhe.placa}</strong> {detalhe.transportadora ?? '—'}</p>;
+  const progresso = <Progresso feito={coletadas} total={total} texto={`${coletadas} de ${total} etiquetas no veículo`} />;
   if (['CONFERIDO', 'FINALIZADO'].includes(detalhe.status)) {
     return (
       <section className="col-conteudo" aria-label="Carregamento completo">
-        {veiculo}
-        <p className="col-feito" role="status">Carregamento completo: {coletadas} de {total} etiquetas.</p>
+        {progresso}
+        <p className="col-feito" role="status">Carregamento completo. A coordenação já pode fechar e expedir.</p>
         <button type="button" className="col-botao" onClick={voltar}>Escolher outro veículo</button>
       </section>
     );
@@ -271,29 +256,33 @@ export function VisaoCarregar({ token, bloqueado, onResultado, onErro }) {
   if (detalhe.status !== 'CARREGANDO') {
     return (
       <section className="col-conteudo" aria-label="Iniciar carregamento">
-        {veiculo}
-        <p className="col-contagem"><b>{total}</b> etiquetas para carregar<br />{separadas} já na área de separação</p>
+        <Destaque acima={empresa(detalhe)} titulo={`${total} ${total === 1 ? 'etiqueta' : 'etiquetas'} para carregar`}><p>{separadas === total ? 'Todas já estão na área de separação.' : `${separadas} na área de separação. Faltam separar ${total - separadas}.`}</p></Destaque>
         <button type="button" className="col-botao" onClick={iniciar}>Iniciar carregamento</button>
       </section>
     );
   }
+  const faltam = detalhe.etiquetas.filter((e) => !e.coletada);
+  const dentro = detalhe.etiquetas.filter((e) => e.coletada).sort((a, b) => new Date(b.coletadaEm) - new Date(a.coletadaEm));
+  const mais = (lista) => lista.length > MAX_NA_LISTA && <p className="col-ajuda">E mais {lista.length - MAX_NA_LISTA}.</p>;
   return (
     <section className="col-conteudo" aria-label="Coleta de etiquetas">
-      {veiculo}
-      <div className="col-contagem"><b>{coletadas} de {total}</b><progress max={total} value={coletadas} aria-label="Etiquetas carregadas" /></div>
-      {feito && <p className="col-feito" role="status">{feito}</p>}
+      {progresso}
       <form className="col-passo" onSubmit={(e) => { e.preventDefault(); bipar(campo.current.value); }}>
-        <label className="col-campo"><span>Bipe a etiqueta que está entrando no veículo</span>
+        <label className="col-campo"><span>Bipe a etiqueta que está entrando</span>
           <input ref={campo} className="col-input" autoComplete="off" autoCapitalize="characters" spellCheck={false} readOnly={enviando} placeholder="Bipe ou digite"
             value={etiqueta} onChange={(e) => setEtiqueta(e.target.value)} />
         </label>
         <BotaoCamera campo={campo} />
-        <button type="submit" className="col-botao" disabled={!etiqueta.trim() || enviando}>Confirmar</button>
+        {(etiqueta.trim() || enviando) && <button type="submit" className="col-botao" disabled={enviando}>{enviando ? 'Conferindo…' : 'Confirmar'}</button>}
       </form>
-      {coletadas > 0 && <h2 className="col-subtitulo">Últimas carregadas</h2>}
-      <ul className="col-lista">
-        {detalhe.etiquetas.filter((e) => e.coletada).slice(-ULTIMAS_COLETADAS).reverse().map((e) => <li key={e.etiqueta}><strong>{e.etiqueta}</strong><span>por {e.coletadaPor}</span></li>)}
-      </ul>
+      {feito && <p className="col-feito" role="status">{feito}</p>}
+      {faltam.length > 0 && <h2 className="col-subtitulo">Ainda faltam</h2>}
+      {faltam.length > 0 && <ul className="pc-lista">{faltam.slice(0, MAX_NA_LISTA).map((e) => <li key={e.etiqueta}><b>{e.etiqueta}</b>{e.travada ? <span className="selo selo--erro">Com trava</span> : <small>{e.separada ? 'Na separação' : e.lugar ? lugarEmLinha(e.lugar) : 'Sem posição'}</small>}</li>)}</ul>}
+      {mais(faltam)}
+      {dentro.length > 0 && <h2 className="col-subtitulo">Já no veículo</h2>}
+      {dentro.length > 0 && <ul className="pc-lista">{dentro.slice(0, MAX_NA_LISTA).map((e) => <li key={e.etiqueta}><b>{e.etiqueta}</b><small>{[e.coletadaEm && horaDe(e.coletadaEm), e.coletadaPor].filter(Boolean).join(', ')}</small></li>)}</ul>}
+      {mais(dentro)}
+      <p className="col-ajuda col-fim">O carregamento conclui sozinho quando a última etiqueta entra.</p>
     </section>
   );
 }

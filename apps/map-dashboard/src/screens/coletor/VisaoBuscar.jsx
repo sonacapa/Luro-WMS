@@ -67,18 +67,18 @@ export function VisaoBuscar({ token, podeTravar, bloqueado, onResultado }) {
           <input ref={campo} className="col-input" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="Bipe ou digite" value={termo} onChange={(e) => setTermo(e.target.value)} />
         </label>
         <BotaoCamera campo={campo} />
-        <button type="submit" className="col-botao" disabled={!termo.trim()}>Buscar</button>
+        {termo.trim() && <button type="submit" className="col-botao">Buscar</button>}
       </form>
       {achado && (
         <p className="col-ajuda" role="status">
-          {achado.itens.length === 0 ? `Nada encontrado em ${achado.lido}.` : achado.tipo === 'LPN' ? 'Carga encontrada:' : `${achado.itens.length} etiqueta(s) na posição ${achado.lido}:`}
+          {achado.itens.length === 0 ? `Nada encontrado em ${achado.lido}.` : achado.tipo === 'LPN' ? '' : `${achado.itens.length === 1 ? '1 etiqueta' : `${achado.itens.length} etiquetas`} na posição ${achado.lido}`}
         </p>
       )}
       {achado?.itens.map((carga) => (
         <CartaoCarga key={carga.lpn} carga={carga}>
           {podeTravar && (bloqueando === carga.lpn
             ? <BloquearEtiqueta token={token} lpn={carga.lpn} onResultado={onResultado} onCancelar={() => setBloqueando(null)} onFeito={() => buscar(achado.lido)} />
-            : <button type="button" className="col-botao col-botao--secundario" onClick={() => setBloqueando(carga.lpn)}>Bloquear esta carga</button>)}
+            : <button type="button" className="col-botao col-botao--perigo" onClick={() => setBloqueando(carga.lpn)}>Bloquear etiqueta</button>)}
         </CartaoCarga>
       ))}
     </section>

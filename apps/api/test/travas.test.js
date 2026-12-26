@@ -62,6 +62,19 @@ after(async () => {
   await pool.end();
 });
 
+describe('registro de ações', () => {
+  test('filtra por grupo e por dia, e ignora filtro desconhecido', async () => {
+    const lpn = await unidade('REG');
+    await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_DTA', motivo: 'registro' });
+    const ver = async (q) => (await chamar(coordenador, 'GET', `/auditoria?${q}`)).body.acoes;
+    assert.ok((await ver(`busca=${lpn}&acao=operacoes`)).length > 0);
+    assert.equal((await ver(`busca=${lpn}&acao=acessos`)).length, 0);
+    assert.ok((await ver('acao=acessos')).every((a) => /^LOG|^SENHA/.test(a.acao)));
+    assert.equal((await ver(`busca=${lpn}&data=2001-01-01`)).length, 0);
+    assert.ok((await ver(`busca=${lpn}&data=2026-99-99&acao=constructor`)).length > 0);
+  });
+});
+
 describe('aplicar trava', () => {
   test('operador aplica trava e o contador sobe', async () => {
     const lpn = await unidade('A');

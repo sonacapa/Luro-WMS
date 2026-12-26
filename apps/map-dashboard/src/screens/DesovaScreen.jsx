@@ -8,7 +8,7 @@ import { buscarFinalizados, detalheDesova, listarDesovas, reverterDesova } from 
 import { useVoltar } from '../utils/voltar.js';
 import { FolhaEtiquetas } from '../components/CodigoBarras.jsx';
 import { Resultado } from './ColetorScreen.jsx';
-import { COORDENACAO, SeloStatus, faltaEtiquetar, mensagem } from './desova/comum.jsx';
+import { COORDENACAO, faltaEtiquetar, mensagem } from './desova/comum.jsx';
 import { EtapaBls } from './desova/EtapaBls.jsx';
 import { EtapaConferencia } from './desova/EtapaConferencia.jsx';
 import { EtapaLacre } from './desova/EtapaLacre.jsx';
@@ -18,7 +18,7 @@ import { ListaDesovas } from './desova/ListaDesovas.jsx';
 import '../styles/usuarios.css';
 import '../styles/desova.css';
 
-const ETAPAS = [['bls', 'BLs'], ['lacre', 'Lacre'], ['conferencia', 'Conferir'], ['vistoria', 'Vistoria']];
+const ETAPAS = [['bls', 'Etiquetas'], ['lacre', 'Lacre'], ['conferencia', 'Conferir'], ['vistoria', 'Vistoria']];
 
 // Etapa em que o trabalho parou: é nela que o contêiner abre.
 function etapaAtual(d) {
@@ -33,6 +33,13 @@ function etapaLiberada(d, etapa) {
   if (etapa === 'conferencia') return Boolean(d.lacreRompidoEm) && d.status === 'EM_ANDAMENTO';
   if (etapa === 'vistoria') return d.status === 'FECHADA' || (Boolean(d.lacreRompidoEm) && d.lotes.every((l) => l.conferido));
   return true;
+}
+
+function etapaFeita(d, etapa) {
+  if (d.status === 'FECHADA') return true;
+  if (etapa === 'bls') return d.lotes.every((l) => faltaEtiquetar(l) === 0) && !d.etiquetas.some((e) => e.trocaPendente);
+  if (etapa === 'lacre') return Boolean(d.lacreRompidoEm);
+  return etapa === 'conferencia' && Boolean(d.lacreRompidoEm) && d.lotes.every((l) => l.conferido);
 }
 
 export function DesovaScreen({ session, onSessionExpired }) {
@@ -102,6 +109,13 @@ export function DesovaScreen({ session, onSessionExpired }) {
       return r;
     } catch (error) { falhou(error); return null; }
   }
+  async function liberarNaFila(acao) {
+    try {
+      const r = await acao();
+      setResultado({ ok: r?.resultado !== 'DENY', texto: r.mensagem });
+      setLista(await listarDesovas(token, filtro));
+    } catch (error) { falhou(error); }
+  }
   async function reverter() {
     if (!(await confirmar(`Voltar ${desova.conteiner} ao status anterior? Se voltar para antes do lacre, as etiquetas não endereçadas são canceladas.`))) return;
     try {
@@ -124,18 +138,18 @@ export function DesovaScreen({ session, onSessionExpired }) {
 
   return (
     <>
-      <Cabecalho titulo={desova ? desova.conteiner : 'Desova'}
-        subtitulo={desova && <>{desova.doca ?? 'Sem doca'} <SeloStatus status={desova.status} /></>}>
-        {desova && (
-          <nav className="dsv-etapas" aria-label="Etapas da desova">
-            {ETAPAS.map(([id, nome], i) => (
-              <button key={id} type="button" aria-current={etapa === id ? 'step' : undefined} disabled={!etapaLiberada(desova, id)} onClick={() => setEtapa(id)}>{i + 1}. {nome}</button>
-            ))}
-          </nav>
-        )}
-      </Cabecalho>
+      <Cabecalho operacao titulo={desova ? desova.conteiner : 'Desova'}
+        subtitulo={desova ? `${desova.doca ?? 'Sem doca'}, ${desova.lotes.length} ${desova.lotes.length === 1 ? 'BL' : 'BLs'}` : coordenacao ? 'Acompanhamento da coordenação. A conferência é feita no tablet ou no celular.' : 'Contêineres liberados para abrir'} />
       <main className={`usr-page dsv${desova ? '' : ' dsv--fila'}`}>
-      {!desova && <ListaDesovas lista={lista} filtro={filtro} onFiltro={setFiltro} onAbrir={abrir} onBuscarFinalizado={buscarFinalizado}
+      {desova && (
+        <nav className="dsv-etapas" aria-label="Etapas da desova">
+          {ETAPAS.map(([id, nome], i) => {
+            const feita = etapaFeita(desova, id);
+            return <button key={id} type="button" className={feita ? 'feita' : undefined} aria-current={etapa === id ? 'step' : undefined} disabled={!etapaLiberada(desova, id)} onClick={() => setEtapa(id)}>{i + 1}. {nome}{feita && <small> (feito)</small>}</button>;
+          })}
+        </nav>
+      )}
+      {!desova && <ListaDesovas token={token} coordenacao={coordenacao} onLiberado={liberarNaFila} onErro={falhou} lista={lista} filtro={filtro} onFiltro={setFiltro} onAbrir={abrir} onBuscarFinalizado={buscarFinalizado}
         pendencias={<LotesPendentes token={token} coordenacao={coordenacao} onAbrir={abrir} onErro={falhou} onOk={avisar} />} />}
       {desova && etapa === 'bls' && <EtapaBls {...comum} onAvancar={() => setEtapa(desova.lacreRompidoEm ? 'conferencia' : 'lacre')} />}
       {desova && etapa === 'lacre' && <EtapaLacre {...comum} onIr={setEtapa} />}

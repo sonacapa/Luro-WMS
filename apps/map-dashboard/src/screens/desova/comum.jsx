@@ -5,20 +5,12 @@ import { enviarFoto, lerFoto } from '../../api/desova.js';
 import { reduzirFoto, tamanhoDoTipo } from '../../utils/foto.js';
 import '../../styles/dialogo.css';
 
-export const STATUS = {
-  AGUARDANDO_LACRE: 'Aguardando lacre', LACRE_DIVERGENTE: 'Lacre não confere', EM_ANDAMENTO: 'Em andamento', FECHADA: 'Fechada',
-};
 export const COORDENACAO = ['COORDENADOR', 'ADMIN'];
 
 export const mensagem = (e) => (e instanceof ApiError ? e.message : 'Não foi possível concluir a operação.');
 export const quando = (iso) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
 export const kg = (n) => (n ? `${n.toLocaleString('pt-BR')} kg` : null);
 export const faltaEtiquetar = (l) => Math.max(l.declarado - l.faltas - l.etiquetado, 0);
-
-export function SeloStatus({ status }) {
-  const tom = { LACRE_DIVERGENTE: 'erro', EM_ANDAMENTO: 'andamento', FECHADA: 'ok' }[status] ?? 'neutro';
-  return <span className={`selo selo--${tom}`}>{STATUS[status] ?? status}</span>;
-}
 
 export function Campo({ rotulo, className = '', children, ...props }) {
   return (
@@ -107,16 +99,16 @@ export function EscolherFoto({ rotulo, foto, onFoto, onErro }) {
     try { onFoto(await reduzirFoto(arquivo)); } catch { onErro('Não foi possível ler a foto. Tire outra.'); }
   }
   return (
-    <div className="dsv-foto">
+    <div className="dsv-foto dsv-foto--ficha">
+      {url ? <img className="dsv-foto__vaga" src={url} alt="Foto escolhida" /> : <span className="dsv-foto__vaga" aria-hidden="true">Sem foto</span>}
       <label className="usr-btn usr-btn--secundario dsv-foto__botao">{foto ? 'Trocar foto' : rotulo}
         <input type="file" accept="image/*" capture="environment" onChange={escolher} />
       </label>
-      {url && <img className="dsv-miniatura" src={url} alt="Foto escolhida" />}
     </div>
   );
 }
 
-export function FotoCampo({ token, desova, tipo, loteId, etiqueta, nota, rotulo, somenteLeitura, semLista = false, onFeito, onErro }) {
+export function FotoCampo({ token, desova, tipo, loteId, etiqueta, nota, rotulo, texto, onTocar, somenteLeitura, semLista = false, onFeito, onErro }) {
   const [enviando, setEnviando] = useState(false);
   const fotos = desova.fotos.filter((f) => f.tipo === tipo && (!loteId || f.loteId === loteId) && (!etiqueta || f.etiqueta === etiqueta));
   async function escolher(e) {
@@ -134,8 +126,8 @@ export function FotoCampo({ token, desova, tipo, loteId, etiqueta, nota, rotulo,
     <div className="dsv-foto">
       {!somenteLeitura && (
         <label className="usr-btn usr-btn--secundario dsv-foto__botao">
-          {enviando ? 'Enviando…' : `${fotos.length ? 'Outra foto' : 'Tirar foto'}${rotulo ? `: ${rotulo}` : ''}`}
-          <input type="file" accept="image/*" capture="environment" disabled={enviando} onChange={escolher} />
+          {enviando ? 'Enviando…' : texto ?? `${fotos.length ? 'Outra foto' : 'Tirar foto'}${rotulo ? `: ${rotulo}` : ''}`}
+          <input type="file" accept="image/*" capture="environment" aria-label={texto ? `${texto}: ${rotulo}` : undefined} disabled={enviando} onClick={onTocar} onChange={escolher} />
         </label>
       )}
       {!semLista && fotos.map((f) => <Miniatura key={f.id} token={token} desovaId={desova.id} foto={f} />)}

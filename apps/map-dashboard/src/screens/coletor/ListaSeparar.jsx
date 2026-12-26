@@ -1,56 +1,62 @@
-// O que falta separar, por veículo e na ordem de saída. O próximo endereço fica em destaque.
+// Separar: a escolha do veículo e, com ele aberto, o próximo endereço em destaque e os seguintes.
+import { Destaque } from '../../components/Pecas.jsx';
+import { lugarEmLinha, lugarEmPalavras } from '../../utils/mapa.js';
+import { contarEmbalagem } from '../desova/FichaMarcante.jsx';
+import { previsao } from '../desova/ListaDesovas.jsx';
+import { CartaoVeiculo } from './CartaoVeiculo.jsx';
+
 const MAX_PROXIMAS = 6;
-const HORA = { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' };
-const DIA = { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' };
-function quando(iso) {
-  const [d, hoje] = [new Date(iso), new Date()];
-  const dia = d.toLocaleDateString('pt-BR', DIA);
-  return dia === hoje.toLocaleDateString('pt-BR', DIA) ? d.toLocaleTimeString('pt-BR', HORA) : `${dia}, ${d.toLocaleTimeString('pt-BR', HORA)}`;
-}
+const HORAS_URGENTE = 2;
+const HORA_MS = 3_600_000;
 
 export function agruparPorVeiculo(itens) {
   const veiculos = new Map();
-  for (const { agendamento, placa, doca, agendadoPara, ...etiqueta } of itens) {
-    if (!veiculos.has(agendamento)) veiculos.set(agendamento, { agendamento, placa, doca, agendadoPara, etiquetas: [] });
+  for (const { agendamento, placa, doca, agendadoPara, transportadora, total, ...etiqueta } of itens) {
+    if (!veiculos.has(agendamento)) veiculos.set(agendamento, { agendamento, placa, doca, agendadoPara, transportadora, total, etiquetas: [] });
     veiculos.get(agendamento).etiquetas.push(etiqueta);
   }
-  return [...veiculos.values()];
+  return [...veiculos.values()].map((v) => ({ ...v, separadas: Math.max(v.total - v.etiquetas.length, 0) }));
 }
 
-const lugar = (e) => e.endereco ?? 'Sem posição';
-
-export function ListaSeparar({ veiculos, veiculo, onEscolher }) {
+export function EscolherVeiculo({ veiculos, onEscolher }) {
   if (veiculos === null) return <p className="col-conteudo col-ajuda" role="status">Buscando o que falta separar…</p>;
-  if (veiculos.length === 0) return <div className="col-conteudo col-conteudo--lista"><p className="col-vazio">Nada para separar agora. A carga aparece aqui quando a coordenação agenda a saída.</p></div>;
-  const livres = veiculo?.etiquetas.filter((e) => !e.travada) ?? [];
-  const travadas = veiculo ? veiculo.etiquetas.length - livres.length : 0;
-  const [proxima, ...depois] = livres;
   return (
-    <section className="col-conteudo col-conteudo--lista" aria-label="O que falta separar">
-      <label className="col-campo"><span>Veículo</span>
-        <select className="col-input" value={veiculo?.agendamento ?? ''} onChange={(e) => onEscolher(e.target.value || null)}>
-          <option value="">Escolha o veículo ({veiculos.length})</option>
-          {veiculos.map((v) => <option key={v.agendamento} value={v.agendamento}>{v.placa}, {quando(v.agendadoPara)}, {v.etiquetas.length === 1 ? 'falta 1' : `faltam ${v.etiquetas.length}`}</option>)}
-        </select>
-      </label>
-      {proxima && (
-        <div className="col-destino" aria-live="polite">
-          <small>Vá para</small>
-          <strong>{lugar(proxima)}</strong>
-          <p>Pegue a etiqueta <b>{proxima.etiqueta}</b></p>
-          <small>{[proxima.volumes && `${proxima.volumes} volume${proxima.volumes === 1 ? '' : 's'}`, proxima.lote && `lote ${proxima.lote}`].filter(Boolean).join(', ')}</small>
-        </div>
-      )}
+    <section className="col-conteudo" aria-label="Carregamentos a separar">
+      {veiculos.length === 0 && <p className="col-vazio">Nada para separar agora. A carga aparece aqui quando a coordenação agenda a saída.</p>}
+      {veiculos.map((v) => (
+        <CartaoVeiculo key={v.agendamento} placa={v.placa} apoio={v.transportadora ?? 'Sem transportadora'} selo={`Sai ${previsao(v.agendadoPara).toLowerCase()}`}
+          tom={new Date(v.agendadoPara) - Date.now() < HORAS_URGENTE * HORA_MS ? 'aviso' : 'neutro'} detalhe={`${v.separadas} de ${v.total} separadas`} onAbrir={() => onEscolher(v.agendamento)} />
+      ))}
+      {veiculos.length > 0 && <p className="col-ajuda col-fim">Do mais cedo ao mais tarde. Duas pessoas podem separar o mesmo carregamento.</p>}
+    </section>
+  );
+}
+
+const onde = (e) => e.lugar ?? e.endereco;
+export const livresDe = (veiculo) => veiculo.etiquetas.filter((e) => !e.travada);
+
+export function ProximoEndereco({ veiculo }) {
+  const [proxima] = livresDe(veiculo);
+  if (!proxima) return null;
+  const [rua, resto] = lugarEmPalavras(onde(proxima));
+  const carga = [proxima.volumes && proxima.embalagem ? contarEmbalagem(proxima.volumes, proxima.embalagem) : proxima.volumes && `${proxima.volumes} ${proxima.volumes === 1 ? 'volume' : 'volumes'}`, proxima.lote && `lote ${proxima.lote}`].filter(Boolean).join(', ');
+  return <Destaque acima="Vá para" titulo={rua} detalhe={resto}><p>Pegue a etiqueta <b>{proxima.etiqueta}</b><br /><small>{carga}{proxima.endereco && proxima.endereco !== onde(proxima) ? `. Código da posição: ${proxima.endereco}` : ''}</small></p></Destaque>;
+}
+
+export function DepoisDesta({ veiculo }) {
+  const depois = livresDe(veiculo).slice(1);
+  const travadas = veiculo.etiquetas.length - livresDe(veiculo).length;
+  return (
+    <>
       {travadas > 0 && <p className="col-alerta">{travadas === 1 ? '1 etiqueta deste veículo tem trava e não pode sair.' : `${travadas} etiquetas deste veículo têm trava e não podem sair.`} Avise a coordenação.</p>}
       {depois.length > 0 && (
-        <details className="col-sugestoes">
-          <summary>Depois desta, faltam {depois.length}</summary>
-          <ul className="col-proximas">
-            {depois.slice(0, MAX_PROXIMAS).map((e) => <li key={e.etiqueta}><b>{lugar(e)}</b><span>{e.etiqueta}</span></li>)}
-          </ul>
+        <>
+          <h2 className="col-subtitulo">Depois desta, na ordem do caminho</h2>
+          <ul className="pc-lista">{depois.slice(0, MAX_PROXIMAS).map((e) => <li key={e.etiqueta}><b>{lugarEmLinha(onde(e))}</b><small>{e.etiqueta}</small></li>)}</ul>
           {depois.length > MAX_PROXIMAS && <p className="col-ajuda">E mais {depois.length - MAX_PROXIMAS}.</p>}
-        </details>
+        </>
       )}
-    </section>
+      <p className="col-ajuda col-fim">Só entram etiquetas deste carregamento. Uma etiqueta de fora é recusada.</p>
+    </>
   );
 }

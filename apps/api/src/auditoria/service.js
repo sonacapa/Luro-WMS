@@ -3,7 +3,12 @@ import { pool } from '../db.js';
 
 const POR_PAGINA = 100;
 
-export async function listarAcoes({ busca, antes }) {
+// Grupos do filtro de ação. Acessos: entrar, sair e senha. Negadas: o que o sistema recusou.
+const ACESSOS = "(a.action LIKE 'LOGIN%' OR a.action IN ('LOGOUT', 'SENHA_TROCADA', 'SENHA_REDEFINIDA'))";
+const NEGADAS = "a.action IN ('OPERACAO_NEGADA', 'LOGIN_FAILED', 'LOGIN_BLOQUEADO', 'RETIDO_POR_TRAVA')";
+const GRUPOS = { operacoes: `NOT ${ACESSOS} AND NOT ${NEGADAS}`, negadas: NEGADAS, acessos: ACESSOS };
+
+export async function listarAcoes({ busca, antes, acao, data }) {
   const filtro = busca ? `%${busca.replace(/[\\%_]/g, '\\$&')}%` : null;
   const { rows } = await pool.query(
     `SELECT a.id::text AS id, a.occurred_at AS quando, a.actor_user AS quem, a.actor_name AS nome, a.device_id AS dispositivo,
@@ -15,8 +20,10 @@ export async function listarAcoes({ busca, antes }) {
      LEFT JOIN app_users p ON a.entity = 'app_users' AND p.id::text = a.entity_id
      WHERE ($1::bigint IS NULL OR a.id < $1)
        AND ($2::text IS NULL OR a.actor_user ILIKE $2 OR a.actor_name ILIKE $2 OR a.entity_id ILIKE $2 OR u.lpn ILIKE $2 OR a.details::text ILIKE $2)
+       AND ($3::date IS NULL OR (a.occurred_at AT TIME ZONE 'America/Sao_Paulo')::date = $3)
+       ${Object.hasOwn(GRUPOS, acao ?? '') ? `AND ${GRUPOS[acao]}` : ''}
      ORDER BY a.id DESC LIMIT ${POR_PAGINA + 1}`,
-    [antes, filtro],
+    [antes, filtro, data ?? null],
   );
   return { acoes: rows.slice(0, POR_PAGINA), temMais: rows.length > POR_PAGINA };
 }

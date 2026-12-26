@@ -9,6 +9,8 @@ export const EMBALAGENS = [
   ['FARDO', 'Fardo'], ['ENGRADADO', 'Engradado'], ['BOBINA', 'Bobina'], ['ROLO', 'Rolo'], ['OUTRA', 'Outra'],
 ];
 export const NOME_EMBALAGEM = Object.fromEntries(EMBALAGENS);
+const PLURAL = { CAIXA: 'caixas', PALETE: 'paletes', CAIXA_MADEIRA: 'caixas de madeira', PALETE_MADEIRA: 'paletes de madeira', TAMBOR: 'tambores', SACO: 'sacos', FARDO: 'fardos', ENGRADADO: 'engradados', BOBINA: 'bobinas', ROLO: 'rolos' };
+export const contarEmbalagem = (n, especie) => `${n} ${n === 1 ? (NOME_EMBALAGEM[especie] ?? especie).toLowerCase() : PLURAL[especie] ?? 'volumes'}`;
 const AVARIAS = [['AMASSADA', 'Amassada'], ['MOLHADA', 'Molhada'], ['RASGADA', 'Rasgada ou rompida'], ['CONTAMINADA', 'Contaminada'], ['OUTRA', 'Outra']];
 const SITUACOES = [['NORMAL', 'Normal'], ['FALTA', 'Falta'], ['AVARIA', 'Avaria'], ['SOBRA', 'Sobra'], ['DIVERGENCIA', 'Divergência']];
 export const PEDIDOS = [['DESPACHANTE', 'Solicitar despachante'], ['PACKING_LIST_BL', 'Solicitar packing list ou BL']];
@@ -38,11 +40,7 @@ export function CamposMedida({ valor, onMudar, obrigatorio = false }) {
 export function CamposAvaria({ valor, onMudar, obrigatorio = false }) {
   return (
     <>
-      <Campo rotulo="Tipo de avaria">
-        <select className="usr-input" required value={valor.tipoAvaria} onChange={(e) => onMudar({ ...valor, tipoAvaria: e.target.value })}>
-          <option value="">Escolha</option>{AVARIAS.map(([v, r]) => <option key={v} value={v}>{r}</option>)}
-        </select>
-      </Campo>
+      <div className="usr-field">Tipo de avaria<Opcoes rotulo="Tipo de avaria" classe="dsv-opcoes--3" opcoes={AVARIAS} valor={valor.tipoAvaria} onEscolher={(v) => onMudar({ ...valor, tipoAvaria: v })} /></div>
       <CamposMedida valor={valor} onMudar={onMudar} obrigatorio={obrigatorio} />
       {!obrigatorio && <p className="dsv-nota">Sem balança agora? Complete depois no BL. A carga avariada só vai para a quadra com foto, motivo, peso e medidas.</p>}
     </>
@@ -93,6 +91,7 @@ export function FichaMarcante({ etiqueta, lote, onRegistrar, onCancelar }) {
     if (falta && Number(faltam) > etiqueta.volumes) return `Esta etiqueta é de ${etiqueta.volumes} volume(s). Se faltaram mais, registre a falta no BL.`;
     if (!nadaVeio && !embalagem) return 'Aponte o tipo de embalagem.';
     if (comAvaria && avariados !== null && (!inteiro(avariados, 1) || Number(avariados) > vieram)) return `Informe de 1 a ${vieram} volume(s) avariado(s).`;
+    if (comAvaria && !avaria.tipoAvaria) return 'Escolha o tipo de avaria.';
     if (pedeAjuda && !pedido) return 'Escolha o que solicitar.';
     if (pedeFoto && !foto) return 'Tire a foto da carga antes de registrar.';
     return null;
@@ -111,19 +110,18 @@ export function FichaMarcante({ etiqueta, lote, onRegistrar, onCancelar }) {
 
   return (
     <form className="usr-card dsv-form dsv-registrar" onSubmit={enviar} onChange={() => setErro('')}>
-      <div className="dsv-item__linha"><strong className="dsv-codigo dsv-marcante">{etiqueta.etiqueta}</strong><span>Lote <b className="dsv-codigo">{lote.lote}</b></span></div>
-      <p className="dsv-bl__sub"><b>BL {lote.houseBl}</b> · {[lote.consignatario, lote.mercadoria, lote.marcas].filter(Boolean).join(' · ')}</p>
+      <div><strong className="dsv-codigo dsv-marcante">{etiqueta.etiqueta}</strong><p className="dsv-nota">{[`Lote ${lote.lote}`, `BL ${lote.houseBl}`, lote.consignatario, lote.mercadoria, lote.marcas].filter(Boolean).join(', ')}</p></div>
       {lote.imo && <p className="usr-aviso usr-aviso--erro">Carga perigosa: classe IMO {lote.imo}</p>}
-      {!nadaVeio && <div className="usr-field">Embalagem<Opcoes rotulo="Embalagem" classe="dsv-opcoes--3" opcoes={EMBALAGENS} valor={embalagem} onEscolher={(v) => { setEmbalagem(v); setErro(''); }} /></div>}
+      {!nadaVeio && <div className="usr-field">Embalagem<Opcoes rotulo="Embalagem" classe="dsv-opcoes--4" opcoes={EMBALAGENS} valor={embalagem} onEscolher={(v) => { setEmbalagem(v); setErro(''); }} /></div>}
       {!falta && <Quantidade rotulo={`Volumes nesta etiqueta (faltam ${Math.max(lote.declarado - lote.contado, 0)} no BL)`} valor={quantidade} onMudar={(v) => { setQuantidade(v); setErro(''); }} />}
-      <div className="usr-field">Situação<Opcoes rotulo="Situação da carga" classe="dsv-opcoes--3" opcoes={SITUACOES} valor={situacao} onEscolher={(v) => { setSituacao(v); setErro(''); }} /></div>
+      <div className="usr-field">Situação<Opcoes rotulo="Situação da carga" classe="dsv-opcoes--5" opcoes={SITUACOES} valor={situacao} onEscolher={(v) => { setSituacao(v); setErro(''); }} /></div>
       {falta && <Quantidade rotulo={`Quantos faltaram (a etiqueta é de ${etiqueta.volumes})`} valor={faltam} onMudar={(v) => { setFaltam(v); setErro(''); }} />}
       {falta && <p className="dsv-nota">{nadaVeio ? 'Nenhum volume desta etiqueta veio: ela será cancelada.' : `Vieram ${vieram} volume(s).`}</p>}
       {comAvaria && vieram > 1 && <Quantidade rotulo="Volumes avariados" valor={avariados ?? String(vieram)} onMudar={(v) => { setAvariados(v); setErro(''); }} />}
       {comAvaria && Number(avariados ?? vieram) < vieram && <p className="dsv-nota">Os avariados recebem outra etiqueta, travada. O restante segue normal.</p>}
       {comAvaria && <CamposAvaria valor={avaria} onMudar={setAvaria} />}
       {!nadaVeio && (
-        <label className="dsv-marcar"><input type="checkbox" checked={naoIdentificada} onChange={(e) => setNaoIdentificada(e.target.checked)} />Não consegui identificar a carga</label>
+        <div className="dsv-opcoes"><button type="button" aria-pressed={naoIdentificada} onClick={() => setNaoIdentificada(!naoIdentificada)}>Não consegui identificar a carga</button></div>
       )}
       {pedeAjuda && <Opcoes rotulo="O que solicitar" opcoes={PEDIDOS} valor={pedido} onEscolher={(v) => { setPedido(v); setErro(''); }} />}
       {pedeAjuda && <p className="dsv-nota">O lote {lote.lote} fica pendente até regularizar. A carga pode ser armazenada, mas não sai.</p>}
@@ -133,9 +131,9 @@ export function FichaMarcante({ etiqueta, lote, onRegistrar, onCancelar }) {
       )}
       {pedeFoto && <EscolherFoto rotulo={comAvaria ? 'Tirar foto da avaria' : 'Tirar foto da carga'} foto={foto} onFoto={(f) => { setFoto(f); setErro(''); }} onErro={setErro} />}
       <AvisoCentral texto={erro} onFechar={() => setErro('')} />
-      <div className="usr-acoes dsv-botoes">
+      <div className="dsv-rodape dsv-rodape--ficha">
+        <button type="submit" className="usr-btn usr-btn--primario">Confirmar etiqueta</button>
         <button type="button" className="usr-btn usr-btn--secundario" onClick={onCancelar}>Cancelar</button>
-        <button type="submit" className="usr-btn usr-btn--primario">Registrar</button>
       </div>
     </form>
   );

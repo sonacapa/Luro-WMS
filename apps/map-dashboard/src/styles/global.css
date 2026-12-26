@@ -17,7 +17,7 @@
   --acao: #ddd7ee;
   --acao-texto: #352e58;
   --acao-borda: #c4bbdf;
-  --sombra: 0 1px 2px rgba(38, 35, 63, 0.05), 0 6px 20px rgba(38, 35, 63, 0.05);
+  --sombra: none;
   font-family: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   color: var(--ink);
   background: var(--bg);

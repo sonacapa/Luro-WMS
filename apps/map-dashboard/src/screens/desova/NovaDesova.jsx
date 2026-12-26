@@ -1,10 +1,14 @@
 // Registro do manifesto do contêiner (documentação ou coordenação): lacres, transporte e a lista de BLs house, cada um com o seu lote.
 import { useState } from 'react';
 import { criarDesova } from '../../api/desova.js';
+import { Filtro } from '../../components/Pecas.jsx';
 import { ajudaConteiner } from '../../utils/conteiner.js';
+import { NOME_REGIME } from '../../utils/mapa.js';
+import { EMBALAGENS } from './FichaMarcante.jsx';
 import { Campo, mensagem } from './comum.jsx';
 
-const REGIMES = ['DTA', 'IMPORTACAO', 'ENTREPOSTO', 'TRANSBORDO', 'NACIONAL'];
+const REGIMES = Object.entries(NOME_REGIME);
+const TIPOS = ['40HC', '40DC', '20DC', '40RF', '20RF', '40OT', '20OT', '40FR', '20FR', '20TK'];
 const LOTE_VAZIO = {
   houseBl: '', ceHouse: '', consignatario: '', cnpj: '', regime: 'DTA', quantidade: '', especie: 'CAIXA', pesoBruto: '',
   mercadoria: '', marcas: '', ncm: '', dta: '', imo: '', embalagemMadeira: '',
@@ -28,17 +32,19 @@ function LoteForm({ indice, lote, onMudar, onRemover, master = false }) {
         {!master && <Campo rotulo="CE house" required {...campo('ceHouse')} />}
         <Campo rotulo="Consignatário" required {...campo('consignatario')} />
         <Campo rotulo="CNPJ" inputMode="numeric" {...campo('cnpj')} />
-        <Campo rotulo="Regime"><select className="usr-input" {...campo('regime')}>{REGIMES.map((r) => <option key={r}>{r}</option>)}</select></Campo>
-        <Campo rotulo="Volumes manifestados" type="number" min="1" required {...campo('quantidade')} />
-        <Campo rotulo="Espécie" {...campo('especie')} />
+        <Campo rotulo="Regime"><select className="usr-input" {...campo('regime')}>{REGIMES.map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select></Campo>
+        <Campo rotulo="Volumes" type="number" min="1" required {...campo('quantidade')} />
+        <Campo rotulo="Espécie"><select className="usr-input" {...campo('especie')}>{EMBALAGENS.map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select></Campo>
         <Campo rotulo="Peso bruto (kg)" type="number" min="0.001" step="0.001" {...campo('pesoBruto')} />
+      </div>
+      <details><summary>Mercadoria, NCM, DTA e classe IMO</summary><div className="dsv-grade">
         <Campo rotulo="Mercadoria" {...campo('mercadoria')} />
         <Campo rotulo="Marcas e números" {...campo('marcas')} />
         <Campo rotulo="NCM" {...campo('ncm')} />
         <Campo rotulo="Número da DTA" {...campo('dta')} />
         <Campo rotulo="Classe IMO (se perigosa)" {...campo('imo')} />
         <Campo rotulo="Embalagem de madeira"><select className="usr-input" {...campo('embalagemMadeira')}><option value="">Não informado</option><option value="sim">Sim</option><option value="nao">Não</option></select></Campo>
-      </div>
+      </div></details>
       {onRemover && <button type="button" className="usr-btn usr-btn--perigo" onClick={onRemover}>Remover BL {indice + 1}</button>}
     </fieldset>
   );
@@ -85,33 +91,32 @@ export function NovaDesova({ token, onCriada, onCancelar, onErro }) {
             <input className="usr-input" required autoComplete="off" placeholder="MSCU1234565" {...campo('conteiner')} />
             {ajuda && <small className={ajuda.ok ? 'dsv-ok' : 'dsv-erro'}>{ajuda.texto}</small>}
           </label>
-          <Campo rotulo="Tipo" placeholder="40HC" {...campo('tipoConteiner')} />
-          <Campo rotulo="Lacre de origem manifestado" required {...campo('lacreOrigem')} />
-          <Campo rotulo="Lacre aduaneiro manifestado (se houver)" {...campo('lacreAduaneiro')} />
+          <Campo rotulo="Tipo"><select className="usr-input" {...campo('tipoConteiner')}><option value="">Não informado</option>{TIPOS.map((t) => <option key={t}>{t}</option>)}</select></Campo>
+          <Campo rotulo="Lacre de origem" required {...campo('lacreOrigem')} />
+          <Campo rotulo="Lacre aduaneiro, se houver" {...campo('lacreAduaneiro')} />
           <Campo rotulo="BL master" required {...campo('masterBl')} />
           <Campo rotulo="CE-Mercante master" required {...campo('ceMaster')} />
           <Campo rotulo="Doca" placeholder="DOCA-01" {...campo('doca')} />
           <Campo rotulo="Previsto para" type="datetime-local" {...campo('previsto')} />
+        </div>
+        <details><summary>Navio, viagem, porto e peso</summary><div className="dsv-grade">
           <Campo rotulo="Armador" {...campo('armador')} />
           <Campo rotulo="Navio" {...campo('navio')} />
           <Campo rotulo="Viagem" {...campo('viagem')} />
           <Campo rotulo="Porto de origem" {...campo('portoOrigem')} />
           <Campo rotulo="Peso bruto (kg)" type="number" min="0.001" step="0.001" {...campo('pesoBruto')} />
           <Campo rotulo="Tara (kg)" type="number" min="0.001" step="0.001" {...campo('tara')} />
-        </div>
+        </div></details>
       </section>
       <section className="usr-card">
         <h2>Carga</h2>
-        <div className="dsv-alternar" role="group" aria-label="Tipo de carga">
-          <button type="button" aria-pressed={desconsolidada} onClick={() => setDesconsolidada(true)}>Com BLs house</button>
-          <button type="button" aria-pressed={!desconsolidada} onClick={() => setDesconsolidada(false)}>Só BL master</button>
-        </div>
-        <p className="dsv-nota">O sistema gera um lote para cada BL.{desconsolidada ? '' : ' Use só para carga direta, sem BLs house.'}</p>
+        <Filtro rotulo="Tipo de carga" valor={desconsolidada} onEscolher={setDesconsolidada} opcoes={[[true, 'Com BLs house'], [false, 'Só BL master']]} />
+        <p className="dsv-nota">{desconsolidada ? 'Um lote para cada BL.' : 'Use só para carga direta, sem BLs house.'}</p>
         {desconsolidada
           ? <ListaBls lotes={lotes} onMudar={setLotes} />
           : <LoteForm indice={0} master lote={lotes[0]} onMudar={(novo) => setLotes([novo, ...lotes.slice(1)])} />}
       </section>
-      <div className="dsv-rodape">
+      <div className="dsv-fim">
         <button type="button" className="usr-btn usr-btn--secundario" onClick={onCancelar}>Cancelar</button>
         <button type="submit" className="usr-btn usr-btn--primario" disabled={enviando}>Registrar contêiner</button>
       </div>

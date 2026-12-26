@@ -11,7 +11,7 @@ const INICIO = { indice: 0, valores: {}, dados: {} };
 
 // passos: [{ chave, rotulo, ajuda, conferir?(valor, dados) => { motivo } ou { dados }, Extra? }]
 // `bloqueado`: há um cartão de aviso aberto; ao fechar, o cursor volta para o campo.
-export function FluxoBipagem({ passos, enviar, Cartao, bloqueado, onErro, onFeito }) {
+export function FluxoBipagem({ passos, enviar, Cartao, bloqueado, onErro, onFeito, antes, depois }) {
   const [fluxo, setFluxo] = useState(INICIO);
   const [texto, setTexto] = useState('');
   const [feito, setFeito] = useState('');
@@ -82,12 +82,13 @@ export function FluxoBipagem({ passos, enviar, Cartao, bloqueado, onErro, onFeit
       <ol className="col-passos" aria-label={`Passo ${fluxo.indice + 1} de ${passos.length}`}>
         {passos.map((p, i) => (
           <li key={p.chave} aria-current={i === fluxo.indice ? 'step' : undefined} className={i < fluxo.indice ? 'col-passos__feito' : ''}>
-            <span>{i < fluxo.indice ? '✓' : i + 1}</span>{p.curto}
+            {i + 1}. {p.curto}{i < fluxo.indice && <small> (feito)</small>}
           </li>
         ))}
       </ol>
       {feito && <p className="col-feito" role="status">{feito}</p>}
-      {fluxo.indice > 0 && <div role="status"><Cartao dados={fluxo.dados} /></div>}
+      {antes?.(fluxo.indice, sugerir)}
+      {fluxo.indice > 0 && (passo.Destaque ? <passo.Destaque dados={fluxo.dados} onEscolher={sugerir} /> : <div role="status"><Cartao dados={fluxo.dados} /></div>)}
       <form className="col-passo" onSubmit={(e) => { e.preventDefault(); ler(campo.current.value); }}>
         <label className="col-campo"><span>{passo.rotulo}</span>
           <input ref={campo} className="col-input" autoComplete="off" autoCapitalize="characters" spellCheck={false} readOnly={ocupado}
@@ -95,9 +96,10 @@ export function FluxoBipagem({ passos, enviar, Cartao, bloqueado, onErro, onFeit
         </label>
         <BotaoCamera campo={campo} />
         <p className="col-ajuda">{typeof passo.ajuda === 'function' ? passo.ajuda(fluxo.dados) : passo.ajuda}</p>
-        <button type="submit" className="col-botao" disabled={!texto.trim() || ocupado}>{ocupado ? 'Conferindo…' : ultimo ? 'Confirmar' : 'Continuar'}</button>
+        {(texto.trim() || ocupado) && <button type="submit" className="col-botao" disabled={ocupado}>{ocupado ? 'Conferindo…' : ultimo ? 'Confirmar' : 'Continuar'}</button>}
       </form>
-      {passo.Extra && <div onClick={() => campo.current?.focus({ preventScroll: true })}><passo.Extra onEscolher={sugerir} /></div>}
+      {passo.Extra && <div onClick={() => campo.current?.focus({ preventScroll: true })}><passo.Extra dados={fluxo.dados} onEscolher={sugerir} /></div>}
+      {depois?.(fluxo.indice, sugerir)}
     </section>
   );
 }

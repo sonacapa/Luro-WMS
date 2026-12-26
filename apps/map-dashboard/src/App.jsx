@@ -11,7 +11,7 @@ import { DesovaScreen } from './screens/DesovaScreen.jsx';
 import { DocumentacaoScreen } from './screens/DocumentacaoScreen.jsx';
 import { DossieScreen } from './screens/DossieScreen.jsx';
 import { InicioScreen } from './screens/InicioScreen.jsx';
-import { LayoutScreen } from './screens/LayoutScreen.jsx';
+import { MapaScreen } from './screens/MapaScreen.jsx';
 import { LoginScreen } from './screens/LoginScreen.jsx';
 import { RastreioScreen } from './screens/RastreioScreen.jsx';
 import { RegistroScreen } from './screens/RegistroScreen.jsx';
@@ -38,7 +38,7 @@ const TV_ACCOUNT = 'GESTOR_TV';
 
 const TELAS = {
   home: InicioScreen, coletor: ColetorScreen, agendamentos: AgendamentosScreen, documentacao: DocumentacaoScreen, desovas: DesovaScreen,
-  layout: LayoutScreen, travas: TravasScreen, rastreio: RastreioScreen, registro: RegistroScreen, usuarios: UsuariosScreen,
+  layout: MapaScreen, travas: TravasScreen, rastreio: RastreioScreen, registro: RegistroScreen, usuarios: UsuariosScreen,
   apresentacao: VideoScreen, dossie: DossieScreen,
 };
 const telaInicial = (papel) => (papel === 'COLETOR' ? 'coletor' : 'home');
@@ -56,7 +56,9 @@ export default function App() {
 
   const encerrar = useCallback(() => { setSession(null); setTela('home'); }, []);
   const entrou = useCallback((nova) => { setSession(nova); setTela(telaInicial(nova.user.role)); }, []);
-  const abrir = useCallback((t) => { setTela(t); window.scrollTo(0, 0); }, []);
+  // `alvo`: o que abrir na tela de destino, como a etiqueta no rastreio.
+  const [alvo, setAlvo] = useState(null);
+  const abrir = useCallback((t, item = null) => { setAlvo(item); setTela(t); window.scrollTo(0, 0); }, []);
   const irAoInicio = useCallback(() => setTela(telaInicial(session?.user.role)), [session?.user.role]);
   const trocouSenha = useCallback(() => {
     setSession((atual) => (atual ? { ...atual, mustChangePassword: false } : atual));
@@ -96,7 +98,7 @@ export default function App() {
       <ErroDeTela key={tela} onVoltar={irAoInicio}>
         {tela === 'senha'
           ? <TrocarSenhaScreen token={session.token} onDone={irAoInicio} onCancel={irAoInicio} />
-          : <Tela session={session} onAbrir={abrir} onSessionExpired={encerrar} />}
+          : <Tela session={session} alvo={alvo} onAbrir={abrir} onSessionExpired={encerrar} />}
       </ErroDeTela>
     </Casca>
   );

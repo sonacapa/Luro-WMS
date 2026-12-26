@@ -32,6 +32,7 @@ function Formulario({ carga, onRegistrar, onCancelar }) {
   async function enviar(e) {
     e.preventDefault();
     if (!Number.isInteger(n) || n < 1 || n > carga.volumes) { setErro(`Informe de 1 a ${carga.volumes} volume(s) avariado(s).`); return; }
+    if (!avaria.tipoAvaria) { setErro('Escolha o tipo de avaria.'); return; }
     if (!foto) { setErro('Tire a foto da carga avariada.'); return; }
     setEnviando(true);
     const negada = await onRegistrar({ etiqueta: carga.etiqueta, quantidade: n, observacao, ...avaria }, foto, chave.current);
@@ -41,7 +42,7 @@ function Formulario({ carga, onRegistrar, onCancelar }) {
   return (
     <form className="usr-card dsv-form" onSubmit={enviar} onChange={() => setErro('')}>
       <div className="dsv-item__linha"><strong className="dsv-codigo">{carga.etiqueta}</strong><span>{carga.endereco ?? 'Sem posição'}</span></div>
-      <p className="dsv-bl__sub">{[carga.lote && `Lote ${carga.lote}`, carga.houseBl && `BL ${carga.houseBl}`, carga.consignatario].filter(Boolean).join(' · ')}</p>
+      <p className="dsv-bl__sub">{[carga.lote && `Lote ${carga.lote}`, carga.houseBl && `BL ${carga.houseBl}`, carga.consignatario].filter(Boolean).join(', ')}</p>
       {carga.agendada && <p className="usr-aviso usr-aviso--erro">Esta carga está em um agendamento. Os volumes avariados não poderão ser carregados.</p>}
       {carga.volumes > 1 && <Campo rotulo={`Volumes avariados (de ${carga.volumes})`} inputMode="numeric" required value={quantidade} onFocus={(e) => e.target.select()} onChange={(e) => setQuantidade(e.target.value)} />}
       {n >= 1 && n < carga.volumes && <p className="dsv-nota">Os avariados recebem outra etiqueta, travada. O restante segue normal.</p>}
@@ -110,7 +111,7 @@ export function VisaoAvaria({ token, bloqueado, onResultado }) {
           </label>
           <BotaoCamera campo={campo} />
           <p className="col-ajuda">Para carga que já está no armazém. Na desova, registre a avaria na própria Desova.</p>
-          <button type="submit" className="col-botao" disabled={!codigo.trim()}>Continuar</button>
+          {codigo.trim() && <button type="submit" className="col-botao">Continuar</button>}
         </form>
       )}
     </section>

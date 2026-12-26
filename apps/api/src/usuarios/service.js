@@ -6,7 +6,8 @@ import { inTransaction } from '../layout/service.js';
 
 const PASSWORD_VALIDITY_DAYS = 90;
 const COLUNAS = `id, login, full_name AS "fullName", role, is_active AS "isActive",
-  must_change_password AS "mustChangePassword", last_login_at AS "lastLoginAt", created_at AS "createdAt"`;
+  must_change_password AS "mustChangePassword", last_login_at AS "lastLoginAt", created_at AS "createdAt",
+  COALESCE(password_expires_at < NOW(), FALSE) AS "senhaVencida"`;
 
 function naoEncontrado() {
   return new DomainError({ status: 404, code: 'USUARIO_NAO_ENCONTRADO', title: 'Usuário não encontrado' });

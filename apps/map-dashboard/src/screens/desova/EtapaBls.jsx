@@ -1,7 +1,8 @@
 // Etapa 1: o que foi manifestado (BLs e lote de cada BL; os lacres não aparecem, para a conferência ser às cegas) e as etiquetas, geradas antes de abrir o contêiner.
 import { useState } from 'react';
 import { gerarEtiquetasDosLotes } from '../../api/desova.js';
-import { NOME_EMBALAGEM, NOME_PEDIDO } from './FichaMarcante.jsx';
+import { NOME_PEDIDO, contarEmbalagem } from './FichaMarcante.jsx';
+import { NOME_REGIME } from '../../utils/mapa.js';
 import { Dados, faltaEtiquetar, kg } from './comum.jsx';
 
 const MADEIRA = { true: 'Sim', false: 'Não' };
@@ -11,10 +12,10 @@ function CartaoBl({ lote, porEtiqueta, onPorEtiqueta, editavel, onImprimir }) {
   return (
     <article className="usr-card dsv-bl">
       <div className="dsv-item__linha">
-        <span><small>Lote</small><strong className="dsv-codigo">{lote.lote}</strong></span>
-        <span className="dsv-direita"><small>Manifestado</small><strong>{lote.declarado} {(NOME_EMBALAGEM[lote.especie] ?? lote.especie).toLowerCase()}</strong></span>
+        <strong>Lote <span className="dsv-codigo">{lote.lote}</span></strong>
+        <strong>{contarEmbalagem(lote.declarado, lote.especie)}</strong>
       </div>
-      <p className="dsv-bl__sub"><b>BL {lote.houseBl}</b> · {lote.regime}<br />{lote.consignatario}{lote.desconsolidadoDe && <><br />Desconsolidado do BL {lote.desconsolidadoDe}</>}</p>
+      <p className="dsv-nota">{[lote.houseBl, lote.consignatario, NOME_REGIME[lote.regime] ?? lote.regime].filter(Boolean).join(', ')}{lote.desconsolidadoDe && `. Desconsolidado do BL ${lote.desconsolidadoDe}`}</p>
       {lote.pendencias.length > 0 && <p className="usr-aviso usr-aviso--erro">Lote pendente: solicitado {lote.pendencias.map((p) => NOME_PEDIDO[p]).join(' e ')}</p>}
       <details>
         <summary>Dados do manifesto</summary>
@@ -80,18 +81,18 @@ export function EtapaBls({ token, desova, executar, onImprimir, onAvancar }) {
         </details>
       </section>
       {trocas.length > 0 && <TrocasPendentes etiquetas={trocas} fechada={fechada} />}
-      <h2 className="dsv-titulo">{desova.lotes.length} BL(s) neste contêiner</h2>
       {desova.lotes.map((l) => (
         <CartaoBl key={l.id} lote={l} porEtiqueta={valor(l.id)} editavel={!fechada && trocas.length === 0} onPorEtiqueta={(v) => setPorEtiqueta({ ...porEtiqueta, [l.id]: v })}
           onImprimir={() => onImprimir((e) => e.loteId === l.id)} />
       ))}
       {!fechada && trocas.length === 0 && (
         <div className="dsv-rodape">
+          {!desova.condicaoLacre && <p>O número do lacre não aparece aqui. Só a coordenação vê o que veio no manifesto.</p>}
           {faltantes.length > 0
-            ? <button type="button" className="usr-btn usr-btn--primario" disabled={invalido} onClick={gerar}>{invalido ? 'Informe os volumes por etiqueta' : `Gerar ${total} etiqueta(s)`}</button>
+            ? <button type="button" className="usr-btn usr-btn--primario" disabled={invalido} onClick={gerar}>{invalido ? 'Informe os volumes por etiqueta' : `Gerar e imprimir ${total} ${total === 1 ? 'etiqueta' : 'etiquetas'}`}</button>
             : (
               <>
-                <button type="button" className="usr-btn usr-btn--secundario" onClick={() => onImprimir((e) => !e.trocaPendente)}>Imprimir {ativas.length}</button>
+                <button type="button" className="usr-btn usr-btn--secundario" onClick={() => onImprimir((e) => !e.trocaPendente)}>Imprimir de novo ({ativas.length})</button>
                 <button type="button" className="usr-btn usr-btn--primario" onClick={onAvancar}>{desova.lacreRompidoEm ? 'Ir para a conferência' : 'Ir para o lacre'}</button>
               </>
             )}

@@ -36,7 +36,8 @@ export async function quantasASeparar() {
 export async function listaDeSeparacao() {
   const { rows } = await pool.query(
     `SELECT la.appointment_code AS agendamento, la.plate AS placa, la.dock_code AS doca, la.status, la.scheduled_window_at AS "agendadoPara",
-            u.lpn AS etiqueta, u.lote_codigo AS lote, u.volumes::float AS volumes, u.embalagem, u.active_locks_count > 0 AS travada, ${CODIGO_CURTO_SQL} AS endereco
+            u.lpn AS etiqueta, u.lote_codigo AS lote, u.volumes::float AS volumes, u.embalagem, u.active_locks_count > 0 AS travada, ${CODIGO_CURTO_SQL} AS endereco, s.slot_code AS lugar,
+            la.transportadora, (SELECT COUNT(*) FROM appointment_items x WHERE x.appointment_id = la.id)::int AS total
      ${A_SEPARAR_SQL}
      ORDER BY la.scheduled_window_at, la.appointment_code, s.slot_code NULLS LAST, u.lpn
      LIMIT $1`,

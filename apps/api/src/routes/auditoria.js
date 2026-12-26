@@ -11,7 +11,9 @@ export function auditoriaRouter() {
   r.get('/auditoria', requireAuth, requireRole(...LEITURA), async (req, res) => {
     const busca = typeof req.query.busca === 'string' ? req.query.busca.trim().slice(0, 80) : '';
     const antes = /^[0-9]{1,18}$/.test(req.query.antes ?? '') ? req.query.antes : null;
-    res.json(await listarAcoes({ busca, antes }));
+    const { acao, data } = req.query;
+    const dia = typeof data === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(data) && !Number.isNaN(Date.parse(data)) ? data : null;
+    res.json(await listarAcoes({ busca, antes, acao: typeof acao === 'string' ? acao : null, data: dia }));
   });
   return r;
 }

@@ -30,9 +30,11 @@ async function agendaTravada(client, codigo) {
 // Veículos que já deram entrada no terminal (ou estão carregando), para o coletor escolher.
 export async function veiculosNoTerminal() {
   const { rows } = await pool.query(
-    `SELECT appointment_code AS agendamento, plate AS placa, transportadora, veiculo, status,
-            arrived_at AS chegada, loading_started_by AS "iniciadoPor"
-     FROM load_appointments
+    `SELECT appointment_code AS agendamento, plate AS placa, transportadora, veiculo, status, dock_code AS doca,
+            arrived_at AS chegada, loading_started_by AS "iniciadoPor",
+            (SELECT COUNT(*) FROM appointment_items ai WHERE ai.appointment_id = la.id)::int AS etiquetas,
+            (SELECT COUNT(*) FROM appointment_items ai WHERE ai.appointment_id = la.id AND ai.picked_qty >= ai.expected_qty)::int AS coletadas
+     FROM load_appointments la
      WHERE status = ANY($1)
      ORDER BY scheduled_window_at, appointment_code`,
     [STATUS_NO_TERMINAL],
@@ -69,13 +71,13 @@ export async function detalheAgendamento(codigo) {
   const { rows: cabecalho } = await pool.query(
     `SELECT appointment_code AS agendamento, plate AS placa, transportadora, veiculo, dock_code AS doca,
             status, arrived_at AS chegada, loading_started_by AS "iniciadoPor",
-            loading_started_at AS "iniciadoEm", loading_finished_at AS "finalizadoEm"
+            loading_started_at AS "iniciadoEm", loading_finished_at AS "finalizadoEm", scheduled_window_at AS "agendadoPara"
      FROM load_appointments WHERE appointment_code = $1`,
     [codigo],
   );
   if (cabecalho.length === 0) throw naoEncontrado(codigo);
   const { rows: etiquetas } = await pool.query(
-    `SELECT u.lpn AS etiqueta, u.lote_codigo AS lote, u.volumes, u.embalagem, ${CODIGO_CURTO_SQL} AS endereco,
+    `SELECT u.lpn AS etiqueta, u.lote_codigo AS lote, u.volumes, u.embalagem, ${CODIGO_CURTO_SQL} AS endereco, s.slot_code AS lugar, u.active_locks_count > 0 AS travada,
             u.status AS "statusUnidade",
             (z.zone_type = 'SEPARACAO' OR u.status = 'EXPEDIDA') AS separada,
             (ai.picked_qty >= ai.expected_qty) AS coletada,

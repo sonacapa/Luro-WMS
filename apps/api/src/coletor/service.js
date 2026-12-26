@@ -119,6 +119,39 @@ export async function sugerirPosicoes(tipo = 'RACK', limite = 5, rack = null) {
   return rows.map((r) => r.endereco);
 }
 
+// Carga conferida que ainda não tem posição, da mais antiga para a mais nova.
+const LIMITE_SEM_POSICAO = 30;
+export async function semPosicao() {
+  const { rows } = await pool.query(
+    `SELECT u.lpn AS etiqueta, u.lote_codigo AS lote, ds.dock_code AS doca
+     FROM inventory_units u LEFT JOIN devanning_sessions ds ON ds.id = u.devanning_session_id
+     WHERE u.current_slot_id IS NULL AND NOT u.aguarda_conferencia AND u.active_locks_count = 0 AND u.status = ANY($1::unit_status[])
+     ORDER BY u.lote_codigo NULLS LAST, u.lpn LIMIT ${LIMITE_SEM_POSICAO}`,
+    [STATUS_PARA_ENDERECAR],
+  );
+  return rows;
+}
+
+// Onde guardar esta etiqueta: a posição livre mais perto do resto do lote; sem lote guardado, a primeira livre. Carga alfandegada só em zona alfandegada.
+export async function sugerirParaEtiqueta(lpn) {
+  const { rows } = await pool.query(
+    `WITH carga AS (SELECT lote_codigo, customs_regime::text AS regime FROM inventory_units WHERE lpn = $1),
+          vizinha AS (SELECT s.rack_id, s.level_no, s.position_no FROM inventory_units u JOIN warehouse_slots s ON s.id = u.current_slot_id
+                      WHERE u.lote_codigo = (SELECT lote_codigo FROM carga) AND s.slot_type = 'RACK' AND ${OCUPA_POSICAO_SQL} ORDER BY u.last_movement_at DESC NULLS LAST LIMIT 1)
+     SELECT ${CODIGO_CURTO_SQL} AS endereco, s.slot_code AS lugar, COALESCE(s.rack_id = v.rack_id, FALSE) AS "pertoDoLote"
+     FROM carga CROSS JOIN warehouse_slots s
+     JOIN warehouse_zones z ON z.id = s.zone_id
+     LEFT JOIN warehouse_racks r ON r.id = s.rack_id
+     LEFT JOIN vizinha v ON TRUE
+     WHERE s.is_active AND s.slot_type = 'RACK' AND (z.is_bonded OR NOT (carga.regime = ANY($2::text[])))
+       AND NOT EXISTS (SELECT 1 FROM inventory_units u WHERE u.current_slot_id = s.id AND ${OCUPA_POSICAO_SQL})
+     ORDER BY COALESCE(s.rack_id = v.rack_id, FALSE) DESC, ABS(s.position_no - v.position_no) + ABS(s.level_no - v.level_no) NULLS LAST, s.level_no, s.position_no, s.slot_code
+     LIMIT 1`,
+    [normalizar(lpn), REGIMES_ALFANDEGADOS],
+  );
+  return rows[0] ?? null;
+}
+
 // Consulta de posição: existe? em que tipo de área está? (usado para o ✓ do coletor)
 export async function consultarPosicao(codigo) {
   const { rows } = await pool.query(
@@ -215,7 +248,7 @@ async function validarMovimento(client, { lpn, origem, destino }, origemObrigato
   };
 }
 
-const CARGA_SQL = `u.lpn, u.status, u.customs_regime AS regime, u.lote_codigo AS lote, ${CODIGO_CURTO_SQL} AS endereco, u.volumes::float AS volumes,
+const CARGA_SQL = `u.lpn, u.status, u.customs_regime AS regime, u.lote_codigo AS lote, ${CODIGO_CURTO_SQL} AS endereco, s.slot_code AS lugar, u.volumes::float AS volumes,
             u.bl_number AS "houseBl", dl.consignee_name AS consignatario, u.aguarda_conferencia AS aguarda, u.active_locks_count AS travas`;
 
 // Números dos cards do coletor: carga conferida sem posição, veículos esperados hoje e veículos no terminal.

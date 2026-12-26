@@ -38,7 +38,7 @@ export async function listarDesovas({ abertas = false, filtro = null, conteiner 
   const ordem = situacao.startsWith(ABERTAS) ? 'ASC' : 'DESC';
   const { rows } = await pool.query(
     `SELECT s.id, s.container_no AS conteiner, s.master_bl AS "masterBl", s.dock_code AS doca, s.scheduled_at AS previsto,
-            s.opened_at AS "criadaEm", ${STATUS_SESSAO} AS status, s.seal_condition AS "condicaoLacre",
+            s.opened_at AS "criadaEm", ${STATUS_SESSAO} AS status, s.seal_condition AS "condicaoLacre", s.seal_broken_at IS NOT NULL AS "lacreRompido",
             (SELECT COUNT(*) FROM devanning_lots l WHERE l.session_id = s.id AND l.deconsolidated_at IS NULL)::int AS lotes,
             COALESCE((SELECT SUM(qty_declared) FROM devanning_lots l WHERE l.session_id = s.id AND l.deconsolidated_at IS NULL), 0)::float AS declarado,
             COALESCE((SELECT SUM(u.volumes) FROM inventory_units u WHERE u.devanning_session_id = s.id AND u.devanning_lot_id IS NOT NULL AND u.status <> 'CANCELADA' AND NOT u.aguarda_conferencia), 0)::float AS contado,

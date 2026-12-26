@@ -395,6 +395,28 @@ describe('endereçamento e transferência (operador)', () => {
     assert.ok(r.body.enderecos.every((e) => typeof e === 'string'));
   });
 
+  test('sugestão para a etiqueta fica perto do resto do lote e respeita a zona alfandegada', async () => {
+    const vizinho = await criarUnidade(lpn('S1'), { slot: await slotLivre(), status: 'DISPONIVEL', regime: 'DTA' });
+    await criarUnidade(lpn('S2'), { slot: null, status: 'DESOVA_PENDENTE', regime: 'DTA' });
+    await pool.query('UPDATE inventory_units SET lote_codigo = $2 WHERE lpn = ANY($1)', [[lpn('S1'), lpn('S2')], `LS${RUN}`]);
+    const { sugestao } = (await get(`/collector/sugestao/${lpn('S2')}`)).body;
+    const { rows } = await pool.query(
+      `SELECT z.is_bonded AS alfandegada, s.rack_id = (SELECT v.rack_id FROM inventory_units u JOIN warehouse_slots v ON v.id = u.current_slot_id WHERE u.id = $2) AS mesma,
+              NOT EXISTS (SELECT 1 FROM inventory_units u WHERE u.current_slot_id = s.id) AS vazia
+       FROM warehouse_slots s JOIN warehouse_zones z ON z.id = s.zone_id WHERE s.slot_code = $1`, [sugestao.lugar, vizinho]);
+    assert.equal(rows[0].alfandegada, true);
+    assert.equal(rows[0].vazia, true);
+    assert.equal(sugestao.pertoDoLote, rows[0].mesma);
+    assert.equal((await get('/collector/consulta-que-nao-existe')).status, 404);
+    assert.equal((await get('/collector/sugestao/L999999998')).body.sugestao, null);
+  });
+
+  test('sem posição lista só carga conferida, sem trava e fora do mapa', async () => {
+    const antes = (await get('/collector/sem-posicao')).body.map((e) => e.etiqueta);
+    assert.equal(antes.includes(lpn('S1')), false);
+    if (antes.length < 30) assert.ok(antes.includes(lpn('S2')));
+  });
+
   test('endereçar unidade sem posição para posição vazia é ALLOW', async () => {
     const unidade = await criarUnidade(lpn('E1'), { slot: null, status: 'DESOVA_PENDENTE' });
     const destino = await codigoDoSlot((await slotLivre()));

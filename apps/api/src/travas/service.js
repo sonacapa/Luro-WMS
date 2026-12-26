@@ -69,10 +69,12 @@ export async function listarTravasAtivas() {
   const { rows } = await pool.query(
     `SELECT l.id, u.lpn, u.lote_codigo AS lote, s.slot_code AS endereco, l.lock_type AS tipo,
             l.reference_code AS referencia, l.reason AS motivo, l.evidence_url AS evidencia,
-            l.applied_by AS "aplicadaPor", l.applied_at AS "aplicadaEm"
+            l.applied_by AS "aplicadaPor", l.applied_at AS "aplicadaEm", saida.placa, saida.doca
      FROM unit_locks l
      JOIN inventory_units u ON u.id = l.unit_id
      LEFT JOIN warehouse_slots s ON s.id = u.current_slot_id
+     LEFT JOIN LATERAL (SELECT la.plate AS placa, la.dock_code AS doca FROM appointment_items ai JOIN load_appointments la ON la.id = ai.appointment_id
+                        WHERE ai.unit_id = u.id AND la.status NOT IN ('FINALIZADO', 'NO_SHOW', 'CANCELADO') ORDER BY la.scheduled_window_at LIMIT 1) saida ON TRUE
      WHERE l.is_active
      ORDER BY l.applied_at DESC`,
   );

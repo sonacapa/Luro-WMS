@@ -1,16 +1,23 @@
 // Dados da carga bipada: onde está, lote, BL, volumes e o que impede.
+import { Pares } from '../../components/Pecas.jsx';
 import { STATUS_CARGA } from '../../utils/carga.js';
+import { NOME_REGIME, lugarEmLinha } from '../../utils/mapa.js';
+
+const TOM = { DISPONIVEL: 'ok', RESERVADA_CARGA: 'andamento', CARREGADA: 'andamento' };
 
 export function CartaoCarga({ carga, children }) {
   const alfandegada = carga.regime !== 'NACIONAL';
   return (
     <article className="col-carga">
-      <div className="col-carga__topo"><strong>{carga.lpn}</strong><span>{carga.endereco ?? 'Sem posição'}</span></div>
-      <p>{[carga.lote && `Lote ${carga.lote}`, carga.houseBl && `BL ${carga.houseBl}`, carga.volumes && `${carga.volumes} volume(s)`].filter(Boolean).join(' · ')}</p>
-      <p>{[carga.consignatario, STATUS_CARGA[carga.status] ?? carga.status].filter(Boolean).join(' · ')}</p>
-      {alfandegada && <p className="col-carga__regime">{carga.regime}: só em área alfandegada</p>}
+      <div className="col-carga__topo"><h2>{carga.lpn}</h2>
+        <span className={`selo selo--${carga.travas > 0 ? 'erro' : TOM[carga.status] ?? 'neutro'}`}>{carga.travas > 0 ? 'Travada' : STATUS_CARGA[carga.status] ?? carga.status}</span></div>
+      <Pares itens={[
+        ['Posição', carga.lugar ? lugarEmLinha(carga.lugar) : carga.endereco ?? 'Sem posição'], ['Lote', carga.lote], carga.houseBl && ['BL', carga.houseBl], carga.consignatario && ['Consignatário', carga.consignatario],
+        ['Volumes', carga.volumes && String(carga.volumes)], ['Regime', NOME_REGIME[carga.regime] ?? carga.regime],
+      ]} />
+      {alfandegada && <p className="col-ajuda">Só pode ficar em área alfandegada.</p>}
       {carga.dtaVencida && <p className="col-alerta">DTA vencida em {new Date(carga.dtaVence).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}</p>}
-      {carga.travas > 0 && <p className="col-alerta">Carga com {carga.travas} trava(s) ativa(s)</p>}
+      {carga.travas > 0 && <p className="col-alerta">Não pode sair: {carga.travas === 1 ? '1 trava ativa' : `${carga.travas} travas ativas`}.</p>}
       {children}
     </article>
   );

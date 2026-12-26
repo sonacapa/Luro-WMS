@@ -1436,6 +1436,7 @@ window.addEventListener('message', async (evento) => {
   aplicarPapel();
   await carregarLayoutDoBanco();
   await carregarEstoque();
+  if (evento.data.desenhar && estado.papel === 'ADMIN' && !estado.desenhando) alternarDesenho(true); // Aberto por "Editar layout".
 });
 
 function carregarInicial() {

@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { blocosDoLado, lugarEmLinha, montarCorredores, nomeDaRua, procurar, resumoDoMapa, situacaoDaColuna, situacaoDe, slotDaColuna } from '../src/utils/mapa.js';
+
+const slot = (rua, rack, nivel, posicao, extra = {}) => ({ zona: 'Z', rua, rack, nivel, posicao, endereco: `${rua}-${rack}-N0${nivel}-P0${posicao}`, codigoCurto: `${rack}-0${posicao}0${nivel}`, lpn: null, regime: null, agendamento: null, bloqueada: false, lote: null, placa: null, ...extra });
+const DADOS = [
+  slot('CORREDOR02', 'C', 1, 1), slot('CORREDOR01', 'B', 1, 1, { lpn: 'L000000001', regime: 'NACIONAL', lote: '271' }), slot('CORREDOR01', 'A', 1, 1, { lpn: 'L000000010', regime: 'DTA', lote: '2710' }),
+  slot('CORREDOR01', 'A', 1, 2, { lpn: 'L3', regime: 'DTA', agendamento: 'V1', placa: 'EXA1A01' }), slot('CORREDOR01', 'A', 2, 1, { lpn: 'L4', agendamento: 'V1', bloqueada: true }), slot('CORREDOR01', 'A', 1, 3, { lpn: 'L5', regime: 'DTA' }),
+];
+
+test('situação: retida vence agendada, que vence DTA', () => {
+  assert.deepEqual(DADOS.map(situacaoDe), ['livre', 'ocupada', 'dta', 'agendada', 'retida', 'dta']);
+});
+test('corredores e lados em ordem, com o tamanho de cada lado', () => {
+  const c = montarCorredores(DADOS);
+  assert.deepEqual(c.map((x) => [x.nome, x.lados.map((l) => `${l.codigo}${l.niveis}x${l.posicoes}`)]), [['Corredor 01', ['A2x3', 'B1x1']], ['Corredor 02', ['C1x1']]]);
+});
+test('coluna mostra o que mais importa e abre o nível que explica a cor', () => {
+  const [a] = montarCorredores(DADOS)[0].lados;
+  assert.equal(situacaoDaColuna(a, 1), 'retida');
+  assert.equal(situacaoDaColuna(a, 1, 1), 'dta');
+  assert.equal(slotDaColuna(a, 1).nivel, 2);
+});
+test('blocos juntam só vizinhas do mesmo vão e da mesma situação', () => {
+  const lado = montarCorredores([1, 2, 3, 4].map((p) => slot('R1', 'A', 1, p, p === 4 ? {} : { lpn: `L${p}`, regime: 'NACIONAL' })))[0].lados[0];
+  assert.deepEqual(blocosDoLado(lado, 2).map((b) => [b.de, b.ate]), [[1, 2], [3, 3]]);
+});
+test('nomes e endereços em palavras', () => {
+  assert.equal(nomeDaRua('RUA2'), 'Rua 2');
+  assert.equal(lugarEmLinha('CORREDOR01-B-N04-P87'), 'Corredor 01, B, nível 4, P87');
+  assert.equal(lugarEmLinha('PATIO'), 'PATIO');
+});
+test('procura: código exato vem antes de quem só começa igual', () => {
+  assert.deepEqual(procurar(DADOS, '271').map((s) => s.lpn), ['L000000001']);
+  assert.deepEqual(procurar(DADOS, 'exa-1a01').map((s) => s.lpn), ['L3']);
+  assert.equal(procurar(DADOS, 'L').length, 0);
+});
+test('ocupação', () => assert.deepEqual(resumoDoMapa(DADOS), { total: 6, ocupadas: 5, porcento: 83 }));

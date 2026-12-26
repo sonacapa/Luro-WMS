@@ -1,21 +1,45 @@
 /* Docas do dia (screens/agendamentos/QuadroDocas.jsx) */
 .dsv.ag-pagina { max-width: 1500px; }
-.ag-topo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 20px; margin-bottom: 14px; }
-.ag-topo .dsv-alternar { margin: 0; min-width: 250px; }
-.ag-dia { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.ag-dia strong { min-width: 15.5rem; text-align: center; }
+.ag-dia { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+.ag-dia strong { min-width: 6rem; padding: 0 8px; text-align: center; font-weight: 600; }
 .ag-dia .usr-btn { min-width: 48px; }
 .ag-espera { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; }
 .dsv .ag-espera h2 { margin: 0; }
 .ag-espera > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .ag-chamar { display: flex; flex: 1 1 auto; gap: 8px; }
 .ag-chamar .usr-input { flex: 1 1 7.5rem; width: auto; min-width: 7.5rem; }
-.ag-detalhe { margin-top: 14px; }
-.ag-detalhe .ag-cartao { max-width: 760px; }
-.ag-motivo { padding: 8px 12px; border-radius: 10px; background: #fbe9e7; color: #8f2a20; }
+.ag-detalhe { margin-top: 20px; }
+.dsv .ag-cartao { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 30px; padding: 16px 20px; }
+.ag-cartao h2 { margin: 0 0 2px; }
+.ag-cartao h2 .selo { margin-left: 6px; vertical-align: 2px; font-size: 0.8125rem; }
+.ag-cartao p { margin: 0; font-size: 0.94rem; }
+.ag-cartao b { font-weight: 600; }
+.ag-cartao__quem { flex: 1 1 250px; min-width: 0; }
+.ag-cartao__quem p { color: var(--muted); }
+.ag-cartao__meio { flex: 1 1 240px; }
+.dsv .ag-cartao .ag-cartao__acoes { flex: 0 1 auto; gap: 10px; margin: 0; }
+.ag-grade { display: grid; gap: 12px; }
+.ag-aviso { margin: 0; padding: 14px 18px; border-radius: 12px; background: #eeecf4; font-weight: 600; }
+.ag-form { display: grid; gap: 20px; }
+.dsv .ag-form .usr-card { margin: 0; }
+.dsv .ag-lotes { padding: 0; overflow: hidden; }
+.ag-lotes > div:first-child { padding: 18px 20px; }
+.ag-lotes h2 { margin: 0 0 10px; }
+.ag-lotes__lista { max-height: 24rem; overflow-y: auto; }
+.ag-lotes__lista label { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 6px 20px; border-top: 1px solid #efedf4; cursor: pointer; }
+.ag-lotes__lista input { width: 22px; height: 22px; margin: 0; accent-color: var(--focus); }
+.ag-lotes__lista span { flex: 1; min-width: 0; }
+.ag-lotes__lista b { margin-right: 6px; font-weight: 600; }
+.ag-lotes__lista small { font-size: 0.94rem; white-space: nowrap; }
+.ag-lotes > .dsv-nota, .ag-lotes__lista .dsv-nota { margin: 0; padding: 14px 20px; }
+.ag-fim { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+.ag-fim span { display: flex; gap: 10px; margin-left: auto; }
+.ag-visto .col-conteudo { max-width: 1420px; margin: 0; padding: 4px clamp(16px, 2.4vw, 32px) 28px; font-size: 1rem; }
+@media (min-width: 1200px) { .dsv .ag-grade .ag-cartao__acoes { flex: 0 0 500px; justify-content: flex-end; } }
+@media (max-width: 699px) { .ag-visto .col-conteudo { padding-top: 16px; } .ag-fim span { width: 100%; } .ag-fim .usr-btn { flex: 1; } .dsv .ag-cartao .ag-cartao__acoes { flex: 1 1 100%; } .ag-cartao__acoes .usr-btn { flex: 1 1 40%; } }
 .ag-cancelar { display: grid; gap: 10px; margin-top: 8px; }
 
-.qd { overflow-x: auto; border: 1px solid var(--border); border-radius: 16px; background: #fff; }
+.qd { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; background: #fff; }
 .qd__dentro { min-width: calc(112px + var(--horas) * 128px); }
 .qd__horas { display: flex; margin-left: 112px; height: 38px; align-items: center; font-size: 0.84rem; color: var(--muted); }
 .qd__horas span { flex: 1; transform: translateX(-1.1em); white-space: nowrap; }
@@ -33,7 +57,6 @@
 
 /* Celular: uma linha por doca, com os veículos em ordem */
 @media (max-width: 699px) {
-  .ag-topo .dsv-alternar { flex: 1 1 100%; }
   .ag-dia { flex: 1 1 100%; flex-wrap: nowrap; justify-content: space-between; }
   .ag-dia strong { min-width: 0; font-size: 0.95rem; }
   .ag-dia { flex-wrap: wrap; }

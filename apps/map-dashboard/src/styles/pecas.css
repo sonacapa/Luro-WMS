@@ -1,0 +1,29 @@
+/* Peças comuns (components/Pecas.jsx) */
+.pc-progresso p { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 8px; }
+.pc-progresso b { font-weight: 600; }
+.pc-progresso span { color: var(--muted); white-space: nowrap; }
+.pc-progresso > div { height: 10px; border-radius: 5px; background: var(--border); overflow: hidden; }
+.pc-progresso i { display: block; height: 100%; border-radius: 5px; background: var(--focus); transition: width 0.25s; }
+.pc-destaque { padding: 26px 28px; border: 1px solid #dcd7ea; border-radius: 16px; background: var(--suave); }
+.pc-destaque > span, .pc-destaque small { color: var(--muted); font-size: 1rem; }
+.pc-destaque h2 { margin: 6px 0 12px; font-size: 2.6rem; line-height: 1.15; font-weight: 650; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.pc-destaque p { margin: 0; }
+.pc-pares { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px 24px; margin: 0; }
+.pc-pares dt { color: var(--muted); font-size: 0.875rem; }
+.pc-pares dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.pc-filtro { display: flex; flex-wrap: wrap; gap: 8px; }
+.pc-filtro button { min-height: 44px; padding: 0 16px; border: 1px solid var(--border-control); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: 0.94rem; font-weight: 600; cursor: pointer; }
+.pc-filtro button[aria-pressed='true'] { border-color: var(--focus); background: var(--suave); color: var(--blue); }
+.pc-lista { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: 14px; background: #fff; overflow: hidden; }
+.pc-lista > li { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 15px 20px; }
+.pc-lista > li + li { border-top: 1px solid #efedf4; }
+.pc-lista b { font-weight: 600; }
+.pc-lista small { display: block; color: var(--muted); font-size: 0.94rem; }
+.pc-lista > li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.pc-titulo { margin: 0; font-size: 1.0625rem; line-height: 1.3; font-weight: 650; }
+@media (max-width: 699px) {
+  .pc-destaque { padding: 18px; }
+  .pc-destaque h2 { font-size: 1.8rem; }
+  .pc-pares { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+  .pc-lista > li { padding: 13px 16px; }
+}

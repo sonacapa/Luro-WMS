@@ -105,7 +105,7 @@ export function VisaoTrocar({ token, bloqueado, onResultado }) {
           </label>
           <BotaoCamera campo={campo} />
           <p className="col-ajuda">Para carga de BL desconsolidado.</p>
-          <button type="submit" className="col-botao" disabled={!codigo.trim()}>Continuar</button>
+          {codigo.trim() && <button type="submit" className="col-botao">Continuar</button>}
         </form>
       )}
     </section>
