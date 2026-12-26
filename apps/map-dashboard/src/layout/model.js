@@ -65,8 +65,8 @@ function checkName(value, label, errors) {
   }
 }
 
-function checkNumber(value, label, errors, { min = -Infinity, exclusiveMin = false } = {}) {
-  const ok = typeof value === 'number' && Number.isFinite(value)
+function checkNumber(value, label, errors, { min = -Infinity, max = 99999, exclusiveMin = false } = {}) {
+  const ok = typeof value === 'number' && Number.isFinite(value) && value <= max
     && (exclusiveMin ? value > min : value >= min);
   if (!ok) errors.push(`${label}: número inválido.`);
 }
@@ -91,9 +91,9 @@ function checkShelf(shelf, index, streetIds, errors) {
   checkNumber(shelf.x, `${label} (x)`, errors);
   checkNumber(shelf.y, `${label} (y)`, errors);
   checkNumber(shelf.rotacao, `${label} (rotação)`, errors);
-  checkNumber(shelf.larguraPosicao, `${label} (largura da posição)`, errors, { min: 0, exclusiveMin: true });
-  checkNumber(shelf.alturaNivel, `${label} (altura do nível)`, errors, { min: 0, exclusiveMin: true });
-  checkNumber(shelf.profundidade, `${label} (profundidade)`, errors, { min: 0, exclusiveMin: true });
+  checkNumber(shelf.larguraPosicao, `${label} (largura da posição)`, errors, { max: 20, min: 0, exclusiveMin: true });
+  checkNumber(shelf.alturaNivel, `${label} (altura do nível)`, errors, { max: 20, min: 0, exclusiveMin: true });
+  checkNumber(shelf.profundidade, `${label} (profundidade)`, errors, { max: 20, min: 0, exclusiveMin: true });
   if (shelf.ruaId !== null && !streetIds.has(shelf.ruaId)) {
     errors.push(`${label}: encostada em uma rua que não existe.`);
   }

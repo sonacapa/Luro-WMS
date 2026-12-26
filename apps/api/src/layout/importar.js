@@ -32,12 +32,14 @@ export function assertEditorLayout(data) {
 }
 
 // Limites das colunas do banco e do que o mapa aguenta mostrar.
-const LIMITES = { codigo: 24, posicoes: 120, niveis: 20, metros: 20, lugar: 99999, total: 12000 };
+const LIMITES = { codigo: 24, posicoes: 120, niveis: 20, metros: 20, lugar: 99999, total: 10000 };
 const inteiroAte = (v, max) => Number.isInteger(v) && v >= 1 && v <= max;
 const medida = (v) => typeof v === 'number' && v >= 0.01 && v <= LIMITES.metros;
 const lugar = (v) => typeof v === 'number' && Math.abs(v) <= LIMITES.lugar;
 
 function conferirItens(data) {
+  // O banco não guarda caractere nulo nem letra pela metade.
+  if (/\\u(0000|d[89a-f])/i.test(JSON.stringify(data))) throw invalid('Há um caractere que não pode ser usado.');
   const conferir = (itens, oque, regras) => {
     const ids = new Set();
     for (const item of itens) {
@@ -51,7 +53,7 @@ function conferirItens(data) {
       if (errada) throw invalid(`${nome}: ${errada[1]}.`);
     }
   };
-  if ((data.zonas ?? []).some((z) => !z || typeof z.zoneCode !== 'string' || !z.zoneCode || z.zoneCode.length > LIMITES.codigo)) throw invalid('Há zona fora do formato.');
+  if ((data.zonas ?? []).some((z) => !z || typeof z.zoneCode !== 'string' || !z.zoneCode || z.zoneCode.length > LIMITES.codigo || String(z.name ?? '').length > 80)) throw invalid('Há zona fora do formato.');
   conferir(data.ruas, 'corredor', [[(r) => lugar(r.x1) && lugar(r.y1), 'o lugar no mapa não é válido']]);
   conferir(data.prateleiras, 'prateleira', [
     [(p) => inteiroAte(p.posicoes, LIMITES.posicoes), `use de 1 a ${LIMITES.posicoes} posições por nível`],

@@ -12,7 +12,7 @@ const ENTRE = 22;
 const ZOOM_MAX = 6;
 const PASSO_ZOOM = 1.5;
 const ESTICAR_MAX = 2; // Com espaço sobrando na altura, as prateleiras ficam mais altas.
-const ENCOLHER_MIN = 0.55; // No editor, com muitos corredores, encolhem para todos caberem.
+const ENCOLHER_MIN = 0.55; // No editor e na tela cheia, com muitos corredores, encolhem para todos caberem.
 const PASSO_NUMERO = 22; // A partir desta largura cabe o número da posição.
 
 const rolagem = () => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
@@ -55,15 +55,16 @@ const SEM_ACHADOS = [];
 export function Mapa2D({ corredores, nivel = null, filtro = null, escolhido = null, achados = SEM_ACHADOS, onEscolher, destaque = SEM_ACHADOS, onCorredor, foco = 0 }) {
   const caixa = useRef(null);
   const { largura, alturaTela } = useTamanho(caixa);
-  const [zoom, setZoom] = useState(1);
+  const [zoomPedido, setZoom] = useState(1);
   const ancora = useRef(null); // Ponto do mapa que fica parado na tela durante o zoom.
   const { itens, faixas, altura: alturaBase } = useMemo(() => linhas(corredores), [corredores]);
   const colunas = Math.max(1, ...corredores.flatMap((c) => c.lados.map((l) => l.posicoes)));
   const toque = largura > 0 && largura < 640;
   const base = Math.min(PASSO_MAX, Math.max(toque ? PASSO_TOQUE : PASSO_MIN, (largura - MARGEM * 2) / colunas));
   const zoomMin = Math.min(1, Math.max(0.1, (largura - MARGEM * 2) / (base * colunas))); // No celular, dá para afastar até ver o corredor inteiro.
+  const zoom = Math.max(zoomPedido, zoomMin); // Ao girar o aparelho o mínimo muda.
   const passo = base * zoom;
-  const esticar = Math.min(ESTICAR_MAX, Math.max(onCorredor ? ENCOLHER_MIN : 1, (alturaTela - 4) / alturaBase));
+  const esticar = Math.min(ESTICAR_MAX, Math.max(onCorredor || document.fullscreenElement ? ENCOLHER_MIN : 1, (alturaTela - 4) / alturaBase));
   const fatorY = esticar * (zoom < 1 ? 1 : crescer(zoom));
   const alturaCelula = ALTURA * fatorY;
   const total = passo * colunas + MARGEM * 2;
@@ -74,7 +75,7 @@ export function Mapa2D({ corredores, nivel = null, filtro = null, escolhido = nu
     const el = caixa.current;
     const [x, y] = [px ?? el.clientWidth / 2, py ?? el.clientHeight / 2];
     setZoom((atual) => {
-      const novo = Math.min(ZOOM_MAX, Math.max(zoomMin, atual * fator));
+      const novo = Math.min(ZOOM_MAX, Math.max(zoomMin, Math.max(atual, zoomMin) * fator));
       ancora.current ??= { x, y, fx: (el.scrollLeft + x) / el.scrollWidth, fy: (el.scrollTop + y) / el.scrollHeight };
       return Math.abs(novo - 1) < 0.03 ? 1 : novo;
     });

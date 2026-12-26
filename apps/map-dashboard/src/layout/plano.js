@@ -4,7 +4,7 @@ import { POSICOES_POR_VAO, montarCorredores } from '../utils/mapa.js';
 import { shelfCorners } from './geo.js';
 import { codeFromName, emptyLayout } from './model.js';
 
-export const LIMITES = { vaos: 60, niveis: 20, corredores: 20, letras: 24, letrasPrateleira: 10, posicoes: 12000 };
+export const LIMITES = { vaos: 60, niveis: 20, corredores: 20, letras: 24, letrasPrateleira: 10, posicoes: 10000 };
 export const MEDIDAS = { larguraPosicao: 1.35, profundidade: 1.2, alturaNivel: 1.8, larguraCorredor: 3.6 };
 const ZONAS = {
   true: { zoneCode: 'CORR_ALF', name: 'Corredores alfandegados', isBonded: true },
@@ -29,7 +29,7 @@ export function corredoresDoLayout(layout) {
 
 // "Corredor 04" existe: o próximo é "Corredor 05". Continua a palavra e a quantidade de dígitos do último.
 export function proximoNome(layout) {
-  const partes = abrir(layout).ruas.map((r) => /^(.*?)([0-9]+)$/.exec(r.nome.trim())).filter(Boolean);
+  const partes = abrir(layout).ruas.map((r) => /^(.*?)([0-9]{1,6})$/.exec(r.nome.trim())).filter(Boolean);
   if (partes.length === 0) return 'Corredor 01';
   const [, palavra, digitos] = partes.reduce((a, b) => (Number(b[2]) >= Number(a[2]) ? b : a));
   return `${palavra}${String(Number(digitos) + 1).padStart(digitos.length, '0')}`;
@@ -38,7 +38,7 @@ export function proximoNome(layout) {
 // Nomes que seguem o que a pessoa escreveu: "Câmara 1", "Câmara 2"… Sem número no fim, começa a contar do 2.
 export function nomesEmSequencia(layout, primeiro, quantos) {
   const usados = new Set(abrir(layout).ruas.map((r) => codeFromName(r.nome)));
-  const [, palavra, digitos] = /^(.*?)([0-9]*)$/.exec(primeiro.trim());
+  const [, palavra, digitos] = /^(.*?)([0-9]{0,6})$/.exec(primeiro.trim());
   const nomes = [primeiro];
   usados.add(codeFromName(primeiro));
   for (let n = (Number(digitos) || 1) + 1; nomes.length < quantos; n += 1) {

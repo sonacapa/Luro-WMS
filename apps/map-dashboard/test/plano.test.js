@@ -57,6 +57,7 @@ test('vários corredores seguem o nome escrito', () => {
   assert.deepEqual(nomes('Câmara 1'), ['Câmara 1', 'Câmara 2', 'Câmara 3']);
   assert.deepEqual(nomes('Câmara fria'), ['Câmara fria', 'Câmara fria 2', 'Câmara fria 3']);
   assert.deepEqual(nomes('Rua 09'), ['Rua 09', 'Rua 10', 'Rua 11']);
+  assert.equal(nomes('10000000000000000').length, 3, 'código bipado por engano não trava');
 });
 test('arquivo estragado não derruba o editor', () => {
   const bom = adicionarCorredor(null, BASE);

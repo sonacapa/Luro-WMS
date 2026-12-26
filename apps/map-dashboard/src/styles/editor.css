@@ -61,6 +61,7 @@
 @media (min-width: 600px) and (max-width: 899px) { .ed-painel__corpo { grid-template-columns: 1fr 1fr; } .ed-resumo, .ed-nota, .ed-medidas, .ed-painel__corpo > .ed-dupla { grid-column: 1 / -1; } }
 @media (max-width: 899px) { .ed-acoes { order: 3; flex: 1 1 100%; } }
 @media (max-width: 599px) {
+  .ed-titulo p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ed-topo { padding: 8px 12px; }
   .ed-titulo { min-width: 0; }
   .ed-acoes { display: grid; grid-template-columns: auto auto auto auto; gap: 6px; }

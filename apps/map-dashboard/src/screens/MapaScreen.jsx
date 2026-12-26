@@ -24,14 +24,6 @@ const saida = (iso) => {
 
 function Detalhe({ slot, corredor, lado, achados, onEscolher, onHistorico, onFechar }) {
   const lugar = (s) => (corredor?.codigo === s.rua ? `${corredor.nome}, ${lugarEmPalavras(s.endereco)[1]}` : lugarEmLinha(s.endereco));
-  if (!slot) {
-    return (
-      <section className="mp__detalhe" aria-label="Posição escolhida">
-        <h2>Nenhuma posição escolhida</h2>
-        <p className="mp__nota">Toque numa posição do mapa para ver a carga, ou localize pelo lote, etiqueta, placa ou endereço.</p>
-      </section>
-    );
-  }
   const situacao = SITUACOES[situacaoDe(slot)];
   const dados = slot.lpn === null ? [] : [
     ['Etiqueta', slot.etiquetas > 1 ? `${slot.lpn} e mais ${slot.etiquetas - 1}` : slot.lpn], ['Lote', slot.lote ?? 'Sem lote'], ['Volumes', slot.volumes ? numero(slot.volumes) : 'Não informado'],
@@ -120,6 +112,17 @@ export function MapaScreen({ session, onAbrir, onSessionExpired }) {
     } else setErro(`Nada encontrado no armazém para "${termo.trim()}".`);
   }
 
+  // Em tela estreita a ficha fica por cima da parte de baixo: a página rola até a posição escolhida ficar acima dela.
+  useEffect(() => {
+    if (!escolhido || em3d || document.fullscreenElement || !window.matchMedia('(max-width: 1099px)').matches) return undefined;
+    const quando = requestAnimationFrame(() => {
+      const alvo = quadro.current?.querySelector('.mp2__escolhido')?.getBoundingClientRect();
+      const ficha = quadro.current?.querySelector('.mp__detalhe')?.getBoundingClientRect();
+      if (alvo && ficha && (alvo.bottom > ficha.top - 12 || alvo.top < 12)) window.scrollBy({ top: alvo.top - Math.max(40, ficha.top / 2) });
+    });
+    return () => cancelAnimationFrame(quando);
+  }, [escolhido?.endereco, foco, em3d]);
+
   const baixarEstoque = () => baixarPlanilha(`estoque-${new Date().toISOString().slice(0, 10)}.csv`, [['Posição', 'Código', 'Etiqueta', 'Lote', 'Volumes', 'Regime', 'Situação', 'Agendamento', 'Placa'],
     ...slots.filter((s) => s.lpn !== null).map((s) => [s.endereco, s.codigoCurto, s.lpn, s.lote, s.volumes, NOME_REGIME[s.regime] ?? s.regime, SITUACOES[situacaoDe(s)].nome, s.agendamento, s.placa])]);
   if (editando) return <EditorLayout session={session} onSair={() => setEditando(false)} onSessionExpired={onSessionExpired} />;
@@ -154,12 +157,12 @@ export function MapaScreen({ session, onAbrir, onSessionExpired }) {
             {todos.length > 0 && (
               <div className="mp__legenda">
                 {['livre', 'ocupada', 'agendada', 'dta', 'retida'].map((s) => <span key={s}><i style={{ background: SITUACOES[s].cor }} aria-hidden="true" />{SITUACOES[s].nome}</span>)}
-                {em3d ? <small>Arraste para girar.</small> : !nivel && <small>Cada quadro junta os níveis e mostra o que mais importa.</small>}
+                {em3d ? <small>Arraste para girar.</small> : <small>{nivel ? 'Toque numa posição para ver a carga.' : 'Cada quadro junta os níveis. Toque para ver a carga.'}</small>}
                 <button type="button" className="mp__sair" onClick={() => document.exitFullscreen()}>Sair da tela cheia</button>
               </div>
             )}
           </section>
-          <Detalhe slot={escolhido} corredor={corredorDele} lado={lado} achados={achados} onEscolher={escolher} onFechar={() => setEscolhido(null)} onHistorico={(lpn) => onAbrir('rastreio', lpn)} />
+          {escolhido && <Detalhe slot={escolhido} corredor={corredorDele} lado={lado} achados={achados} onEscolher={escolher} onFechar={() => setEscolhido(null)} onHistorico={(lpn) => onAbrir('rastreio', lpn)} />}
         </div>
       </main>
       <AvisoCentral texto={erro} onFechar={() => setErro('')} />

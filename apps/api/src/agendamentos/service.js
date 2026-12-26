@@ -326,6 +326,9 @@ export function reverterAgendamento(codigo, ator) {
     switch (a.status) {
       case 'FINALIZADO':
         para = 'CONFERIDO';
+        // Trava as posições antes, para o layout não tirar uma delas nesse meio-tempo.
+        await client.query(
+          `SELECT 1 FROM warehouse_slots WHERE id IN (SELECT m.from_slot_id FROM unit_movements m WHERE m.movement_type = 'CARGA' AND m.unit_id IN (${itens})) ORDER BY id FOR NO KEY UPDATE`, [a.id]);
         // Volta para a posição de onde saiu no carregamento, se ela ainda existe no layout e aceita esta carga. Senão volta sem posição.
         await client.query(
           `UPDATE inventory_units u SET status = 'CARREGADA', updated_at = NOW(),
@@ -341,7 +344,7 @@ export function reverterAgendamento(codigo, ator) {
       case 'CARREGANDO':
         para = a.called_to_dock_at ? 'EM_DOCA' : 'NO_PATIO';
         await client.query('UPDATE appointment_items SET picked_qty = 0, picked_by = NULL, picked_at = NULL WHERE appointment_id = $1', [a.id]);
-        // Se outro lote já ocupou a posição, ou ela saiu do layout, a etiqueta volta sem endereço e precisa ser guardada de novo.
+        // Se outro lote já ocupou a posição, ou ela saiu do layout, a etiqueta volta sem endereço e precisa ser separada de novo.
         await client.query(
           `UPDATE inventory_units c SET current_slot_id = NULL
            FROM warehouse_slots s JOIN warehouse_zones z ON z.id = s.zone_id

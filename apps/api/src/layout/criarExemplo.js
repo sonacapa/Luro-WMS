@@ -1,7 +1,8 @@
 // Cria o armazém de exemplo: zera só o exemplo anterior (zonas CORR_*, estoque marcado como dados_exemplo,
 // agendamentos AGD-10K-* e desovas fictícias de origem) e importa o novo. Os cenários de desenvolvimento não são tocados.
 // Atenção: só para dados fictícios. Antes de operar com carga real, este recurso deve ser desativado.
-import { inTransaction } from './service.js';
+import { DomainError } from '../http/problem.js';
+import { inTransaction, layoutAtual } from './service.js';
 import { importEditorLayout } from './importar.js';
 import { gerarArmazemExemplo } from './exemplo.js';
 
@@ -27,6 +28,10 @@ async function apagarExemploAnterior(client) {
 }
 
 export async function criarArmazemExemplo(actor) {
+  // Só num armazém vazio: o exemplo apaga e refaz as zonas em que o editor desenha.
+  if ((await layoutAtual())?.ruas?.length > 0) {
+    throw new DomainError({ status: 409, code: 'ARMAZEM_COM_LAYOUT', title: 'O armazém já tem corredores. O exemplo só pode ser criado num armazém vazio.' });
+  }
   await inTransaction(actor, apagarExemploAnterior);
   return importEditorLayout(gerarArmazemExemplo(), actor);
 }

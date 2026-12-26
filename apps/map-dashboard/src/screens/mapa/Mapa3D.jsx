@@ -27,7 +27,13 @@ export function Mapa3D({ corredores, nivel = null, filtro = null, atual = '', es
   }, []);
   useEffect(() => { if (pronta) cena.current.montar(corredores, { nivel, atual }); }, [pronta, corredores, nivel, String(atual)]);
   useEffect(() => { if (pronta) cena.current.filtrar(filtro); }, [pronta, corredores, nivel, String(atual), filtro]);
-  useEffect(() => { if (pronta) cena.current.marcar(escolhido?.endereco); }, [pronta, corredores, nivel, String(atual), escolhido?.endereco, foco]);
+  const pedido = useRef('');
+  useEffect(() => {
+    if (!pronta) return;
+    const agora = `${escolhido?.endereco}|${foco}`;
+    cena.current.marcar(escolhido?.endereco, pedido.current !== agora);
+    pedido.current = agora;
+  }, [pronta, corredores, nivel, String(atual), escolhido?.endereco, foco]);
 
   if (falhou === 'arquivo') return <p className="mp__aviso">O 3D não abriu. A internet falhou ou o sistema foi atualizado. <button type="button" className="usr-btn usr-btn--secundario" onClick={() => window.location.reload()}>Recarregar a página</button></p>;
   if (falhou) return <p className="mp__aviso">Este aparelho não consegue mostrar o mapa em 3D. Use o mapa em 2D, com as mesmas informações.</p>;

@@ -73,7 +73,8 @@ function CampoNome({ rotulo, valor, outros, bloqueado, maximo = LIMITES.letras, 
   const [texto, setTexto] = useState(valor);
   useEffect(() => { setTexto(valor); }, [valor]);
   const erro = erroNoNome(texto, outros, maximo);
-  const terminar = () => { if (erro) setTexto(valor); else if (texto.trim() !== valor) onMudar(texto.trim()); };
+  // Com erro, o texto fica na tela com o aviso, e o layout não é salvo até a pessoa corrigir.
+  const terminar = () => { if (!erro && texto.trim() !== valor) onMudar(texto.trim()); };
   return (
     <div className="ed-campo">
       <label>{rotulo}<input type="text" autoComplete="off" maxLength={MAX_NOME} value={texto} disabled={bloqueado} aria-invalid={Boolean(erro)} aria-describedby={erro ? id : undefined} onChange={(e) => setTexto(e.target.value)} onBlur={terminar} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); terminar(); } }} /></label>
@@ -129,7 +130,7 @@ function PainelCorredor({ c, layout, cargas, nomesUsados, prateleirasUsadas, onM
   const preso = cargas > 0;
   return (
     <div>
-      <header><h2>{c.nome}</h2><button type="button" className="ed-fechar" onClick={onFechar}>Fechar</button></header>
+      <header><h2 tabIndex={-1}>{c.nome}</h2><button type="button" className="ed-fechar" onClick={onFechar}>Fechar</button></header>
       <div className="ed-painel__corpo">
         <p className="ed-resumo">{plural(c.total, 'posição', 'posições')}, {cargas > 0 ? `${numero(cargas)} com carga` : 'nenhuma com carga'}</p>
         {preso && <p className="ed-nota">Este corredor tem carga. Para mudar ou excluir, tire a carga antes. Repetir pode.</p>}
@@ -160,7 +161,7 @@ function Mais({ itens }) {
   useEffect(() => {
     if (!aberto) return undefined;
     const fora = (e) => { if (!caixa.current.contains(e.target)) setAberto(false); };
-    const esc = (e) => { if (e.key === 'Escape') { setAberto(false); caixa.current.querySelector('button').focus(); } };
+    const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); setAberto(false); caixa.current.querySelector('button').focus(); } };
     document.addEventListener('pointerdown', fora);
     document.addEventListener('keydown', esc);
     return () => { document.removeEventListener('pointerdown', fora); document.removeEventListener('keydown', esc); };
@@ -191,8 +192,13 @@ export function EditorLayout({ session, onSair, onSessionExpired }) {
   const topo = useRef(null);
   const botaoNovo = useRef(null);
 
-  const falha = useCallback((e) => {
+  const recarregar = useRef(null);
+  const falha = useCallback(async (e) => {
     if (e instanceof ApiError && e.status === 401) { onSessionExpired(); return; }
+    if (e.code === 'LAYOUT_MUDOU') {
+      if (await confirmar('Outra pessoa salvou o layout depois que você abriu esta tela. Ao abrir a versão nova, o que você mudou aqui se perde.', 'O layout mudou', 'Abrir a versão nova')) recarregar.current();
+      return;
+    }
     setAviso({ texto: e instanceof ApiError ? e.message : 'Algo deu errado. Tente de novo.' });
   }, [onSessionExpired]);
 
@@ -206,9 +212,11 @@ export function EditorLayout({ session, onSair, onSessionExpired }) {
       setSlots(mapa.slots); setSalvo(l); setLayout(l); setHistorico([]); setPainel(null); setForm(null); setGravou(false);
     } catch (e) { setFalhou(true); falha(e); }
   }, [session.token, falha]);
-  useEffect(() => { carregar(); }, [carregar]);
+  useEffect(() => { recarregar.current = carregar; carregar(); }, [carregar]);
 
   const corredores = useMemo(() => corredoresDoLayout(layout), [layout]);
+  // Corredor novo preenchido e ainda não adicionado: aparece no mapa, então não pode se perder calado.
+  const porAdicionar = form !== null && form.alfandegado !== null;
   const mudancas = useMemo(() => contarMudancas(salvo, layout), [salvo, layout]);
   // Prateleiras que estão no banco e não no desenho: o nome delas não pode ser usado de novo.
   const foraDoDesenho = useMemo(() => {
@@ -247,7 +255,7 @@ export function EditorLayout({ session, onSair, onSessionExpired }) {
     return () => window.removeEventListener('keydown', tecla);
   }, [desfazer]);
 
-  const sair = async () => { if (mudancas === 0 || await confirmar('O que você mudou e não salvou será perdido.', 'Sair sem salvar?', 'Sair sem salvar')) onSair(); };
+  const sair = async () => { if ((mudancas === 0 && !porAdicionar) || await confirmar('O que você mudou e não salvou será perdido.', 'Sair sem salvar?', 'Sair sem salvar')) onSair(); };
   useVoltar(true, sair, 0);
   // O campo em que a pessoa está digitando grava ao perder o foco, antes de o painel fechar.
   const fecharPainel = useCallback(() => {
@@ -270,11 +278,15 @@ export function EditorLayout({ session, onSair, onSessionExpired }) {
     return () => window.removeEventListener('keydown', esc);
   }, [painel, fecharPainel]);
   useEffect(() => {
-    if (mudancas === 0) return undefined;
+    if (mudancas === 0 && !porAdicionar) return undefined;
     const segurar = (e) => { e.preventDefault(); };
     window.addEventListener('beforeunload', segurar);
     return () => window.removeEventListener('beforeunload', segurar);
-  }, [mudancas]);
+  }, [mudancas, porAdicionar]);
+  // Quem usa teclado não perde o lugar quando o painel troca.
+  useEffect(() => {
+    if (painel !== null && document.activeElement === document.body) document.querySelector('.ed-painel h2')?.focus({ preventScroll: true });
+  }, [painel]);
 
   function abrirNovo() {
     // O que já foi preenchido e não adicionado continua ali.
@@ -289,6 +301,8 @@ export function EditorLayout({ session, onSair, onSessionExpired }) {
   }
 
   async function salvar() {
+    if (painel === 'novo' && porAdicionar) { setAviso({ texto: 'O corredor novo ainda não foi adicionado. Toque em Adicionar corredor e depois salve.' }); return; }
+    if (document.querySelector('.ed-painel [aria-invalid="true"]')) { setAviso({ texto: 'Corrija o nome marcado antes de salvar.' }); return; }
     const [problema] = problemas(layout);
     if (problema) { setAviso({ texto: problema }); return; }
     setOcupado('Salvando…');
@@ -314,6 +328,8 @@ export function EditorLayout({ session, onSair, onSessionExpired }) {
     try {
       if (f.size > MAX_ARQUIVO) throw new Error();
       const { numero: _, ...desenho } = parseLayout(await f.text());
+      const comRua = new Set(desenho.prateleiras.map((p) => p.ruaId));
+      if (desenho.ruas.some((r) => !comRua.has(r.id)) || comRua.has(null) || comRua.has(undefined)) throw new Error();
       mudar(desenho);
       setPainel(null);
     } catch { setAviso({ texto: 'Este arquivo não é um layout do LuRo. Use um arquivo criado em Mais, Exportar arquivo.' }); }
@@ -333,9 +349,10 @@ export function EditorLayout({ session, onSair, onSessionExpired }) {
     ['Importar arquivo', () => arquivo.current.click()],
     // Dados de exemplo só entram num armazém vazio: nunca no lugar do que é de verdade.
     salvo.ruas.length === 0 && ['Criar armazém de exemplo', () => exemplo('/layout/exemplo', `Entram 4 corredores prontos, sem carga, para conhecer o sistema.${perde}`, 'Criar armazém de exemplo?', (r) => `Armazém criado com ${numero(r.positionsGenerated)} posições.`)],
-    salvo.ruas.length > 0 && slots.length > 0 && slots.every((x) => x.lpn === null) && ['Gerar estoque de exemplo', () => exemplo('/warehouse/estoque-exemplo', `Cargas de exemplo entram nas posições livres do armazém.${perde}`, 'Gerar estoque de exemplo?', (r) => `Estoque criado com ${numero(r.criadas)} cargas.`)],
+    salvo.ruas.length > 0 && slots.length > 0 && slots.every((x) => x.lpn === null) && ['Gerar estoque de exemplo', () => exemplo('/warehouse/estoque-exemplo', `Cargas fictícias, só para teste, entram nas posições livres do armazém.${perde}`, 'Gerar estoque de exemplo?', (r) => `Estoque criado com ${numero(r.criadas)} cargas.`)],
   ].filter(Boolean);
 
+  const podeSalvar = !ocupado && (mudancas > 0 || (painel === 'novo' && porAdicionar));
   const situacao = ocupado || (mudancas > 0 ? 'Alterações não salvas' : `${gravou ? 'Layout salvo. ' : ''}${plural(corredores.length, 'corredor', 'corredores')}, ${plural(posicoes, 'posição', 'posições')}`);
   return (
     <div className="ed" ref={topo} tabIndex={-1} aria-label="Editar layout" role="region">
@@ -351,7 +368,7 @@ export function EditorLayout({ session, onSair, onSessionExpired }) {
           </div>
         )}
         {/* aria-disabled e não disabled: o clique que tira o cursor de um campo já vale para salvar. */}
-        {layout && <button type="button" className="usr-btn usr-btn--primario ed-salvar" aria-disabled={mudancas === 0 || Boolean(ocupado)} onClick={() => { if (mudancas > 0 && !ocupado) salvar(); }}>Salvar layout</button>}
+        {layout && <button type="button" className="usr-btn usr-btn--primario ed-salvar" aria-disabled={!podeSalvar} onClick={() => { if (podeSalvar) salvar(); }}>Salvar layout</button>}
       </header>
       <input ref={arquivo} type="file" accept=".json,application/json" hidden onChange={importar} />
       <div className={`ed-corpo${painel ? ' ed-corpo--painel' : ''}`}>
@@ -374,7 +391,7 @@ export function EditorLayout({ session, onSair, onSessionExpired }) {
             <PainelCorredor c={escolhido} layout={layout} cargas={cargasDoCorredor(escolhido.codigo, slots)} nomesUsados={corredores.filter((c) => c !== escolhido).map((c) => c.codigo)}
               prateleirasUsadas={[...corredores.flatMap((c) => c.nomes.map(codeFromName)), ...foraDoDesenho]} onMudar={mudar} onFechar={fecharPainel}
               onRepetir={() => { const novo = repetirCorredor(layout, escolhido.id, foraDoDesenho); mudar(novo); setPainel(novo.ruas.at(-1).id); }}
-              onExcluir={() => { mudar(removerCorredor(layout, escolhido.id)); fecharPainel(); }} />
+              onExcluir={() => { document.activeElement?.blur?.(); mudar(removerCorredor(layout, escolhido.id)); fecharPainel(); }} />
           </aside>
         )}
       </div>

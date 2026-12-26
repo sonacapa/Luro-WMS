@@ -76,7 +76,12 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
     renderer.render(cena, camera);
     const { width, height } = renderer.domElement.getBoundingClientRect();
     const naTela = (v) => { const p = v.clone().project(camera); return { x: ((p.x + 1) / 2) * width, y: ((1 - p.y) / 2) * height }; };
-    aoDesenhar({ rotulos: rotulos.map((r) => ({ ...r, ...naTela(r.ponto) })), marca: marca && naTela(marca), mexeu });
+    // Com muitos corredores em tela pequena, os nomes que cairiam um em cima do outro não aparecem. O destacado sempre aparece.
+    const visiveis = [];
+    for (const r of rotulos.map((x) => ({ ...x, ...naTela(x.ponto) })).sort((a, b) => b.atual - a.atual)) {
+      if (visiveis.every((v) => Math.abs(v.y - r.y) >= 15)) visiveis.push(r);
+    }
+    aoDesenhar({ rotulos: visiveis, marca: marca && naTela(marca), mexeu });
   }
   const pedir = () => { if (!quadro) quadro = requestAnimationFrame(desenhar); };
   // Só conta como mexer quando a câmera muda pela mão da pessoa. Um clique simples não conta.
@@ -119,6 +124,7 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
     controles.target.copy(alvo);
     camera.position.copy(alvo).addScaledVector(direcao, distancia);
     controles.update();
+    mexeu = false; // Quem moveu a câmera foi o sistema, mesmo que o dedo ainda esteja na tela.
     pedir();
   }
 
@@ -211,7 +217,8 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
   }
 
   let contorno = null;
-  function marcar(endereco) {
+  // `levar`: a câmera vai até a posição, se ela estiver fora da vista.
+  function marcar(endereco, levar) {
     if (contorno) { conteudo.remove(contorno); contorno.geometry.dispose(); contorno.material.dispose(); contorno = null; }
     const lugar = lugares.get(endereco);
     marca = null;
@@ -230,7 +237,7 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
       marca = new Vector3(c.x, y1 + e, zf);
       // Fora da vista (a pessoa deu zoom em outro lugar): a câmera vai até ela, na mesma direção e distância.
       const p = marca.clone().project(camera);
-      if (mexeu && (Math.abs(p.x) > 0.94 || Math.abs(p.y) > 0.94)) {
+      if (levar && mexeu && (Math.abs(p.x) > 0.94 || Math.abs(p.y) > 0.94)) {
         const d = c.clone().sub(controles.target);
         controles.target.add(d); camera.position.add(d); controles.update();
       }
