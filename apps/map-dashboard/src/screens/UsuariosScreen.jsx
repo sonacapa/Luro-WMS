@@ -201,7 +201,7 @@ function LinhaUsuario({ usuario, token, euMesmo, onAlterado, onErro }) {
   );
 }
 
-export function UsuariosScreen({ session, onBack, onSessionExpired }) {
+export function UsuariosScreen({ session, onSessionExpired }) {
   const [usuarios, setUsuarios] = useState(null);
   const [criando, setCriando] = useState(false);
   useVoltar(criando, () => setCriando(false), 0);
@@ -223,7 +223,7 @@ export function UsuariosScreen({ session, onBack, onSessionExpired }) {
 
   return (
     <>
-      <Cabecalho titulo={criando ? 'Novo usuário' : 'Usuários'} onSair={onBack}
+      <Cabecalho titulo={criando ? 'Novo usuário' : 'Usuários'}
         acoes={!criando && <button type="button" className="cab__novo" onClick={() => setCriando(true)}>Novo</button>} />
       <main className="usr-page">
 

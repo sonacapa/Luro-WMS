@@ -95,7 +95,7 @@ function Leitura({ session, onSessionExpired }) {
   return <Conteudo dossie={dossie} />;
 }
 
-export function DossieScreen({ session, onBack, onSessionExpired }) {
+export function DossieScreen({ session, onSessionExpired }) {
   const [aberto, setAberto] = useState(null);
   // Ao voltar, o foco fica no cartão que estava aberto.
   const [ultima, setUltima] = useState(null);
@@ -108,7 +108,7 @@ export function DossieScreen({ session, onBack, onSessionExpired }) {
   if (aberto === 'apresentacao') return <ApresentacaoScreen session={session} onFechar={fechar} onSessionExpired={onSessionExpired} />;
   return (
     <div className="dss">
-      <Cabecalho titulo="Dossiê do sistema" subtitulo="Estado do LuRo WMS" onSair={onBack} />
+      <Cabecalho titulo="Dossiê do sistema" subtitulo="Estado do LuRo WMS" />
       <main className="dss-corpo" ref={corpo} tabIndex={-1}>
         {aberto === 'dossie' ? <Leitura session={session} onSessionExpired={onSessionExpired} /> : <Escolha onEscolher={abrir} ultima={ultima} />}
       </main>

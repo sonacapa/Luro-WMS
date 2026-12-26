@@ -100,13 +100,13 @@
 }
 
 .dss-nivel--bloqueia {
-  background: #fdecea;
+  background: #fbe9e7;
   color: var(--danger);
 }
 
 .dss-nivel--negocio {
-  background: #fff4e0;
-  color: #8a5300;
+  background: #fcf2d8;
+  color: #74430c;
 }
 
 .dss-rodape,

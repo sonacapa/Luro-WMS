@@ -42,7 +42,7 @@ O `db:seed` também carrega o cenário operacional (`db/seed/seed_operacao.sql`)
 ### Fluxo da desova
 
 1. **BLs:** a documentação ou a coordenação registra o contêiner (lacres manifestados e BLs). O sistema gera um lote de 7 dígitos por BL, que nunca se repete, e a carga consolidada é registrada já com os BLs house. A documentação de importação confere e libera em "Agendamento de desova"; só então o contêiner aparece para o conferente. O conferente gera e imprime as etiquetas.
-2. **Lacre:** o lacre encontrado é comparado com o manifestado. Divergente trava até a coordenação liberar com o fiscal. O rompimento só é aceito com todos os BLs etiquetados.
+2. **Lacre:** o conferente informa o lacre que está no contêiner sem ver o manifestado (a API nem envia o número a ele), e o sistema compara. Divergente trava até a coordenação liberar com o fiscal. O rompimento só é aceito com todos os BLs etiquetados.
 3. **Conferir:** o conferente fotografa o contêiner cheio e a cada retirada, até o vazio. Ao bipar a etiqueta, o conferente vê o BL e o lote, aponta a embalagem, os volumes (padrão 1) e a situação (padrão Normal). Avaria exige foto, motivo, peso e medidas, e só assim vai para a quadra. Carga não identificada deixa o lote pendente até a coordenação regularizar. Só etiqueta registrada pode ser endereçada.
 4. **Vistoria:** 7 pontos do contêiner vazio, cada um com resposta e foto. A coordenação fecha a desova.
 
@@ -54,7 +54,14 @@ Usuários de teste (senha `Luro@Dev2026`, só para desenvolvimento): `admin.dev`
 
 Stack (ADR 0008): PostgreSQL 17 + API Express 5 + painel React 19 com Vite. Tudo em JavaScript ESM.
 
-Já existem a troca da própria senha e a redefinição pelo ADM. Ainda não implementado: recuperação de senha pelo próprio usuário (seção 12.2), limitação de taxa nos endpoints (seção 12) e TLS.
+Já existem a troca da própria senha (inclusive vencida, na tela de login) e a redefinição pelo ADM. A sessão fica no `sessionStorage`: resiste ao recarregar e some ao fechar a aba. Ainda não implementado: recuperação de senha pelo próprio usuário (seção 12.2), limitação de taxa nos endpoints (seção 12) e TLS.
+
+### Painel: menu, cores e apresentação
+
+- **Menu e permissões:** `apps/map-dashboard/src/navegacao.js` é a lista única. Menu lateral no computador e no tablet (fixo ou recolhido), barra embaixo no celular.
+- **Cores:** variáveis no começo de `src/styles/global.css`; as situações usam as classes `selo--*` (verde pronto, azul em andamento, amarelo atenção, vermelho bloqueado).
+- **Agendamento:** o intervalo entre dois veículos na mesma doca é `INTERVALO_DOCA_MIN` (60 minutos) em `apps/api/src/agendamentos/service.js`. Só carga com agendamento ativo pode ser separada.
+- **Vídeo:** `public/apresentacao/luro-wms.mp4`. Se trocar o arquivo, ajuste as partes em `src/utils/video.js`. Os arquivos dessa pasta abrem sem login: não coloque dado real.
 
 ## Publicação (Vercel)
 

@@ -7,7 +7,7 @@ import { sinal } from '../utils/sinal.js';
 import { VisaoCarregar, VisaoLiberar } from './ColetorCarregamento.jsx';
 import { VisaoAvaria } from './ColetorAvaria.jsx';
 import { VisaoTrocar } from './ColetorTrocar.jsx';
-import { VisaoMovimento } from './coletor/Movimentos.jsx';
+import { VisaoMovimento, VisaoSeparar } from './coletor/Movimentos.jsx';
 import { VisaoBuscar } from './coletor/VisaoBuscar.jsx';
 import { useVoltar } from '../utils/voltar.js';
 import '../styles/coletor.css';
@@ -22,7 +22,7 @@ const GRUPOS = [
   ]],
   ['Saída', [
     ['liberar', 'Liberar veículo', 'Chegada de hoje', 'M5 12.5 10 17 19 7M3 21h18', 'aguardandoHoje'],
-    ['separar', 'Separar', 'Tirar da prateleira', 'M12 3 3 7.5v9L12 21l9-4.5v-9L12 3zM3 7.5l9 4.5 9-4.5M12 12v9'],
+    ['separar', 'Separar', 'Buscar na prateleira', 'M12 3 3 7.5v9L12 21l9-4.5v-9L12 3zM3 7.5l9 4.5 9-4.5M12 12v9', 'aSeparar'],
     ['carregar', 'Carregar', 'Bipar no veículo', 'M2 6h12v11H2zM14 10h4l4 4v3h-8zM6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z', 'noTerminal'],
     ['trocar', 'Trocar etiqueta', 'Etiqueta nova por BL', 'M3 12V4h8l10 10-8 8L3 12zM7.5 8.5v.01'],
   ]],
@@ -68,7 +68,7 @@ function Menu({ token, anterior, onEscolher }) {
   );
 }
 
-export function ColetorScreen({ session, onExit }) {
+export function ColetorScreen({ session }) {
   const [tela, setTela] = useState(null);
   const [anterior, setAnterior] = useState(null);
   const [resultado, setResultado] = useState(null);
@@ -85,7 +85,7 @@ export function ColetorScreen({ session, onExit }) {
   const visoes = {
     armazenar: () => <VisaoMovimento key="armazenar" tipo="armazenar" {...comum} />,
     transferir: () => <VisaoMovimento key="transferir" tipo="transferir" {...comum} />,
-    separar: () => <VisaoMovimento key="separar" tipo="separar" {...comum} />,
+    separar: () => <VisaoSeparar {...comum} />,
     buscar: () => <VisaoBuscar {...comum} podeTravar={['OPERADOR', 'COORDENADOR', 'ADMIN'].includes(user.role)} />,
     liberar: () => <VisaoLiberar {...comum} />,
     carregar: () => <VisaoCarregar {...comum} />,
@@ -95,7 +95,7 @@ export function ColetorScreen({ session, onExit }) {
 
   return (
     <div className="col-app">
-      <Cabecalho titulo={tela ? TITULOS[tela] : 'Coletor'} subtitulo={user.fullName} onSair={onExit} />
+      <Cabecalho titulo={tela ? TITULOS[tela] : 'Tarefas'} subtitulo={user.fullName} />
       {tela ? visoes[tela]() : <Menu token={token} anterior={anterior} onEscolher={setTela} />}
       <Resultado resultado={resultado} onFechar={() => setResultado(null)} />
     </div>

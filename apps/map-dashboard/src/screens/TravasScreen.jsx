@@ -103,7 +103,7 @@ function LinhaTrava({ trava, token, coordenacao, onFeito, onErro }) {
   );
 }
 
-export function TravasScreen({ session, onBack, onSessionExpired }) {
+export function TravasScreen({ session, onSessionExpired }) {
   const [travas, setTravas] = useState(null);
   const [aplicando, setAplicando] = useState(false);
   const [erro, setErro] = useState('');
@@ -123,7 +123,7 @@ export function TravasScreen({ session, onBack, onSessionExpired }) {
 
   return (
     <>
-      <Cabecalho titulo={aplicando ? 'Aplicar trava' : 'Travas'} onSair={onBack}
+      <Cabecalho titulo={aplicando ? 'Aplicar trava' : 'Travas'}
         acoes={podeAplicar && !aplicando && <button type="button" className="cab__novo" onClick={() => setAplicando(true)}>Aplicar</button>} />
       <main className="usr-page">
       {aplicando && <NovaTrava token={session.token} onFeito={() => { setAplicando(false); carregar(); }} onErro={setErro} />}

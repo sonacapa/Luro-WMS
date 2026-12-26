@@ -1,4 +1,4 @@
-// Etapa 2: o conferente compara o lacre do contêiner com o manifestado e registra o rompimento. Divergente só segue com a coordenação e o fiscal.
+// Etapa 2: o conferente informa o lacre que está no contêiner, sem ver o manifestado, e registra o rompimento. Divergente só segue com a coordenação e o fiscal.
 import { useRef, useState } from 'react';
 import { confirmar } from '../../components/Dialogo.jsx';
 import { BotaoCamera } from '../../components/BotaoCamera.jsx';
@@ -16,16 +16,17 @@ function Conferir({ token, desova, executar }) {
   useLeitor(campo);
   async function enviar(e) {
     e.preventDefault();
-    const vazio = !lacre.trim() || (desova.lacreAduaneiro && !aduaneiro.trim());
+    const vazio = !lacre.trim() || (desova.temLacreAduaneiro && !aduaneiro.trim());
     if (vazio && !rompido && !(await confirmar('Há lacre sem número. Registrar como ausente? A desova será travada.'))) return;
     await executar(() => conferirLacre(token, desova.id, { lacre, lacreAduaneiro: aduaneiro, rompido }), { mostrarOk: true });
   }
   return (
     <form className="usr-card dsv-form" onSubmit={enviar}>
       <h2>Lacre encontrado no contêiner</h2>
+      <p className="dsv-nota">Leia no próprio contêiner. O sistema compara com o manifesto e avisa se confere.</p>
       <Campo rotulo="Lacre de origem" ref={campo} autoFocus autoCapitalize="characters" placeholder="Bipe ou digite" value={lacre} onChange={(e) => setLacre(e.target.value)} />
       <BotaoCamera campo={campo} />
-      {desova.lacreAduaneiro && <Campo rotulo="Lacre aduaneiro" autoCapitalize="characters" placeholder="Bipe ou digite" value={aduaneiro} onChange={(e) => setAduaneiro(e.target.value)} />}
+      {desova.temLacreAduaneiro && <Campo rotulo="Lacre aduaneiro" autoCapitalize="characters" placeholder="Bipe ou digite" value={aduaneiro} onChange={(e) => setAduaneiro(e.target.value)} />}
       <label className="dsv-marcar"><input type="checkbox" checked={rompido} onChange={(e) => setRompido(e.target.checked)} />O lacre já está rompido ou violado</label>
       <button type="submit" className="usr-btn usr-btn--primario">Conferir lacre</button>
     </form>
@@ -45,6 +46,14 @@ function Liberar({ token, desova, executar }) {
   );
 }
 
+// O manifestado só aparece depois da conferência e nunca para o conferente quando não confere (o servidor nem envia).
+function LacreLido({ nome, encontrado, manifestado, oculto }) {
+  return (
+    <div><small>{nome} encontrado</small><strong className="dsv-codigo">{encontrado ?? 'Nenhum'}</strong>
+      {!oculto && <small>Manifestado: <b>{manifestado ?? 'não há'}</b></small>}</div>
+  );
+}
+
 export function EtapaLacre({ token, desova, coordenacao, executar, onFoto, onErro, onIr }) {
   const semEtiqueta = desova.lotes.some((l) => faltaEtiquetar(l) > 0);
   const podeRomper = desova.status === 'EM_ANDAMENTO' && !desova.lacreRompidoEm;
@@ -56,12 +65,12 @@ export function EtapaLacre({ token, desova, coordenacao, executar, onFoto, onErr
   return (
     <>
       <section className="usr-card">
-        <div className="dsv-lacres">
-          <div><small>Origem manifestado</small><strong className="dsv-codigo">{desova.lacreOrigem}</strong>
-            {desova.condicaoLacre && <small>Encontrado: <b>{desova.lacreEncontrado ?? 'nenhum'}</b></small>}</div>
-          <div><small>Aduaneiro manifestado</small><strong className="dsv-codigo">{desova.lacreAduaneiro ?? 'Não há'}</strong>
-            {desova.condicaoLacre && desova.lacreAduaneiro && <small>Encontrado: <b>{desova.lacreAduaneiroEncontrado ?? 'nenhum'}</b></small>}</div>
-        </div>
+        {desova.condicaoLacre && (
+          <div className="dsv-lacres">
+            <LacreLido nome="Lacre de origem" encontrado={desova.lacreEncontrado} manifestado={desova.lacreOrigem} oculto={desova.lacreOculto} />
+            {desova.temLacreAduaneiro && <LacreLido nome="Lacre aduaneiro" encontrado={desova.lacreAduaneiroEncontrado} manifestado={desova.lacreAduaneiro} oculto={desova.lacreOculto} />}
+          </div>
+        )}
         {desova.condicaoLacre && (
           <p className={`usr-aviso ${desova.condicaoLacre === 'INTEGRO' ? 'dsv-aviso--ok' : 'usr-aviso--erro'}`}>
             {CONDICAO[desova.condicaoLacre]}{desova.fiscal ? `. Liberado com ciência de ${desova.fiscal}: ${desova.motivoLiberacao}` : ''}

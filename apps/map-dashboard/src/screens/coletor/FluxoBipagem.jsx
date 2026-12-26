@@ -11,7 +11,7 @@ const INICIO = { indice: 0, valores: {}, dados: {} };
 
 // passos: [{ chave, rotulo, ajuda, conferir?(valor, dados) => { motivo } ou { dados }, Extra? }]
 // `bloqueado`: há um cartão de aviso aberto; ao fechar, o cursor volta para o campo.
-export function FluxoBipagem({ passos, enviar, Cartao, bloqueado, onErro }) {
+export function FluxoBipagem({ passos, enviar, Cartao, bloqueado, onErro, onFeito }) {
   const [fluxo, setFluxo] = useState(INICIO);
   const [texto, setTexto] = useState('');
   const [feito, setFeito] = useState('');
@@ -43,7 +43,7 @@ export function FluxoBipagem({ passos, enviar, Cartao, bloqueado, onErro }) {
       const r = await enviar(valores, chave.current.id, fluxo.dados);
       chave.current = null;
       if (!vivo.current) return;
-      if (r.resultado === 'ALLOW') { sinal(true); setFeito(r.mensagem); setFluxo(INICIO); return; }
+      if (r.resultado === 'ALLOW') { sinal(true); setFeito(r.mensagem); setFluxo(INICIO); onFeito?.(); return; }
       // Problema na carga (e não na posição): volta para bipar a etiqueta e ver a situação atual.
       if (r.campo !== passo.chave) irPara(0);
       negar(r.mensagem);

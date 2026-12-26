@@ -24,7 +24,7 @@ function detalhe(e) {
   return '';
 }
 
-export function RastreioScreen({ session, onBack, onSessionExpired }) {
+export function RastreioScreen({ session, onSessionExpired }) {
   const [lpn, setLpn] = useState('');
   const [dados, setDados] = useState(null);
   const [erro, setErro] = useState('');
@@ -50,7 +50,7 @@ export function RastreioScreen({ session, onBack, onSessionExpired }) {
 
   return (
     <>
-      <Cabecalho titulo="Rastreio de etiqueta" onSair={onBack} />
+      <Cabecalho titulo="Rastreio de etiqueta" />
       <main className="usr-page">
       <section className="usr-card">
         <form className="usr-busca" onSubmit={buscar}>

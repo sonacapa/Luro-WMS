@@ -2,7 +2,8 @@
 .layout-screen {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  height: calc(100vh - var(--barra, 0px));
+  height: calc(100dvh - var(--barra, 0px));
 }
 
 .layout-screen__body {
@@ -86,12 +87,12 @@
 }
 
 .layout-feedback--ok {
-  background: #e6f7f4;
-  color: #1b6b61;
+  background: #e6f4ec;
+  color: #1d5637;
 }
 
 .layout-feedback--error {
-  background: #fdecea;
+  background: #fbe9e7;
   color: var(--danger);
 }
 
@@ -129,13 +130,13 @@
 }
 
 .rack-map__rack {
-  fill: #5b8def;
-  stroke: #3a3266;
+  fill: #a49bc6;
+  stroke: #352e58;
   stroke-width: 0.06;
 }
 
 .rack-map__rack--bonded {
-  fill: #b8aee0;
+  fill: #a9a0c8;
 }
 
 .rack-map__label {
@@ -143,7 +144,7 @@
   font-weight: 600;
   fill: #ffffff;
   paint-order: stroke;
-  stroke: #3a3266;
+  stroke: #352e58;
   stroke-width: 0.08;
 }
 

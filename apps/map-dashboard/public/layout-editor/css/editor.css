@@ -1,17 +1,17 @@
 @font-face { font-family: "Inter"; src: url("/brand/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 /* Editor de layout: fundo branco, prateleiras azuis (paleta do LuRo WMS, spec seção 18). */
 :root {
-  --azul: #7a68c4;
-  --azul-escuro: #54489a;
-  --azul-claro: #efedf7;
-  --texto: #0f172a;
-  --texto-suave: #475569;
-  --borda: #efedf7;
-  --borda-forte: #e4e0f2;
-  --fundo: #faf8ff;
+  --azul: #8478b2;
+  --azul-escuro: #4b4275;
+  --azul-claro: #eeecf4;
+  --texto: #26233f;
+  --texto-suave: #655f78;
+  --borda: #eeecf4;
+  --borda-forte: #e6e4ee;
+  --fundo: #fafafc;
   --branco: #ffffff;
-  --foco: #54489a;
-  --perigo: #b91c1c;
+  --foco: #4b4275;
+  --perigo: #a1352a;
   font-family: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   color: var(--texto);
   background: var(--branco);
@@ -92,9 +92,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, canvas:focus-vi
 .barra button.ativa,
 .barra .ferramenta.ativa,
 .barra .modo.ativa {
-  background: var(--azul);
-  border-color: var(--azul);
-  color: #ffffff;
+  background: #ddd7ee;
+  border-color: #c4bbdf;
+  color: #352e58;
   font-weight: 600;
 }
 
@@ -200,9 +200,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, canvas:focus-vi
 }
 
 .cartao button[type='submit'] {
-  background: var(--azul);
-  border-color: var(--azul);
-  color: #ffffff;
+  background: #ddd7ee;
+  border-color: #c4bbdf;
+  color: #352e58;
 }
 
 .giros {
@@ -213,7 +213,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, canvas:focus-vi
 
 .perigo {
   color: var(--perigo) !important;
-  border-color: #fecaca !important;
+  border-color: #e6bdb8 !important;
 }
 
 code {
@@ -301,7 +301,7 @@ body.desenhando .corpo { grid-template-columns: 290px 1fr 300px; }
 [hidden] { display: none !important; }
 
 /* Responsivo: em telas estreitas, o painel de desenho fica em cima e o mapa embaixo */
-.primario { font-weight: 600; min-height: 40px; border: 1px solid #7a68c4; border-radius: 8px; background: #7a68c4; color: #fff; padding: 0 0.8rem; cursor: pointer; }
+.primario { font-weight: 600; min-height: 40px; border: 1px solid #c4bbdf; border-radius: 8px; background: #ddd7ee; color: #352e58; padding: 0 0.8rem; cursor: pointer; }
 .status { flex-wrap: wrap; }
 #coordenadas, #salvo { white-space: nowrap; }
 @media (max-width: 1100px) {
@@ -318,7 +318,7 @@ body.desenhando .corpo { grid-template-columns: 290px 1fr 300px; }
 
 .barra__filtros { display: flex; gap: 0.35rem; flex-wrap: wrap; }
 .barra .filtro { font: inherit; font-size: 0.85rem; min-height: 36px; padding: 0 0.7rem; border: 1px solid var(--borda-forte); border-radius: 999px; background: var(--branco); color: var(--texto); cursor: pointer; }
-.barra .filtro.ativa { background: var(--azul); border-color: var(--azul); color: #fff; font-weight: 600; box-shadow: 0 4px 10px rgba(122, 104, 196, 0.25); }
+.barra .filtro.ativa { background: #ddd7ee; border-color: #c4bbdf; color: #352e58; font-weight: 600; }
 /* Barra de status com altura fixa: texto que cresce não pode mudar a altura do mapa (causava tremor). */
 .status { height: 32px; min-height: 32px; flex-wrap: nowrap; overflow: hidden; }
 #dica { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -330,7 +330,7 @@ body.desenhando .corpo { grid-template-columns: 290px 1fr 300px; }
 #resultadoBusca { max-height: 220px; overflow: auto; }
 
 /* Aviso discreto do filtro na vista 3D */
-.filtro3d { position: absolute; top: 12px; left: 12px; padding: 6px 12px; border-radius: 999px; background: rgba(15, 23, 42, 0.85); color: #fff; font-size: 13px; font-weight: 600; pointer-events: none; }
+.filtro3d { position: absolute; top: 12px; left: 12px; padding: 6px 12px; border-radius: 999px; background: rgba(38, 35, 63, 0.85); color: #fff; font-size: 13px; font-weight: 600; pointer-events: none; }
 .filtro3d[hidden] { display: none !important; }
 
 /* Outros níveis da posição: tabela compacta, sem botões grandes */
@@ -346,22 +346,22 @@ body.desenhando .corpo { grid-template-columns: 290px 1fr 300px; }
 .cartao--ocupacao h2 { margin: 0 0 0.25rem; font-size: 0.85rem; color: var(--texto-suave); font-weight: 600; }
 .ocupacao__numero { margin: 0 0 0.4rem; font-size: 1.25rem; font-weight: 600; }
 .ocupacao__barra { height: 6px; border-radius: 3px; background: var(--borda); overflow: hidden; }
-.ocupacao__preenchido { height: 100%; background: var(--destaque, #7a68c4); transition: width 0.3s; }
+.ocupacao__preenchido { height: 100%; background: var(--destaque, #8478b2); transition: width 0.3s; }
 .cartao--ocupacao .ajuda { margin: 0.4rem 0 0; }
 
 /* Cada filtro mostra a cor que usa no mapa */
-.filtro:not([data-filtro='todas'])::before { content: ''; width: 10px; height: 10px; margin-right: 0.4rem; border-radius: 50%; border: 1px solid rgba(15, 23, 42, 0.35); }
-.filtro[data-filtro='agendada']::before { background: #7c3aed; }
-.filtro[data-filtro='retida']::before { background: #dc2626; }
-.filtro[data-filtro='dta']::before { background: #f59e0b; }
-.filtro[data-filtro='nacional']::before { background: #10b981; }
-.filtro[data-filtro='livre']::before { background: #cbd5e1; }
+.filtro:not([data-filtro='todas'])::before { content: ''; width: 10px; height: 10px; margin-right: 0.4rem; border-radius: 50%; border: 1px solid rgba(38, 35, 63, 0.35); }
+.filtro[data-filtro='agendada']::before { background: #8fb1dd; }
+.filtro[data-filtro='retida']::before { background: #c4685c; }
+.filtro[data-filtro='dta']::before { background: #e6bd62; }
+.filtro[data-filtro='nacional']::before { background: #8cc4a4; }
+.filtro[data-filtro='livre']::before { background: #fff; }
 
 /* Vendo o mapa: ele ocupa a tela toda e os cartões ficam por cima, no canto */
 @media (min-width: 801px) {
   body:not(.desenhando) .corpo { position: relative; grid-template-columns: 1fr; }
   body:not(.desenhando) .painel--direita { position: absolute; top: 0; right: 0; width: 300px; max-height: calc(100% - 32px); border: 0; background: none; pointer-events: none; }
-  body:not(.desenhando) .painel--direita > * { pointer-events: auto; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12); }
+  body:not(.desenhando) .painel--direita > * { pointer-events: auto; box-shadow: 0 6px 18px rgba(38, 35, 63, 0.12); }
 }
 
 /* Celular: uma linha de filtros que desliza, busca e mapa. Desenhar e baixar o estoque são do computador. */

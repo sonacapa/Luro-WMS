@@ -38,7 +38,8 @@ export async function request(path, { method = 'GET', body, token, headers: extr
     throw new ApiError({
       status: response.status,
       code: payload?.code ?? 'ERRO_DESCONHECIDO',
-      message: payload?.title ?? 'Erro inesperado. Tente de novo.',
+      // Em dado inválido o motivo vem no `detail`; o título é só "Dados inválidos".
+      message: (payload?.code === 'DADOS_INVALIDOS' && payload.detail) || payload?.title || 'Erro inesperado. Tente de novo.',
     });
   }
   return payload;
@@ -46,6 +47,10 @@ export async function request(path, { method = 'GET', body, token, headers: extr
 
 export function login({ login: loginName, password }) {
   return request('/auth/login', { method: 'POST', body: { login: loginName, password } });
+}
+
+export function trocarSenhaVencida({ login: loginName, senhaAtual, novaSenha }) {
+  return request('/auth/senha-vencida', { method: 'POST', body: { login: loginName, senhaAtual, novaSenha } });
 }
 
 export function logout(token) {

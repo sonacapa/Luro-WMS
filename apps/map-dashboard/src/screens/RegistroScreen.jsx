@@ -10,7 +10,7 @@ const MAX_DETALHE = 220;
 const valor = (v) => (v !== null && typeof v === 'object' ? JSON.stringify(v) : String(v));
 const detalhe = (d) => Object.entries(d ?? {}).filter(([c, v]) => v !== null && v !== '' && !c.endsWith('_id')).map(([c, v]) => `${c}: ${valor(v)}`).join(' · ').slice(0, MAX_DETALHE);
 
-export function RegistroScreen({ session, onBack, onSessionExpired }) {
+export function RegistroScreen({ session, onSessionExpired }) {
   const [campo, setCampo] = useState('');
   const [busca, setBusca] = useState('');
   const [dados, setDados] = useState(null);
@@ -36,7 +36,7 @@ export function RegistroScreen({ session, onBack, onSessionExpired }) {
 
   return (
     <>
-      <Cabecalho titulo="Registro de ações" onSair={onBack} />
+      <Cabecalho titulo="Registro de ações" />
       <main className="usr-page">
       <section className="usr-card">
         <form className="usr-busca" onSubmit={(e) => { e.preventDefault(); setBusca(campo.trim()); }}>

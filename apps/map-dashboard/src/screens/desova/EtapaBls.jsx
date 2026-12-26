@@ -1,4 +1,4 @@
-// Etapa 1: o que foi manifestado (lacres, BLs e lote de cada BL) e as etiquetas, geradas antes de abrir o contêiner.
+// Etapa 1: o que foi manifestado (BLs e lote de cada BL; os lacres não aparecem, para a conferência ser às cegas) e as etiquetas, geradas antes de abrir o contêiner.
 import { useState } from 'react';
 import { gerarEtiquetasDosLotes } from '../../api/desova.js';
 import { NOME_EMBALAGEM, NOME_PEDIDO } from './FichaMarcante.jsx';
@@ -71,10 +71,6 @@ export function EtapaBls({ token, desova, executar, onImprimir, onAvancar }) {
   return (
     <>
       <section className="usr-card">
-        <div className="dsv-lacres">
-          <div><small>Lacre de origem manifestado</small><strong className="dsv-codigo">{desova.lacreOrigem}</strong></div>
-          <div><small>Lacre aduaneiro manifestado</small><strong className="dsv-codigo">{desova.lacreAduaneiro ?? 'Não há'}</strong></div>
-        </div>
         <details>
           <summary>Dados do contêiner</summary>
           <Dados itens={[

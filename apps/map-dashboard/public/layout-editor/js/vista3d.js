@@ -3,22 +3,25 @@
 // Prateleiras são desenhadas com malhas instanciadas (uma por tipo de peça), para caber em milhares de posições.
 import * as THREE from '../vendor/three/three.module.js';
 import { cenaCarga, cenaPrateleira, cenaRua } from './cena3d.js';
-import { cargaDaPosicao, casaFiltro, corDaCargaNoFiltro, corDoFiltro } from './estoque.js';
+import { cargaDaPosicao, casaFiltro, corDaCargaNoFiltro, corDaSituacao, corDoFiltro } from './estoque.js';
 
 const NOME_FILTRO = { agendada: 'Agendada', retida: 'Retida', dta: 'DTA', nacional: 'Nacional', livre: 'Livre' };
-import { shelfCenter } from './geo.js';
+import { rotatePoint, shelfCenter } from './geo.js';
 
 const COR = {
   fundo: 0xffffff,
   grade: 0xe5e7eb,
-  montante: 0x3b82f6,
-  viga: 0x60a5fa,
+  montante: 0x8f89a8,
+  viga: 0xb4aec8,
+  sapata: 0x7a7494,
   prateleiraSelecionada: 0xf59e0b,
-  rua: 0xe5e7eb,
+  rua: 0xefedf5,
   ruaSelecionada: 0xfcd34d,
 };
 const DISTANCIA_MIN = 4;
 const DISTANCIA_MAX = 600;
+// Sobra um pouco de borda em volta do armazém.
+const MARGEM_ENQUADRE = 0.94;
 const LIMITE_INCLINACAO = { min: 0.08, max: 1.5 };
 const ARRASTE_CLIQUE_PX = 5;
 const GIRO_SOZINHO_RAD_S = 0.08;
@@ -34,7 +37,7 @@ function criarRotulo(texto, { corFundo = 'rgba(255,255,255,0.9)' } = {}) {
   g.beginPath();
   g.roundRect(4, 14, 248, 68, 16);
   g.fill();
-  g.fillStyle = '#0f172a';
+  g.fillStyle = '#26233f';
   g.font = '700 40px sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -58,8 +61,8 @@ export function criarVista3D(container, { aoSelecionar }) {
 
   const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 4000);
 
-  cena.add(new THREE.HemisphereLight(0xffffff, 0xdfe7f1, 1.1));
-  const sol = new THREE.DirectionalLight(0xffffff, 1.3);
+  cena.add(new THREE.HemisphereLight(0xffffff, 0xe6e3f0, 2.1));
+  const sol = new THREE.DirectionalLight(0xffffff, 1.6);
   sol.position.set(40, 80, 30);
   sol.castShadow = true;
   sol.shadow.mapSize.set(1024, 1024);
@@ -83,7 +86,7 @@ export function criarVista3D(container, { aoSelecionar }) {
   const materiais = {
     montante: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 }),
     viga: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 }),
-    sapata: new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.8 }),
+    sapata: new THREE.MeshStandardMaterial({ color: COR.sapata, roughness: 0.8 }),
     carga: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }),
     marcador: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, emissive: 0x111111 }),
     rua: new THREE.MeshStandardMaterial({ color: COR.rua, roughness: 1 }),
@@ -100,8 +103,8 @@ export function criarVista3D(container, { aoSelecionar }) {
     alvoDestino: null,
     distancia: 80,
     distanciaDestino: null,
-    theta: 0.6,
-    phi: 0.9,
+    theta: 0.42,
+    phi: 0.98,
     velTheta: 0,
     velPhi: 0,
     ultimaInteracao: 0,
@@ -160,7 +163,7 @@ export function criarVista3D(container, { aoSelecionar }) {
       const partes = cenaPrateleira(shelf);
       for (const parte of partes) {
         if (!pecas[parte.parte]) continue;
-        const corBase = { montante: COR.montante, viga: COR.viga, sapata: 0x1e3a8a }[parte.parte];
+        const corBase = { montante: COR.montante, viga: COR.viga, sapata: COR.sapata }[parte.parte];
         pecas[parte.parte].push({ ...parte, idSelecao: shelf.id, selecionada, corBase });
       }
       if (indiceEstoque) {
@@ -171,11 +174,11 @@ export function criarVista3D(container, { aoSelecionar }) {
             if (!carga) continue;
             const casa = filtro !== 'todas' && casaFiltro(carga, filtro);
             if (casa) destacadas += 1;
-            // A cor é sempre a da embalagem; com filtro, a que não bate fica mais clara.
+            // A forma é a da embalagem e a cor é a da situação (do filtro, quando há um); a que não bate fica mais clara.
             const partes = cenaCarga(shelf, nivel, posicao, carga.embalagem);
             for (const parte of partes) {
               const grupo = parte.tipo === 'caixa' ? pecas.caixa : pecas.cilindro;
-              const cor = corDaCargaNoFiltro(parte.cor, carga, filtro);
+              const cor = corDaCargaNoFiltro(casa ? corDoFiltro(filtro) : corDaSituacao(carga), carga, filtro);
               grupo.push({ ...parte, idSelecao: carga.endereco, selecionada: false,
                 corBase: Number.parseInt(cor.slice(1), 16) });
             }
@@ -242,20 +245,41 @@ export function criarVista3D(container, { aoSelecionar }) {
     agendarQuadro();
   }
 
-  function enquadrar(layout, { suave = true } = {}) {
+  // Pontos dos cantos do armazém (chão e topo), já com o giro de cada prateleira.
+  function cantosDoLayout(layout) {
     const pontos = [];
-    for (const r of layout.ruas) pontos.push([r.x1, r.y1], [r.x2, r.y2]);
+    for (const r of layout.ruas) pontos.push([r.x1, 0, r.y1], [r.x2, 0, r.y2]);
     for (const p of layout.prateleiras) {
-      pontos.push([p.x, p.y], [p.x + p.larguraPosicao * p.posicoes, p.y + p.profundidade]);
+      const comprimento = p.larguraPosicao * p.posicoes;
+      const topo = p.niveis * p.alturaNivel;
+      for (const [lx, ly] of [[0, 0], [comprimento, 0], [comprimento, p.profundidade], [0, p.profundidade]]) {
+        const [dx, dy] = rotatePoint(lx, ly, p.rotacao);
+        pontos.push([p.x + dx, 0, p.y + dy], [p.x + dx, topo, p.y + dy]);
+      }
     }
+    return pontos.map(([x, y, z]) => new THREE.Vector3(x, y, -z));
+  }
+
+  // Põe o armazém inteiro na tela, centralizado e o maior possível, no ângulo atual da câmera.
+  function enquadrar(layout, { suave = true } = {}) {
+    const pontos = cantosDoLayout(layout);
     if (pontos.length === 0) return;
-    const xs = pontos.map(([x]) => x);
-    const ys = pontos.map(([, y]) => y);
-    const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
-    const cz = (Math.min(...ys) + Math.max(...ys)) / 2;
-    const tamanho = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 10);
-    const alvo = new THREE.Vector3(cx, 0, -cz);
-    const distancia = Math.min(DISTANCIA_MAX, Math.max(DISTANCIA_MIN, tamanho * 0.7));
+    const direcao = new THREE.Vector3(Math.sin(orbita.phi) * Math.sin(orbita.theta), Math.cos(orbita.phi), Math.sin(orbita.phi) * Math.cos(orbita.theta));
+    const direita = new THREE.Vector3().crossVectors(EIXO_Y, direcao).normalize();
+    const cima = new THREE.Vector3().crossVectors(direcao, direita);
+    const alvo = new THREE.Box3().setFromPoints(pontos).getCenter(new THREE.Vector3());
+    const tanY = Math.tan((camera.fov * Math.PI) / 360) * MARGEM_ENQUADRE;
+    const tanX = tanY * camera.aspect;
+    let distancia = DISTANCIA_MIN;
+    // A perspectiva desloca o centro: poucas passadas bastam para acertar alvo e distância juntos.
+    for (let volta = 0; volta < 6; volta += 1) {
+      const v = pontos.map((p) => { const d = p.clone().sub(alvo); return { x: d.dot(direita), y: d.dot(cima), z: d.dot(direcao) }; });
+      distancia = Math.max(...v.map((p) => p.z + Math.max(Math.abs(p.x) / tanX, Math.abs(p.y) / tanY)));
+      const naTela = v.map((p) => [p.x / (distancia - p.z), p.y / (distancia - p.z)]);
+      const meio = (i) => (Math.min(...naTela.map((p) => p[i])) + Math.max(...naTela.map((p) => p[i]))) / 2;
+      alvo.addScaledVector(direita, meio(0) * distancia).addScaledVector(cima, meio(1) * distancia);
+    }
+    distancia = Math.min(DISTANCIA_MAX, Math.max(DISTANCIA_MIN, distancia));
     if (suave) {
       orbita.alvoDestino = alvo;
       orbita.distanciaDestino = distancia;

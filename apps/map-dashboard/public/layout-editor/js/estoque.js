@@ -1,8 +1,9 @@
 // estoque.js: liga a planta do editor (rua, prateleira, nível, posição) à ocupação do banco. Sem DOM.
 import { codeFromName } from './model.js';
 
-const COR_DTA = '#f59e0b';
-const COR_NACIONAL = '#10b981';
+const COR_DTA = '#e6bd62';
+const COR_NACIONAL = '#8cc4a4';
+const COR_OCUPADA = '#c9c2df';
 
 // Cor da carga pelo regime. Posição vazia não tem cor (null).
 export function corDoRegime(regime) {
@@ -49,7 +50,14 @@ export function casaFiltro(carga, filtro) {
   }
 }
 
-const COR_FILTRO = { agendada: '#7c3aed', retida: '#dc2626', dta: '#f59e0b', nacional: '#10b981', livre: '#cbd5e1' };
+const COR_FILTRO = { agendada: '#8fb1dd', retida: '#c4685c', dta: COR_DTA, nacional: COR_NACIONAL, livre: '#e3e8ef' };
+
+// Cor da carga no 2D e no 3D: o que impede a saída vem primeiro, depois o que já tem veículo, depois o regime.
+export function corDaSituacao(carga) {
+  if (casaFiltro(carga, 'retida')) return COR_FILTRO.retida;
+  if (casaFiltro(carga, 'agendada')) return COR_FILTRO.agendada;
+  return carga.regime === 'DTA' ? COR_DTA : COR_OCUPADA;
+}
 
 export function corDoFiltro(filtro) {
   return COR_FILTRO[filtro] ?? null;
@@ -88,8 +96,8 @@ export function resumoOcupacaoCompleto(slots) {
   return { total, ocupadas, livres, percentual };
 }
 
-// Cor da embalagem no mapa 3D. Com filtro, a carga que não bate fica mais clara (mistura com branco),
-// e a que bate mantém a cor real da embalagem. Assim a 3D continua mostrando as embalagens.
+// Com filtro, a carga que não bate fica mais clara (mistura com branco) e a que bate mantém a cor.
+// No 3D a forma mostra a embalagem e a cor mostra a situação.
 export function esmaecerCor(hex, fator = 0.7) {
   const n = Number.parseInt(hex.slice(1), 16);
   const misturar = (canal) => Math.round(canal + (255 - canal) * fator);

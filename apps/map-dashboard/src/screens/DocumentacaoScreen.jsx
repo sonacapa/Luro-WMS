@@ -84,7 +84,7 @@ function Conteiner({ token, desova, podeLiberar, onFeito, onErro }) {
   );
 }
 
-export function DocumentacaoScreen({ session, onBack, onSessionExpired, abas }) {
+export function DocumentacaoScreen({ session, onSessionExpired }) {
   const { token, user } = session;
   const [filtro, setFiltro] = useState('documentacao');
   const [lista, setLista] = useState(null);
@@ -119,11 +119,9 @@ export function DocumentacaoScreen({ session, onBack, onSessionExpired, abas }) 
 
   return (
     <>
-      <Cabecalho titulo={desova ? desova.conteiner : criando ? 'Novo contêiner' : 'Agendamentos'} onSair={onBack}
-        acoes={!desova && !criando && <button type="button" className="cab__novo" aria-label="Novo contêiner" onClick={() => { pedido.current += 1; setCriando(true); }}>Novo</button>}>
-        {!desova && !criando && abas}
-      </Cabecalho>
-      <main className="usr-page dsv">
+      <Cabecalho titulo={desova ? desova.conteiner : criando ? 'Novo contêiner' : 'Documentação'}
+        acoes={!desova && !criando && <button type="button" className="cab__novo" aria-label="Novo contêiner" onClick={() => { pedido.current += 1; setCriando(true); }}>Novo contêiner</button>} />
+      <main className={`usr-page dsv${desova || criando ? '' : ' dsv--fila'}`}>
       {criando && <NovaDesova token={token} onCriada={abrir} onCancelar={() => setCriando(false)} onErro={(texto) => setAviso({ texto, tom: 'erro' })} />}
       {desova && <Conteiner key={desova.id} token={token} desova={desova} podeLiberar={QUEM_LIBERA.includes(user.role)} onErro={falhou}
         onFeito={(texto) => { setAviso({ texto, tom: 'ok' }); setDesova(null); }} />}

@@ -35,7 +35,7 @@ function etapaLiberada(d, etapa) {
   return true;
 }
 
-export function DesovaScreen({ session, onBack, onSessionExpired }) {
+export function DesovaScreen({ session, onSessionExpired }) {
   const { token, user } = session;
   const coordenacao = COORDENACAO.includes(user.role);
   const [lista, setLista] = useState(null);
@@ -124,7 +124,7 @@ export function DesovaScreen({ session, onBack, onSessionExpired }) {
 
   return (
     <>
-      <Cabecalho titulo={desova ? desova.conteiner : 'Desova'} onSair={() => { pedido.current += 1; onBack(); }}
+      <Cabecalho titulo={desova ? desova.conteiner : 'Desova'}
         subtitulo={desova && <>{desova.doca ?? 'Sem doca'} <SeloStatus status={desova.status} /></>}>
         {desova && (
           <nav className="dsv-etapas" aria-label="Etapas da desova">
@@ -134,7 +134,7 @@ export function DesovaScreen({ session, onBack, onSessionExpired }) {
           </nav>
         )}
       </Cabecalho>
-      <main className="usr-page dsv">
+      <main className={`usr-page dsv${desova ? '' : ' dsv--fila'}`}>
       {!desova && <ListaDesovas lista={lista} filtro={filtro} onFiltro={setFiltro} onAbrir={abrir} onBuscarFinalizado={buscarFinalizado}
         pendencias={<LotesPendentes token={token} coordenacao={coordenacao} onAbrir={abrir} onErro={falhou} onOk={avisar} />} />}
       {desova && etapa === 'bls' && <EtapaBls {...comum} onAvancar={() => setEtapa(desova.lacreRompidoEm ? 'conferencia' : 'lacre')} />}

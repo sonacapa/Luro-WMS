@@ -3,6 +3,7 @@ import { AvisoCentral } from '../components/Dialogo.jsx';
 import { useState } from 'react';
 import { login as requestLogin } from '../api/client.js';
 import { LuRoLogo } from '../components/LuRoLogo.jsx';
+import { TrocarSenhaScreen } from './TrocarSenhaScreen.jsx';
 
 const LOGIN_MAX_LENGTH = 40;
 const PASSWORD_MAX_LENGTH = 256;
@@ -12,6 +13,7 @@ export function LoginScreen({ onSignedIn }) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [vencida, setVencida] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const canSubmit = loginName.trim() !== '' && password !== '' && !isSubmitting;
@@ -26,12 +28,15 @@ export function LoginScreen({ onSignedIn }) {
       const session = await requestLogin({ login: loginName.trim().toLowerCase(), password });
       onSignedIn(session);
     } catch (error) {
+      if (error.code === 'PASSWORD_EXPIRED') { setVencida({ login: loginName.trim().toLowerCase(), senhaAtual: password }); setPassword(''); return; }
       setErrorMessage(error.message);
       setPassword('');
     } finally {
       setIsSubmitting(false);
     }
   }
+
+  if (vencida) return <TrocarSenhaScreen vencida={vencida} obrigatoria onEntrou={onSignedIn} onCancel={() => setVencida(null)} />;
 
   return (
     <main className="login-page">

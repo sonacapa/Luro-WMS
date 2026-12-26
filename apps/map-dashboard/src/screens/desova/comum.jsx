@@ -6,7 +6,7 @@ import { reduzirFoto, tamanhoDoTipo } from '../../utils/foto.js';
 import '../../styles/dialogo.css';
 
 export const STATUS = {
-  AGUARDANDO_LACRE: 'Aguardando lacre', LACRE_DIVERGENTE: 'Lacre divergente', EM_ANDAMENTO: 'Em andamento', FECHADA: 'Fechada',
+  AGUARDANDO_LACRE: 'Aguardando lacre', LACRE_DIVERGENTE: 'Lacre não confere', EM_ANDAMENTO: 'Em andamento', FECHADA: 'Fechada',
 };
 export const COORDENACAO = ['COORDENADOR', 'ADMIN'];
 
@@ -16,8 +16,8 @@ export const kg = (n) => (n ? `${n.toLocaleString('pt-BR')} kg` : null);
 export const faltaEtiquetar = (l) => Math.max(l.declarado - l.faltas - l.etiquetado, 0);
 
 export function SeloStatus({ status }) {
-  const classe = { LACRE_DIVERGENTE: 'usr-badge--pendente', FECHADA: 'usr-badge--inativo' }[status] ?? 'usr-badge--ativo';
-  return <span className={`usr-badge ${classe}`}>{STATUS[status] ?? status}</span>;
+  const tom = { LACRE_DIVERGENTE: 'erro', EM_ANDAMENTO: 'andamento', FECHADA: 'ok' }[status] ?? 'neutro';
+  return <span className={`selo selo--${tom}`}>{STATUS[status] ?? status}</span>;
 }
 
 export function Campo({ rotulo, className = '', children, ...props }) {

@@ -1,16 +1,16 @@
 /* Modo TV. Na parede (paisagem larga) tudo cresce junto com a tela: --u vale 1px em 1920x1080. Em tablet e celular o tamanho é fixo e a lista rola. */
-.tv { --u: min(100vw / 1920, 100vh / 1080); box-sizing: border-box; height: 100vh; display: grid; grid-template-rows: calc(80 * var(--u)) calc(232 * var(--u)) minmax(0, 1fr) calc(36 * var(--u)); gap: calc(20 * var(--u)); padding: calc(30 * var(--u)) calc(40 * var(--u)) calc(22 * var(--u)); background: #f6f5fb; color: var(--navy); overflow: hidden; }
+.tv { --u: min(100vw / 1920, 100vh / 1080); box-sizing: border-box; height: 100vh; display: grid; grid-template-rows: calc(80 * var(--u)) calc(232 * var(--u)) minmax(0, 1fr) calc(36 * var(--u)); gap: calc(20 * var(--u)); padding: calc(30 * var(--u)) calc(40 * var(--u)) calc(22 * var(--u)); background: #fafafc; color: var(--navy); overflow: hidden; }
 .tv p, .tv h1, .tv h2 { margin: 0; }
 .tv button { font: inherit; color: inherit; cursor: pointer; }
 .tv--espera { display: grid; grid-template-rows: none; place-content: center; justify-items: center; font-size: 1.5rem; }
 .tv--espera button { min-height: 48px; padding: 0 1rem; border: 1px solid var(--border-control); border-radius: 12px; background: #fff; }
 .tv--quieto { cursor: none; }
 
-.tv-cor--concluido { background: #166534; }
-.tv-cor--operacao { background: #6655b0; }
+.tv-cor--concluido { background: #1d5637; }
+.tv-cor--operacao { background: #5b84bd; }
 .tv-cor--fila { background: #a39db8; }
-.tv-cor--atencao { background: #b42318; }
-.tv-cor--divergencia { background: #92400e; }
+.tv-cor--atencao { background: #a1352a; }
+.tv-cor--divergencia { background: #74430c; }
 
 /* Topo */
 .tv-topo { display: flex; align-items: center; gap: calc(36 * var(--u)); }
@@ -22,29 +22,29 @@
 .tv-topo__hora { font-size: calc(48 * var(--u)); font-weight: 650; font-variant-numeric: tabular-nums; }
 .tv-abas { display: flex; gap: calc(10 * var(--u)); }
 .tv-abas button { display: flex; align-items: center; gap: calc(10 * var(--u)); min-height: calc(52 * var(--u)); padding: 0 calc(22 * var(--u)); border: 1px solid var(--border); border-radius: 12px; background: #fff; font-size: calc(23 * var(--u)); font-weight: 600; }
-.tv-abas button[aria-current='page'] { background: var(--navy); border-color: var(--navy); color: #fff; }
-.tv-abas b { min-width: calc(36 * var(--u)); padding: 0 calc(8 * var(--u)); box-sizing: border-box; border-radius: 99px; background: #b42318; color: #fff; text-align: center; }
+.tv-abas button[aria-current='page'] { background: var(--acao); border-color: var(--acao-borda); color: var(--acao-texto); }
+.tv-abas b { min-width: calc(36 * var(--u)); padding: 0 calc(8 * var(--u)); box-sizing: border-box; border-radius: 99px; background: #a1352a; color: #fff; text-align: center; }
 
 /* Indicadores */
 .tv-indicadores { display: grid; grid-template-columns: 5fr 3fr 2fr 2fr; gap: calc(20 * var(--u)); min-height: 0; }
 .tv-indicadores > div { display: grid; min-width: 0; }
 .tv-cartao { display: flex; flex-direction: column; align-items: stretch; justify-content: space-between; min-width: 0; box-sizing: border-box; padding: calc(20 * var(--u)) calc(28 * var(--u)); border: 1px solid var(--border-soft); border-radius: calc(22 * var(--u)); background: #fff; box-shadow: var(--sombra); text-align: left; }
 .tv-cartao[aria-pressed='true'] { border-color: var(--navy); box-shadow: inset 0 0 0 1px var(--navy); }
-.tv-cartao__rotulo { display: flex; align-items: center; gap: calc(12 * var(--u)); font-size: calc(26 * var(--u)); font-weight: 500; color: #4a3f73; }
+.tv-cartao__rotulo { display: flex; align-items: center; gap: calc(12 * var(--u)); font-size: calc(26 * var(--u)); font-weight: 500; color: #4b4568; }
 .tv-cartao__rotulo i, .tv-linha__situacao i { flex: none; width: 0.65em; height: 0.65em; border-radius: 3px; }
 .tv-numero { font-size: calc(92 * var(--u)); line-height: 1; font-weight: 600; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
 .tv-numero--menor { font-size: calc(76 * var(--u)); }
 .tv-numero small { font-size: 0.42em; font-weight: 500; letter-spacing: 0; color: var(--muted); }
-.tv-cartao__nota { font-size: calc(24 * var(--u)); line-height: 1.25; color: #4a3f73; }
+.tv-cartao__nota { font-size: calc(24 * var(--u)); line-height: 1.25; color: #4b4568; }
 .tv-alerta .tv-cartao { background: #fdf3f1; border-color: #f3cfc9; }
-.tv-alerta .tv-cartao[aria-pressed='true'] { border-color: #b42318; box-shadow: inset 0 0 0 1px #b42318; }
-.tv-alerta .tv-numero { color: #b42318; }
-.tv-alerta .tv-cartao__nota { color: #8f1c13; font-weight: 600; }
+.tv-alerta .tv-cartao[aria-pressed='true'] { border-color: #a1352a; box-shadow: inset 0 0 0 1px #a1352a; }
+.tv-alerta .tv-numero { color: #a1352a; }
+.tv-alerta .tv-cartao__nota { color: #8f2a20; font-weight: 600; }
 .tv-dia { display: flex; gap: 3px; height: calc(14 * var(--u)); border-radius: 99px; overflow: hidden; background: var(--border-soft); }
 .tv-divergencias { flex: 1; display: grid; align-content: space-evenly; font-size: calc(26 * var(--u)); }
 .tv-divergencias > span { display: flex; justify-content: space-between; align-items: baseline; color: var(--muted); }
 .tv-divergencias b { font-size: calc(36 * var(--u)); }
-.tv-divergencias .tv-divergencias__tem { color: #92400e; font-weight: 600; }
+.tv-divergencias .tv-divergencias__tem { color: #74430c; font-weight: 600; }
 
 /* Lista */
 .tv-lista { --colunas: 13fr 17fr 16fr 10fr 19fr 18fr; --linha: calc(78 * var(--u)); display: flex; flex-direction: column; min-height: 0; padding: calc(16 * var(--u)) calc(28 * var(--u)); border: 1px solid var(--border-soft); border-radius: calc(22 * var(--u)); background: #fff; box-shadow: var(--sombra); }
@@ -59,19 +59,19 @@
 .tv-linha strong { font-size: calc(31 * var(--u)); font-weight: 600; font-variant-numeric: tabular-nums; }
 .tv-linha__hora { font-variant-numeric: tabular-nums; }
 .tv-linha__situacao { display: flex; align-items: center; gap: calc(12 * var(--u)); font-weight: 500; }
-.tv-linha--atencao { background: #fef8f7; box-shadow: inset calc(5 * var(--u)) 0 0 #b42318; }
-.tv-linha--atencao .tv-linha__hora { color: #b42318; font-weight: 600; }
-.tv-linha--perto .tv-linha__hora { color: #92400e; font-weight: 600; }
+.tv-linha--atencao { background: #fef8f7; box-shadow: inset calc(5 * var(--u)) 0 0 #a1352a; }
+.tv-linha--atencao .tv-linha__hora { color: #a1352a; font-weight: 600; }
+.tv-linha--perto .tv-linha__hora { color: #74430c; font-weight: 600; }
 .tv-linha__volumes { display: grid; gap: calc(6 * var(--u)); }
-.tv-barra { display: block; height: calc(8 * var(--u)); border-radius: 99px; background: #e6e1f3; overflow: hidden; }
-.tv-barra > span { display: block; height: 100%; background: #6655b0; }
+.tv-barra { display: block; height: calc(8 * var(--u)); border-radius: 99px; background: #e6e4ee; overflow: hidden; }
+.tv-barra > span { display: block; height: 100%; background: #8478b2; }
 .tv-vazio { display: grid; place-items: center; height: 100%; min-height: 5rem; font-size: calc(36 * var(--u)); color: var(--muted); }
 
 .tv-lista--desovas { --colunas: 18fr 17fr 18fr 11fr 15fr 14fr; }
 
 /* Rodapé */
 .tv-rodape { position: relative; display: flex; justify-content: space-between; align-items: center; font-size: calc(21 * var(--u)); color: var(--muted); }
-.tv-rodape__erro { padding: 0.1em 0.8em; border-radius: 8px; background: #b42318; color: #fff; font-weight: 600; }
+.tv-rodape__erro { padding: 0.1em 0.8em; border-radius: 8px; background: #a1352a; color: #fff; font-weight: 600; }
 .tv-rodape__botoes { display: flex; gap: 0.6rem; }
 .tv-rodape__botoes button { min-height: max(32px, calc(44 * var(--u))); padding: 0 1em; border: 1px solid var(--border-control); border-radius: 10px; background: #fff; color: var(--navy); font-weight: 600; }
 .tv--quieto .tv-rodape__botoes:not(:focus-within) { opacity: 0; }
@@ -109,7 +109,7 @@
   .tv-linha__texto { grid-column: 1 / 3; color: var(--muted); }
   .tv-linha__volumes { grid-column: 3 / -1; grid-template-columns: auto 1fr; align-items: center; gap: 10px; }
   .tv-barra { height: 8px; }
-  .tv-linha--atencao { box-shadow: inset 4px 0 0 #b42318; }
+  .tv-linha--atencao { box-shadow: inset 4px 0 0 #a1352a; }
   .tv-vazio { font-size: 1.1rem; }
   .tv-rodape { font-size: 0.95rem; gap: 12px; }
   .tv-rodape__botoes button { min-height: 48px; }

@@ -6,11 +6,11 @@
   border-radius: 16px;
   background: #fff;
   color: var(--ink);
-  box-shadow: 0 20px 60px rgba(30, 27, 75, 0.25);
+  box-shadow: 0 20px 60px rgba(38, 35, 63, 0.25);
 }
 
 .camera::backdrop {
-  background: rgba(30, 27, 75, 0.55);
+  background: rgba(38, 35, 63, 0.55);
 }
 
 .camera h2 {

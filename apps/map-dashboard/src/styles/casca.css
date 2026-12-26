@@ -1,0 +1,41 @@
+/* Moldura do sistema (components/Casca.jsx): menu lateral de 256 px, ou 72 px recolhido, e barra embaixo no celular. */
+.casca { --barra: 0px; display: flex; min-height: 100vh; min-height: 100dvh; }
+.casca__tela { flex: 1; min-width: 0; }
+.menu { position: sticky; top: 0; z-index: 6; flex: none; display: flex; flex-direction: column; width: 256px; height: 100vh; height: 100dvh; box-sizing: border-box; padding: 14px; background: #fff; border-right: 1px solid var(--border); }
+.menu__marca { flex: none; display: flex; align-items: center; height: 58px; padding-left: 8px; }
+.menu__marca img { display: block; height: auto; }
+.menu__lista { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.menu h2, .folha h2 { margin: 0; padding: 12px 12px 4px; font-size: 0.78rem; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+.menu__item { box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: inherit; font-size: 0.9rem; text-align: left; white-space: nowrap; cursor: pointer; }
+.menu__item .icone { width: 20px; height: 20px; }
+.menu__item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.menu__item small { display: block; font-size: 0.76rem; font-weight: 400; }
+.menu__item:hover { background: var(--bg); color: var(--ink); }
+.menu__item[aria-current='page'] { background: var(--suave); color: var(--blue); font-weight: 600; }
+.menu__fim { flex: none; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.casca--recolhida .menu { width: 72px; }
+.casca--recolhida .menu__marca { padding-left: 7px; }
+.casca--recolhida .menu h2 { height: 9px; padding: 0; margin: 8px 6px 0; border-top: 1px solid var(--border-soft); overflow: hidden; color: transparent; }
+.casca--recolhida .menu section:first-child h2 { border-top-color: transparent; }
+.casca--recolhida .menu__item span { display: none; }
+.barra { display: none; }
+
+@media (max-width: 699px) {
+  .casca { --barra: calc(64px + env(safe-area-inset-bottom)); flex-direction: column; }
+  .casca--dentro { --barra: 0px; }
+  .menu { display: none; }
+  .casca__tela { padding-bottom: var(--barra); }
+  .barra { position: fixed; inset: auto 0 0; z-index: 6; display: flex; gap: 4px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--border); }
+  .casca--dentro .barra { display: none; }
+  .barra button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--muted); font: inherit; font-size: 0.75rem; cursor: pointer; }
+  .barra button[aria-current='page'] { background: var(--suave); color: var(--blue); font-weight: 600; }
+}
+
+/* Menu completo no celular */
+.folha { box-sizing: border-box; width: 100%; max-width: none; max-height: 86vh; max-height: 86dvh; margin: auto 0 0; padding: 8px 12px calc(16px + env(safe-area-inset-bottom)); border: 0; border-radius: 20px 20px 0 0; background: #fff; color: var(--ink); overflow-y: auto; }
+.folha::backdrop { background: rgba(38, 35, 63, 0.4); }
+.folha__topo { position: sticky; top: -8px; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 4px 10px 12px; background: #fff; border-bottom: 1px solid var(--border-soft); }
+.folha__topo small { display: block; color: var(--muted); font-size: 0.85rem; }
+.folha__fechar { min-height: 44px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--suave); color: var(--blue); font: inherit; font-weight: 600; }
+.folha .menu__item { min-height: 50px; font-size: 1rem; color: var(--ink); }
+.folha .menu__item .icone { width: 22px; height: 22px; color: var(--blue); }

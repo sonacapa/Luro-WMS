@@ -10,3 +10,5 @@ export const chamarParaDoca = acao('call-to-dock');
 export const marcarNaoCompareceu = acao('no-show');
 export const fecharAgendamento = acao('close');
 export const reverterAgendamento = acao('revert');
+export const cancelarAgendamento = acao('cancel');
+export const editarAgendamento = (token, codigo, dados) => request(`/appointments/${encodeURIComponent(codigo)}`, { method: 'PATCH', token, body: dados });

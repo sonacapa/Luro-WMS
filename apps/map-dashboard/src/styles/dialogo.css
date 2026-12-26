@@ -1,16 +1,16 @@
 /* Cartão central de aviso e confirmação. Botões grandes: é usado com luva, no coletor. */
-.dlg { box-sizing: border-box; width: min(92vw, 420px); margin: auto; padding: 1.25rem; border: 0; border-top: 8px solid #7a68c4; border-radius: 16px; background: #fff; color: #1e1b4b; text-align: center; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.35); }
-.dlg::backdrop { background: rgba(15, 23, 42, 0.6); }
-.dlg--ok { border-top-color: #15803d; }
-.dlg--erro { border-top-color: #b91c1c; }
+.dlg { box-sizing: border-box; width: min(92vw, 420px); margin: auto; padding: 1.25rem; border: 0; border-top: 8px solid #8478b2; border-radius: 16px; background: #fff; color: #26233f; text-align: center; box-shadow: 0 20px 50px rgba(38, 35, 63, 0.35); }
+.dlg::backdrop { background: rgba(38, 35, 63, 0.6); }
+.dlg--ok { border-top-color: #1f6b43; }
+.dlg--erro { border-top-color: #a1352a; }
 .dlg h2 { margin: 0 0 0.6rem; font-size: 1.35rem; }
-.dlg--ok h2 { color: #15803d; }
-.dlg--erro h2 { color: #b91c1c; }
+.dlg--ok h2 { color: #1f6b43; }
+.dlg--erro h2 { color: #a1352a; }
 .dlg p { margin: 0 0 1.1rem; font-size: 1.05rem; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-line; }
 .dlg__botoes { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.6rem; }
 .dlg__botoes button { min-height: 56px; border-radius: 12px; font: inherit; font-weight: 600; font-size: 1.05rem; cursor: pointer; }
-.dlg__confirmar { border: 0; background: #6655b0; color: #fff; }
-.dlg--ok .dlg__confirmar { background: #15803d; }
-.dlg--erro .dlg__confirmar { background: #b91c1c; }
-.dlg__cancelar { border: 1.5px solid #cfc8e6; background: #fff; color: #1e1b4b; }
-.dlg__botoes button:focus-visible { outline: 3px solid #1e1b4b; outline-offset: 2px; }
+.dlg__confirmar { border: 1px solid #c4bbdf; background: #ddd7ee; color: #352e58; }
+.dlg--ok .dlg__confirmar { border-color: #b5d9c4; background: #e6f4ec; color: #1d5637; }
+.dlg--erro .dlg__confirmar { border-color: #e6bdb8; background: #fbe9e7; color: #8f2a20; }
+.dlg__cancelar { border: 1.5px solid #d9d5e6; background: #fff; color: #26233f; }
+.dlg__botoes button:focus-visible { outline: 3px solid #26233f; outline-offset: 2px; }

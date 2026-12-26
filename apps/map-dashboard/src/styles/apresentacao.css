@@ -89,7 +89,7 @@
   max-height: 100cqh;
   border: 1px solid var(--border);
   border-radius: 10px;
-  box-shadow: 0 2px 4px rgba(45, 39, 83, 0.06), 0 18px 48px rgba(45, 39, 83, 0.12);
+  box-shadow: 0 2px 4px rgba(38, 35, 63, 0.06), 0 18px 48px rgba(38, 35, 63, 0.12);
 }
 
 .apr-nota {

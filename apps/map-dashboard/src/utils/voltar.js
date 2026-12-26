@@ -1,7 +1,13 @@
 // Voltar do sistema. Cada nível aberto dentro de uma tela registra como fechar a si mesmo; o botão do topo e o do aparelho usam a mesma pilha.
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 
 const pilha = [];
+const ouvintes = new Set();
+const avisar = () => ouvintes.forEach((f) => f());
+const assinar = (f) => { ouvintes.add(f); return () => ouvintes.delete(f); };
+
+// Há algo aberto dentro da tela? O cabeçalho só mostra Voltar nesse caso.
+export const useNivelAberto = () => useSyncExternalStore(assinar, () => pilha.length > 0);
 
 // `profundidade` 0 é o primeiro nível da tela (ex.: contêiner aberto); 1 é o que abre dentro dele. Fecha sempre o mais interno.
 export function useVoltar(ativo, voltar, profundidade = 1) {
@@ -11,7 +17,8 @@ export function useVoltar(ativo, voltar, profundidade = 1) {
     if (!ativo) return undefined;
     const nivel = { profundidade, fechar: () => atual.current() };
     pilha.push(nivel);
-    return () => { pilha.splice(pilha.indexOf(nivel), 1); };
+    avisar();
+    return () => { pilha.splice(pilha.indexOf(nivel), 1); avisar(); };
   }, [ativo, profundidade]);
 }
 

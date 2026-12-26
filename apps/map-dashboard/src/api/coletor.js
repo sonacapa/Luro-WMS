@@ -37,4 +37,5 @@ export const transferirLpn = (token, { lpn, origem, destino }, chave) =>
   escrita(token, '/collector/transferencia', { lpn, origem, destino }, chave);
 export const consultarTroca = (token, etiqueta) => request(`/collector/troca-etiqueta/${encodeURIComponent(etiqueta)}`, { token });
 export const trocarEtiqueta = (token, dados) => escrita(token, '/collector/troca-etiqueta', dados);
+export const listaDeSeparacao = (token) => request('/collector/separacao', { token });
 export const separarEtiqueta = (token, { lpn, destino }, chave) => escrita(token, '/collector/separacao', { lpn, destino }, chave);

@@ -2,7 +2,7 @@
 import { Cabecalho } from '../components/Cabecalho.jsx';
 import { AvisoCentral } from '../components/Dialogo.jsx';
 import { useState } from 'react';
-import { ApiError } from '../api/client.js';
+import { ApiError, trocarSenhaVencida } from '../api/client.js';
 import { trocarMinhaSenha } from '../api/usuarios.js';
 import { LuRoLogo } from '../components/LuRoLogo.jsx';
 import '../styles/usuarios.css';
@@ -17,8 +17,9 @@ function validar({ atual, nova, confirmacao }) {
   return '';
 }
 
-export function TrocarSenhaScreen({ token, obrigatoria = false, onDone, onCancel }) {
-  const [campos, setCampos] = useState({ atual: '', nova: '', confirmacao: '' });
+// `vencida`: login e senha que a pessoa acabou de digitar e que o servidor recusou por prazo. Troca sem sessão e já entra.
+export function TrocarSenhaScreen({ token, vencida, obrigatoria = false, onDone, onEntrou, onCancel }) {
+  const [campos, setCampos] = useState({ atual: vencida?.senhaAtual ?? '', nova: '', confirmacao: '' });
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
 
@@ -33,6 +34,7 @@ export function TrocarSenhaScreen({ token, obrigatoria = false, onDone, onCancel
     setEnviando(true);
     setErro('');
     try {
+      if (vencida) { onEntrou(await trocarSenhaVencida({ ...vencida, novaSenha: campos.nova })); return; }
       await trocarMinhaSenha(token, { senhaAtual: campos.atual, novaSenha: campos.nova });
       onDone();
     } catch (error) {
@@ -44,19 +46,21 @@ export function TrocarSenhaScreen({ token, obrigatoria = false, onDone, onCancel
 
   return (
     <>
-    {!obrigatoria && <Cabecalho titulo="Trocar senha" onSair={onCancel} />}
-    <main className="usr-page usr-page--estreita">
+    {!obrigatoria && <Cabecalho titulo="Trocar senha" />}
+    <main className={`usr-page usr-page--estreita${obrigatoria ? ' login-senha' : ''}`}>
       {obrigatoria && <LuRoLogo variant="login" />}
       <form className="usr-card usr-form-troca" onSubmit={enviar} autoComplete="off">
         {obrigatoria && <h1 style={{ margin: 0, fontSize: '1.4rem' }}>Crie a sua senha</h1>}
         {obrigatoria && (
           <p className="usr-aviso usr-aviso--info" role="status">
-            Você entrou com uma senha temporária. Escolha uma senha nova para continuar.
+            {vencida ? 'A sua senha venceu. Crie uma nova para entrar.' : 'Você entrou com uma senha temporária. Escolha uma senha nova para continuar.'}
           </p>
         )}
-        <label className="usr-field">Senha atual
-          <input className="usr-input" type="password" value={campos.atual} onChange={alterar('atual')} autoComplete="current-password" required />
-        </label>
+        {!vencida && (
+          <label className="usr-field">Senha atual
+            <input className="usr-input" type="password" value={campos.atual} onChange={alterar('atual')} autoComplete="current-password" required />
+          </label>
+        )}
         <label className="usr-field">Nova senha (mínimo {MIN_LENGTH} caracteres)
           <input className="usr-input" type="password" value={campos.nova} onChange={alterar('nova')} autoComplete="new-password" required />
         </label>
@@ -68,8 +72,8 @@ export function TrocarSenhaScreen({ token, obrigatoria = false, onDone, onCancel
           <button type="submit" className="usr-btn usr-btn--primario" disabled={enviando}>
             {enviando ? 'Salvando…' : 'Salvar nova senha'}
           </button>
-          {!obrigatoria && onCancel && (
-            <button type="button" className="usr-btn usr-btn--secundario" onClick={onCancel}>Cancelar</button>
+          {(!obrigatoria || vencida) && onCancel && (
+            <button type="button" className="usr-btn usr-btn--secundario" onClick={onCancel}>{vencida ? 'Voltar ao login' : 'Cancelar'}</button>
           )}
         </div>
       </form>

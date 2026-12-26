@@ -10,7 +10,7 @@ import {
 import { criarVista3D } from './vista3d.js';
 import { gerarCsv } from './relatorio.js';
 import {
-  agruparLotes, buscarCargas, casaFiltro, cargaDaPosicao, corDoFiltro, corDoRegime, rotuloPosicao,
+  agruparLotes, buscarCargas, casaFiltro, cargaDaPosicao, corDaSituacao, corDoFiltro, rotuloPosicao,
   indexarOcupacao, resumoOcupacaoCompleto,
 } from './estoque.js';
 
@@ -22,7 +22,7 @@ const ZOOM_MIN = 0.5; // permite ver o armazém inteiro (10 mil posições)
 const ZOOM_MAX = 200;
 const STREET_HIT_PAD_M = 0.3;
 const SAVE_DELAY_MS = 300;
-const COR_PRATELEIRA = '#7a68c4';
+const COR_PRATELEIRA = '#a49bc6';
 const TOOL_KEYS = { v: 'selecionar', u: 'rua', p: 'prateleira' };
 
 const $ = (id) => document.getElementById(id);
@@ -217,14 +217,14 @@ function desenharRua(rua) {
   ctx.save();
   ctx.lineCap = 'butt';
   if (selecionada) {
-    ctx.strokeStyle = '#f59e0b';
+    ctx.strokeStyle = '#d9a53c';
     ctx.lineWidth = larguraPx + 4;
     ctx.beginPath();
     ctx.moveTo(ax, ay);
     ctx.lineTo(bx, by);
     ctx.stroke();
   }
-  ctx.strokeStyle = '#d1d5db';
+  ctx.strokeStyle = '#ebe9f2';
   ctx.lineWidth = larguraPx;
   ctx.beginPath();
   ctx.moveTo(ax, ay);
@@ -252,17 +252,19 @@ function desenharRua(rua) {
   if (larguraPx >= 14) {
     ctx.fillStyle = 'rgba(255,255,255,0.92)';
     ctx.fillRect(-largura / 2, -10, largura, 20);
-    ctx.fillStyle = '#2d2753';
+    ctx.fillStyle = '#26233f';
     ctx.fillText(rua.nome, 0, 0);
   }
   ctx.restore();
 }
 
-// Cor de uma coluna de posições conforme o filtro. Com "todas", a cor é a do regime.
+// Cor de uma coluna de posições conforme o filtro. Com "todas", a cor é a da situação.
 function corDaCelula(cargas) {
   if (estado.filtro === 'todas') {
-    const carga = cargas.find((c) => c !== null);
-    return carga ? corDoRegime(carga.regime) : null;
+    // Uma célula junta todos os níveis: aparece o que mais importa (retida, agendada, DTA e, por último, só ocupada).
+    const ocupadas = cargas.filter((c) => c !== null);
+    const carga = ['retida', 'agendada', 'dta'].map((f) => ocupadas.find((c) => casaFiltro(c, f))).find(Boolean) ?? ocupadas[0];
+    return carga ? corDaSituacao(carga) : null;
   }
   if (estado.filtro === 'livre') return cargas.every((c) => c === null) ? corDoFiltro('livre') : null;
   return cargas.some((c) => casaFiltro(c, estado.filtro)) ? corDoFiltro(estado.filtro) : null;
@@ -316,7 +318,7 @@ function desenharMarcaHover() {
     ctx.closePath();
     ctx.fillStyle = 'rgba(143, 128, 208, 0.35)';
     ctx.fill();
-    ctx.strokeStyle = '#6655b0';
+    ctx.strokeStyle = '#4b4275';
     ctx.lineWidth = 2.5;
     ctx.stroke();
   } else {
@@ -352,7 +354,7 @@ function desenharCargasDaPrateleira(shelf) {
       ctx.fill();
     }
     if (destacada) {
-      ctx.strokeStyle = '#f59e0b';
+      ctx.strokeStyle = '#d9a53c';
       ctx.lineWidth = 2.5;
       ctx.stroke();
     }
@@ -367,15 +369,15 @@ function desenharArea(area) {
   ctx.beginPath();
   cantos.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
   ctx.closePath();
-  ctx.fillStyle = 'rgba(122, 104, 196, 0.12)';
+  ctx.fillStyle = 'rgba(132, 120, 178, 0.12)';
   ctx.fill();
-  ctx.strokeStyle = '#7a68c4';
+  ctx.strokeStyle = '#8478b2';
   ctx.lineWidth = 2;
   ctx.setLineDash([8, 4]);
   ctx.stroke();
   ctx.setLineDash([]);
   const [cx, cy] = paraTela(area.x + area.largura / 2, area.y + area.profundidade / 2);
-  ctx.fillStyle = '#54489a';
+  ctx.fillStyle = '#4b4275';
   ctx.font = '600 13px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -395,12 +397,12 @@ function desenharPrateleira(shelf) {
   ctx.fillStyle = COR_PRATELEIRA;
   ctx.fill();
   ctx.globalAlpha = 1;
-  ctx.strokeStyle = selecionada ? '#f59e0b' : '#54489a';
+  ctx.strokeStyle = selecionada ? '#d9a53c' : '#4b4275';
   ctx.lineWidth = selecionada ? 3 : 1;
   ctx.stroke();
 
   // Divisórias entre as posições.
-  ctx.strokeStyle = '#1e3a8a';
+  ctx.strokeStyle = '#8f89a8';
   ctx.lineWidth = 1.5;
   for (let k = 1; k < shelf.posicoes; k += 1) {
     const [lx] = [k * shelf.larguraPosicao];
@@ -418,7 +420,7 @@ function desenharPrateleira(shelf) {
   const [cx, cy] = paraTela(...shelfCenter(shelf));
   // Nome só quando a prateleira é grossa o bastante na tela para caber o texto.
   if (estado.camera.zoom * shelf.larguraPosicao >= 18) {
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.fillStyle = '#26233f';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = `600 ${Math.max(8, Math.min(11, estado.camera.zoom * 0.22))}px sans-serif`;
@@ -457,7 +459,7 @@ function desenhar() {
     const [ax, ay] = paraTela(r.x1, r.y1);
     const [bx, by] = paraTela(r.x2, r.y2);
     ctx.setLineDash([6, 5]);
-    ctx.strokeStyle = '#b8aee0';
+    ctx.strokeStyle = '#a9a0c8';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(ax, ay);
@@ -468,7 +470,7 @@ function desenhar() {
   desenharMarcaHover();
   if (estado.cursor && estado.ferramenta !== 'selecionar') {
     const [cx, cy] = paraTela(estado.cursor.x, estado.cursor.y);
-    ctx.strokeStyle = '#b8aee0';
+    ctx.strokeStyle = '#a9a0c8';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(cx - 10, cy);
@@ -948,9 +950,10 @@ function alternarModo(modo) {
           atualizarTudo();
         },
       });
+      // Primeiro aparece (e ganha tamanho), depois enquadra: a proporção da tela entra na conta.
+      estado.vista.mostrar();
       estado.vista.enquadrarInicial(estado.layout);
-    }
-    estado.vista.mostrar();
+    } else estado.vista.mostrar();
     estado.vista.atualizar(estado.layout, estado.selecao, estado.indiceEstoque, estado.filtro);
   } else {
     if (estado.vista) estado.vista.esconder();
@@ -1312,14 +1315,14 @@ async function carregarEstoque() {
 function confirmarNoCentro(texto) {
   return new Promise((resolver) => {
     const dialogo = document.createElement('dialog');
-    dialogo.style.cssText = 'max-width:420px;padding:1.25rem;border:0;border-top:8px solid #7a68c4;border-radius:16px;text-align:center;font:inherit;color:#1e1b4b;background:#fff';
+    dialogo.style.cssText = 'max-width:420px;padding:1.25rem;border:0;border-top:8px solid #8478b2;border-radius:16px;text-align:center;font:inherit;color:#26233f;background:#fff';
     const mensagem = document.createElement('p');
     mensagem.textContent = texto;
     const botao = (rotulo, resposta) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = rotulo;
-      b.style.cssText = `min-height:48px;margin:0 .3rem;padding:0 1.2rem;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;border:1.5px solid #6655b0;${resposta ? 'background:#6655b0;color:#fff' : 'background:#fff;color:#1e1b4b'}`;
+      b.style.cssText = `min-height:48px;margin:0 .3rem;padding:0 1.2rem;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;border:1px solid #c4bbdf;${resposta ? 'background:#ddd7ee;color:#352e58' : 'background:#fff;color:#26233f'}`;
       b.addEventListener('click', () => dialogo.close(resposta ? 'sim' : ''));
       return b;
     };
