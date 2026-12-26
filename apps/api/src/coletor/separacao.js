@@ -4,7 +4,7 @@ import { pool } from '../db.js';
 import { inTransaction } from '../layout/service.js';
 import { AGENDA_ATIVA_SQL } from './agendaAtiva.js';
 import {
-  CODIGO_CURTO_SQL, REGIMES_ALFANDEGADOS, auditar, guardarResultado, negado, permitido, posicaoOcupada, posicaoPorCodigo,
+  CODIGO_CURTO_SQL, REGIMES_ALFANDEGADOS, auditar, guardarResultado, negado, permitido, posicaoPorCodigo, recusaDaPosicao,
   resultadoGuardado, unidadePorLpn, zonaAlfandegada,
 } from './service.js';
 import { unidadeEmLotePendente } from '../desova/pendencias.js';
@@ -105,7 +105,8 @@ async function validarSeparacao(client, lpnBipado, destinoBipado) {
   if (!(await estaNaSeparacao(client, posicao.id))) {
     return negado('DESTINO_NAO_E_SEPARACAO', 'destino', 'O destino precisa ser uma posição da área de separação.');
   }
-  if (await posicaoOcupada(client, posicao.id, unidade.lote)) return negado('DESTINO_OCUPADO', 'destino', 'Esta posição já tem carga de outro lote.');
+  const recusa = await recusaDaPosicao(client, posicao.id, unidade.lote);
+  if (recusa) return recusa;
   if (REGIMES_ALFANDEGADOS.includes(unidade.regime) && !(await zonaAlfandegada(client, posicao.id))) {
     return negado('REGIME_EXIGE_ZONA_ALFANDEGADA', 'destino', 'Carga alfandegada só pode ficar em área alfandegada.');
   }

@@ -28,6 +28,39 @@ export function assertEditorLayout(data) {
   if (data.zonas !== undefined && !Array.isArray(data.zonas)) {
     throw invalid('"zonas" precisa ser uma lista.');
   }
+  conferirItens(data);
+}
+
+// Limites das colunas do banco e do que o mapa aguenta mostrar.
+const LIMITES = { codigo: 24, posicoes: 120, niveis: 20, metros: 20, lugar: 99999, total: 12000 };
+const inteiroAte = (v, max) => Number.isInteger(v) && v >= 1 && v <= max;
+const medida = (v) => typeof v === 'number' && v >= 0.01 && v <= LIMITES.metros;
+const lugar = (v) => typeof v === 'number' && Math.abs(v) <= LIMITES.lugar;
+
+function conferirItens(data) {
+  const conferir = (itens, oque, regras) => {
+    const ids = new Set();
+    for (const item of itens) {
+      if (!item || typeof item !== 'object') throw invalid(`Há ${oque} fora do formato.`);
+      const nome = String(item.nome ?? 'sem nome').slice(0, 60);
+      if (typeof item.nome !== 'string' || !codeFromName(item.nome)) throw invalid(`Há ${oque} sem nome.`);
+      if (codeFromName(item.nome).length > LIMITES.codigo) throw invalid(`O nome ${nome} é comprido demais. Use até ${LIMITES.codigo} letras e números.`);
+      if (item.id === undefined || ids.has(item.id)) throw invalid(`Há ${oque} com identificação repetida: ${nome}.`);
+      ids.add(item.id);
+      const errada = regras.find(([certa]) => !certa(item));
+      if (errada) throw invalid(`${nome}: ${errada[1]}.`);
+    }
+  };
+  if ((data.zonas ?? []).some((z) => !z || typeof z.zoneCode !== 'string' || !z.zoneCode || z.zoneCode.length > LIMITES.codigo)) throw invalid('Há zona fora do formato.');
+  conferir(data.ruas, 'corredor', [[(r) => lugar(r.x1) && lugar(r.y1), 'o lugar no mapa não é válido']]);
+  conferir(data.prateleiras, 'prateleira', [
+    [(p) => inteiroAte(p.posicoes, LIMITES.posicoes), `use de 1 a ${LIMITES.posicoes} posições por nível`],
+    [(p) => inteiroAte(p.niveis, LIMITES.niveis), `use de 1 a ${LIMITES.niveis} níveis`],
+    [(p) => medida(p.larguraPosicao) && medida(p.profundidade) && medida(p.alturaNivel), `as medidas precisam ir até ${LIMITES.metros} metros`],
+    [(p) => lugar(p.x) && lugar(p.y) && typeof p.rotacao === 'number' && Math.abs(p.rotacao) <= 360, 'o lugar no mapa não é válido'],
+  ]);
+  const total = data.prateleiras.reduce((s, p) => s + p.posicoes * p.niveis, 0);
+  if (total > LIMITES.total) throw invalid(`O armazém teria ${total} posições. O limite é ${LIMITES.total}.`);
 }
 
 export async function ensureZones(client, zonas) {
@@ -70,6 +103,35 @@ export async function ensureStreet(client, rua, zoneId) {
   return { id: rows[0].id, streetCode, criada: false };
 }
 
+// Cria as posições que faltam na prateleira. O endereço é único no banco: se uma posição desativada (de um corredor que saiu e voltou,
+// talvez em outra zona) já tem este endereço, ela passa para a prateleira nova com o histórico dela.
+export async function gerarPosicoes(client, rackId) {
+  const { rowCount: herdadas } = await client.query(
+    `UPDATE warehouse_slots s SET rack_id = nova.id, is_active = s.level_no <= nova.levels_count AND s.position_no <= nova.positions_per_level
+     FROM warehouse_racks nova JOIN warehouse_streets rua ON rua.id = nova.street_id
+     WHERE nova.id = $1 AND s.rack_id <> nova.id AND NOT s.is_active
+       AND s.street_code = rua.street_code AND s.slot_code LIKE rua.street_code || '-' || nova.rack_code || '-N%'`,
+    [rackId],
+  );
+  const { rows } = await client.query('SELECT fn_generate_rack_positions($1) AS total', [rackId]);
+  await client.query(
+    `UPDATE warehouse_slots s
+     SET is_active = TRUE, zone_id = z.id, zone_code = z.zone_code, pos_y = r.pos_y,
+         pos_x = r.pos_x + (s.position_no - 1) * (r.width_m / r.positions_per_level),
+         pos_z = (s.level_no - 1) * (r.height_m / r.levels_count)
+     FROM warehouse_racks r JOIN warehouse_streets st ON st.id = r.street_id JOIN warehouse_zones z ON z.id = st.zone_id
+     WHERE s.rack_id = $1 AND r.id = $1 AND s.level_no <= r.levels_count AND s.position_no <= r.positions_per_level`,
+    [rackId],
+  );
+  const { rows: [conta] } = await client.query(
+    `SELECT r.rack_code, r.levels_count * r.positions_per_level AS esperadas, (SELECT COUNT(*) FROM warehouse_slots s WHERE s.rack_id = r.id AND s.is_active)::int AS prontas
+     FROM warehouse_racks r WHERE r.id = $1`, [rackId]);
+  if (conta.prontas !== conta.esperadas) {
+    throw new DomainError({ status: 409, code: 'ENDERECO_EM_USO', title: `Já existe no armazém outro corredor com este nome e a prateleira ${conta.rack_code}. Use outro nome.` });
+  }
+  return Number(rows[0].total) + herdadas;
+}
+
 // Prateleira do editor -> rack com posições. Devolve { criado, posicoes }.
 export async function importShelf(client, shelf, street) {
   const rackCode = codeFromName(shelf.nome);
@@ -87,8 +149,7 @@ export async function importShelf(client, shelf, street) {
     [street.id, rackCode, shelf.niveis, shelf.posicoes, shelf.x, shelf.y, shelf.rotacao,
      shelf.posicoes * shelf.larguraPosicao, shelf.profundidade, shelf.niveis * shelf.alturaNivel],
   );
-  const { rows: generated } = await client.query('SELECT fn_generate_rack_positions($1) AS total', [rows[0].id]);
-  return { criado: true, posicoes: Number(generated[0].total) };
+  return { criado: true, posicoes: await gerarPosicoes(client, rows[0].id) };
 }
 
 export async function importEditorLayout(data, actor) {

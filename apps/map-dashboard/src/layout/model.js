@@ -92,6 +92,7 @@ function checkShelf(shelf, index, streetIds, errors) {
   checkNumber(shelf.y, `${label} (y)`, errors);
   checkNumber(shelf.rotacao, `${label} (rotação)`, errors);
   checkNumber(shelf.larguraPosicao, `${label} (largura da posição)`, errors, { min: 0, exclusiveMin: true });
+  checkNumber(shelf.alturaNivel, `${label} (altura do nível)`, errors, { min: 0, exclusiveMin: true });
   checkNumber(shelf.profundidade, `${label} (profundidade)`, errors, { min: 0, exclusiveMin: true });
   if (shelf.ruaId !== null && !streetIds.has(shelf.ruaId)) {
     errors.push(`${label}: encostada em uma rua que não existe.`);
@@ -107,6 +108,8 @@ export function validateLayout(data) {
     errors.push('O arquivo precisa ter as listas "ruas" e "prateleiras".');
     return { ok: false, errors };
   }
+  if (data.zonas !== undefined && !Array.isArray(data.zonas)) return { ok: false, errors: ['As zonas estão fora do formato.'] };
+  if ([...data.ruas, ...data.prateleiras, ...(data.zonas ?? [])].some((item) => !item || typeof item !== 'object')) return { ok: false, errors: ['Há um item fora do formato.'] };
   data.ruas.forEach((rua, i) => checkStreet(rua, i, errors));
   const streetIds = new Set(data.ruas.map((rua) => rua.id));
   data.prateleiras.forEach((shelf, i) => checkShelf(shelf, i, streetIds, errors));

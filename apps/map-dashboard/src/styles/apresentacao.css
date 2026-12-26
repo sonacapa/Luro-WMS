@@ -3,6 +3,7 @@
   --apr-margem: clamp(20px, 4vw, 80px);
   position: fixed;
   inset: 0;
+  z-index: 40;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto auto;
   background: var(--bg);

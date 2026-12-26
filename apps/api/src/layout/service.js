@@ -4,10 +4,11 @@ import { pool } from '../db.js';
 import { DomainError } from '../http/problem.js';
 
 const DB_ERRORS = {
-  RACK_SOBREPOSTO: { status: 409, code: 'RACK_SOBREPOSTO', title: 'Este rack se sobrepõe a outro no mapa' },
-  RACK_COM_UNIDADE: { status: 409, code: 'RACK_COM_UNIDADE', title: 'Este rack tem unidades e não pode ser alterado' },
+  RACK_SOBREPOSTO: { status: 409, code: 'RACK_SOBREPOSTO', title: 'Duas prateleiras ficaram no mesmo lugar do armazém. Desfaça a última mudança e tente de novo.' },
+  RACK_COM_UNIDADE: { status: 409, code: 'RACK_COM_UNIDADE', title: 'Esta prateleira tem carga e não pode mudar' },
 };
 const UNIQUE_VIOLATION = '23505';
+const FOREIGN_KEY_VIOLATION = '23503';
 const CHECK_VIOLATION = '23514';
 
 // Traduz erros do banco para erros de negócio com código estável.
@@ -18,6 +19,9 @@ export function translateDatabaseError(error) {
   }
   if (error.code === UNIQUE_VIOLATION) {
     return new DomainError({ status: 409, code: 'CODIGO_JA_EXISTE', title: 'Já existe um cadastro com este código' });
+  }
+  if (error.code === FOREIGN_KEY_VIOLATION) {
+    return new DomainError({ status: 409, code: 'REGISTRO_EM_USO', title: 'Há registros ligados a estes dados. Nada foi mudado.' });
   }
   if (error.code === CHECK_VIOLATION) {
     return new DomainError({ status: 400, code: 'DADOS_INVALIDOS', title: 'Dados inválidos', detail: error.message });
@@ -167,9 +171,10 @@ export async function listLayout() {
 }
 
 // Último layout importado do editor (snapshot), para o editor abrir o que está no banco. Null se nunca importou.
+// `numero` diz de qual versão a pessoa partiu. Ele volta em /layout/salvar, para ninguém apagar o que outra pessoa salvou nesse meio-tempo.
 export async function layoutAtual() {
   const { rows } = await pool.query(
-    "SELECT snapshot FROM layout_versions WHERE snapshot ? 'versao' ORDER BY version_no DESC LIMIT 1",
+    "SELECT version_no, snapshot FROM layout_versions WHERE snapshot ? 'versao' ORDER BY version_no DESC LIMIT 1",
   );
-  return rows[0]?.snapshot ?? null;
+  return rows[0] ? { ...rows[0].snapshot, numero: rows[0].version_no } : null;
 }

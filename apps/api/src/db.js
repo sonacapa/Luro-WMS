@@ -10,3 +10,5 @@ export const pool = new pg.Pool({
   max: Number(process.env.LURO_DB_POOL_MAX ?? 10),
   ssl: URL_DE_NUVEM ? { rejectUnauthorized: false } : undefined,
 });
+// Conexão parada que o banco derruba não pode parar a API: o pool abre outra na próxima consulta.
+pool.on('error', (erro) => console.error('Conexão com o banco encerrada:', erro.message));

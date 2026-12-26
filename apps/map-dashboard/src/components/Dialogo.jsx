@@ -44,8 +44,8 @@ export function AvisoCentral({ texto, tom = 'erro', onFechar }) {
 
 let perguntar = null;
 // Substitui o confirm do navegador: `if (!(await confirmar('...'))) return;`
-export function confirmar(texto, titulo = 'Confirmar?') {
-  return new Promise((resolver) => { if (perguntar) perguntar({ texto, titulo, resolver }); else resolver(false); });
+export function confirmar(texto, titulo = 'Confirmar?', rotulo = 'Confirmar') {
+  return new Promise((resolver) => { if (perguntar) perguntar({ texto, titulo, rotulo, resolver }); else resolver(false); });
 }
 
 // Fica uma vez só, na raiz do painel.

@@ -5,7 +5,9 @@ import { after, before, describe, test } from 'node:test';
 import { createApp } from '../src/app.js';
 import { pool } from '../src/db.js';
 import { codeFromName } from '../src/layout/importar.js';
-import { adicionarCorredor, mudarCorredor, removerCorredor } from '../../map-dashboard/src/layout/plano.js';
+import { posicaoPorCodigo, recusaDaPosicao } from '../src/coletor/service.js';
+import { layoutAtual } from '../src/layout/service.js';
+import { adicionarCorredor, mudarCorredor, mudarPrateleira, removerCorredor } from '../../map-dashboard/src/layout/plano.js';
 
 const PASSWORD = 'Teste@Salvar2026';
 const RUN_ID = Date.now().toString(36);
@@ -50,6 +52,20 @@ async function ultimoSnapshot() {
   const { rows } = await pool.query("SELECT snapshot FROM layout_versions WHERE snapshot ? 'versao' ORDER BY version_no DESC LIMIT 1");
   return rows[0]?.snapshot ?? null;
 }
+
+// Tira do banco o que o teste criou, com o movimento que prendia a posição.
+async function limpar(corredores, prateleiras, movimento) {
+  await pool.query('ALTER TABLE unit_movements DISABLE TRIGGER USER').catch(() => {});
+  await pool.query('DELETE FROM unit_movements WHERE id = $1', [movimento]);
+  await pool.query('ALTER TABLE unit_movements ENABLE TRIGGER USER').catch(() => {});
+  await pool.query('DELETE FROM warehouse_slots WHERE street_code = ANY($1)', [corredores.map(codeFromName)]);
+  await pool.query('DELETE FROM warehouse_racks WHERE rack_code = ANY($1)', [prateleiras.map(codeFromName)]);
+  await pool.query('DELETE FROM warehouse_streets WHERE street_code = ANY($1)', [corredores.map(codeFromName)]);
+}
+
+const mover = async (endereco) => (await pool.query(
+  `INSERT INTO unit_movements (unit_id, to_slot_id, movement_type, actor_user)
+   SELECT (SELECT id FROM inventory_units LIMIT 1), id, 'PUTAWAY', 'teste' FROM warehouse_slots WHERE slot_code = $1 RETURNING id`, [endereco])).rows[0].id;
 
 before(async () => {
   await new Promise((resolve) => {
@@ -144,12 +160,7 @@ describe('POST /api/v1/layout/salvar', () => {
     assert.equal((await ativas()).length, 0);
     assert.equal((await doBanco()).length, 1);
 
-    await pool.query('ALTER TABLE unit_movements DISABLE TRIGGER USER').catch(() => {});
-    await pool.query('DELETE FROM unit_movements WHERE id = $1', [mov.id]);
-    await pool.query('ALTER TABLE unit_movements ENABLE TRIGGER USER').catch(() => {});
-    await pool.query('DELETE FROM warehouse_slots WHERE street_code = $1', [codeFromName(nome)]);
-    await pool.query('DELETE FROM warehouse_racks WHERE rack_code = ANY($1)', [nomes.map(codeFromName)]);
-    await pool.query('DELETE FROM warehouse_streets WHERE street_code = $1', [codeFromName(nome)]);
+    await limpar([nome], nomes, mov.id);
   });
 
   test('nome de corredor ou de prateleira repetido não salva (400)', async () => {
@@ -175,6 +186,73 @@ describe('POST /api/v1/layout/salvar', () => {
       const { status, body } = await salvar(token, layout);
       assert.equal(status, 409);
       assert.equal(body.code, 'RACK_COM_UNIDADE');
+    }
+  });
+
+  test('corredor usado que troca de nome, sai e volta em outra zona: código curto vale e nenhuma posição falta', async () => {
+    const token = await signIn(await createUser('ADMIN'));
+    const base = (await ultimoSnapshot()) ?? { versao: 1, zonas: [], ruas: [], prateleiras: [] };
+    const [nome, outro] = [`Volta ${RUN_ID}`, `Novo ${RUN_ID}`];
+    const nomes = [`VA${RUN_ID}`, `VB${RUN_ID}`];
+    const dados = { nome, nomes, lados: 2, vaos: 2, niveis: 2 };
+    const com = adicionarCorredor(base, { ...dados, alfandegado: false });
+    const id = com.ruas.at(-1).id;
+    assert.equal((await salvar(token, com)).status, 201);
+    const curto = `${codeFromName(nomes[0])}-0101`;
+    const mov = await mover((await posicaoPorCodigo(pool, curto)).slot_code);
+    const antiga = await posicaoPorCodigo(pool, curto);
+
+    assert.equal((await salvar(token, mudarCorredor(com, id, { nome: outro }))).status, 201);
+    const agora = await posicaoPorCodigo(pool, curto);
+    assert.equal(agora.slot_code, `${codeFromName(outro)}-${codeFromName(nomes[0])}-N01-P01`);
+    assert.equal(agora.is_active, true);
+    assert.equal((await recusaDaPosicao(pool, antiga.id, 'X')).motivo, 'DESTINO_INVALIDO');
+    assert.equal(await recusaDaPosicao(pool, agora.id, 'X'), null);
+
+    // Mesmo nome de antes, agora alfandegado: a posição com histórico volta junto.
+    assert.equal((await salvar(token, adicionarCorredor(base, { ...dados, alfandegado: true }))).status, 201);
+    const { rows: [conta] } = await pool.query(
+      `SELECT COUNT(*)::int AS total, bool_and(z.is_bonded) AS alfandegado FROM warehouse_slots s JOIN warehouse_zones z ON z.id = s.zone_id
+       WHERE s.is_active AND s.street_code = $1`, [codeFromName(nome)]);
+    assert.deepEqual(conta, { total: 16, alfandegado: true });
+    assert.equal((await posicaoPorCodigo(pool, curto)).id, antiga.id);
+
+    assert.equal((await salvar(token, base)).status, 201);
+    await limpar([nome, outro], nomes, mov);
+  });
+
+  test('duas prateleiras trocam de nome entre si', async () => {
+    const token = await signIn(await createUser('ADMIN'));
+    const base = (await ultimoSnapshot()) ?? { versao: 1, zonas: [], ruas: [], prateleiras: [] };
+    const nomes = [`TX${RUN_ID}`, `TY${RUN_ID}`];
+    const com = adicionarCorredor(base, { nome: `Troca ${RUN_ID}`, nomes, alfandegado: true, lados: 2, vaos: 1, niveis: 1 });
+    assert.equal((await salvar(token, com)).status, 201);
+    const [a, b] = com.prateleiras.slice(-2);
+    const { status, body } = await salvar(token, mudarPrateleira(mudarPrateleira(com, a.id, b.nome), b.id, a.nome));
+    assert.equal(status, 201, JSON.stringify(body));
+    assert.equal((await salvar(token, base)).status, 201);
+  });
+
+  test('quem abriu uma versão antiga não apaga o que outra pessoa salvou (409)', async () => {
+    const token = await signIn(await createUser('ADMIN'));
+    const aberto = await layoutAtual();
+    if (!aberto) return;
+    assert.equal((await salvar(token, aberto)).status, 201);
+    const { status, body } = await salvar(token, aberto);
+    assert.equal(status, 409);
+    assert.equal(body.code, 'LAYOUT_MUDOU');
+    assert.equal((await ultimoSnapshot()).numero, undefined);
+  });
+
+  test('dado fora do limite é recusado com explicação, sem erro interno (400)', async () => {
+    const token = await signIn(await createUser('ADMIN'));
+    const bom = adicionarCorredor(null, { nome: 'Corredor X', nomes: ['X'], alfandegado: true, lados: 1, vaos: 1, niveis: 1 });
+    const p = (parte) => ({ ...bom, prateleiras: [{ ...bom.prateleiras[0], ...parte }] });
+    const casos = [p({ alturaNivel: undefined }), p({ posicoes: 2.5 }), p({ niveis: '3' }), p({ x: 1e12 }), p({ larguraPosicao: 1e6 }), p({ nome: 'P'.repeat(25) }),
+      { ...bom, prateleiras: [null] }, { ...bom, ruas: [{ ...bom.ruas[0], nome: 'Corredor de produtos quimicos A1' }] }, { ...bom, ruas: [{ ...bom.ruas[0], x1: undefined }] }, { ...bom, zonas: [null] }];
+    for (const caso of casos) {
+      const { status, body } = await salvar(token, caso);
+      assert.equal(status, 400, JSON.stringify(body));
     }
   });
 });

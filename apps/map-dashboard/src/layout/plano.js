@@ -4,7 +4,7 @@ import { POSICOES_POR_VAO, montarCorredores } from '../utils/mapa.js';
 import { shelfCorners } from './geo.js';
 import { codeFromName, emptyLayout } from './model.js';
 
-export const LIMITES = { vaos: 60, niveis: 20, corredores: 20 };
+export const LIMITES = { vaos: 60, niveis: 20, corredores: 20, letras: 24, letrasPrateleira: 10, posicoes: 12000 };
 export const MEDIDAS = { larguraPosicao: 1.35, profundidade: 1.2, alturaNivel: 1.8, larguraCorredor: 3.6 };
 const ZONAS = {
   true: { zoneCode: 'CORR_ALF', name: 'Corredores alfandegados', isBonded: true },
@@ -33,6 +33,19 @@ export function proximoNome(layout) {
   if (partes.length === 0) return 'Corredor 01';
   const [, palavra, digitos] = partes.reduce((a, b) => (Number(b[2]) >= Number(a[2]) ? b : a));
   return `${palavra}${String(Number(digitos) + 1).padStart(digitos.length, '0')}`;
+}
+
+// Nomes que seguem o que a pessoa escreveu: "Câmara 1", "Câmara 2"… Sem número no fim, começa a contar do 2.
+export function nomesEmSequencia(layout, primeiro, quantos) {
+  const usados = new Set(abrir(layout).ruas.map((r) => codeFromName(r.nome)));
+  const [, palavra, digitos] = /^(.*?)([0-9]*)$/.exec(primeiro.trim());
+  const nomes = [primeiro];
+  usados.add(codeFromName(primeiro));
+  for (let n = (Number(digitos) || 1) + 1; nomes.length < quantos; n += 1) {
+    const nome = digitos ? `${palavra}${String(n).padStart(digitos.length, '0')}` : `${palavra} ${n}`;
+    if (!usados.has(codeFromName(nome))) nomes.push(nome);
+  }
+  return nomes;
 }
 
 // Próximos nomes de prateleira livres: A a Z, depois AA, AB… O nome não se repete no armazém: ele faz parte do código curto da posição.
@@ -79,7 +92,7 @@ export function adicionarCorredor(original, { nome, alfandegado, lados, vaos, ni
 
 export function adicionarVarios(layout, { quantos, nome, ...dados }) {
   let atual = layout;
-  for (let i = 0; i < quantos; i += 1) atual = adicionarCorredor(atual, { ...dados, nome: i === 0 ? nome : undefined });
+  for (const cada of nomesEmSequencia(layout, nome ?? proximoNome(layout), quantos)) atual = adicionarCorredor(atual, { ...dados, nome: cada });
   return atual;
 }
 
@@ -136,12 +149,15 @@ export function problemas(layout) {
       const codigo = codeFromName(nome);
       if (!codigo) lista.push(`Há ${oque} sem nome.`);
       else if (vistos.has(codigo)) lista.push(`O nome ${nome} está repetido em ${oque}.`);
+      if (codigo.length > LIMITES.letras) lista.push(`O nome ${nome} é comprido demais. Use até ${LIMITES.letras} letras e números.`);
       vistos.add(codigo);
     }
   };
   repetidos(layout.ruas, 'corredor');
   repetidos(layout.prateleiras, 'prateleira');
   for (const c of corredoresDoLayout(layout)) if (c.alfandegado === null) lista.push(`Diga se o ${c.nome} é alfandegado.`);
+  const total = layout.prateleiras.reduce((s, p) => s + p.posicoes * p.niveis, 0);
+  if (total > LIMITES.posicoes) lista.push(`O armazém teria ${total.toLocaleString('pt-BR')} posições. O limite é ${LIMITES.posicoes.toLocaleString('pt-BR')}.`);
   return [...new Set(lista)];
 }
 

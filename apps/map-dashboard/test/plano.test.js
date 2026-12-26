@@ -52,6 +52,17 @@ test('problemas: nome repetido e corredor sem zona', () => {
   l.ruas[1].zona = undefined;
   assert.deepEqual(problemas(l), ['O nome corredor 1 está repetido em corredor.', 'O nome A está repetido em prateleira.', 'Diga se o corredor 1 é alfandegado.']);
 });
+test('vários corredores seguem o nome escrito', () => {
+  const nomes = (nome) => adicionarVarios(null, { ...BASE, nome, quantos: 3 }).ruas.map((r) => r.nome);
+  assert.deepEqual(nomes('Câmara 1'), ['Câmara 1', 'Câmara 2', 'Câmara 3']);
+  assert.deepEqual(nomes('Câmara fria'), ['Câmara fria', 'Câmara fria 2', 'Câmara fria 3']);
+  assert.deepEqual(nomes('Rua 09'), ['Rua 09', 'Rua 10', 'Rua 11']);
+});
+test('arquivo estragado não derruba o editor', () => {
+  const bom = adicionarCorredor(null, BASE);
+  const sem = structuredClone(bom); delete sem.prateleiras[0].alturaNivel;
+  for (const ruim of [sem, { ...bom, zonas: 'x' }, { ...bom, prateleiras: [null] }]) assert.equal(validateLayout(ruim).ok, false);
+});
 test('no mapa: posição com carga mantém a carga, e a nova aparece livre', () => {
   const l = adicionarCorredor(null, { ...BASE, vaos: 1, niveis: 1, medidas: MEDIDAS });
   const [c] = corredoresParaOMapa(l, [{ rua: 'CORREDOR01', rack: 'A', nivel: 1, posicao: 2, lpn: 'L1', endereco: 'x' }]);

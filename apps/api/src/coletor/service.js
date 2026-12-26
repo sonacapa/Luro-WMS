@@ -9,7 +9,8 @@ export const RESULTADO_PERMITIDO = 'ALLOW';
 // Regimes que só podem ficar em zona alfandegada (R-03). Mesma lista do trigger do banco.
 export const REGIMES_ALFANDEGADOS = ['DTA', 'IMPORTACAO', 'ENTREPOSTO', 'TRANSBORDO'];
 // Código curto da posição, como no mapa: prateleira + posição (2 dígitos) + nível (2 dígitos). Ex.: A-0102.
-export const CODIGO_CURTO_SQL = "CASE WHEN r.id IS NULL OR (SELECT COUNT(*) FROM warehouse_racks r2 WHERE r2.rack_code = r.rack_code) > 1 THEN s.slot_code ELSE r.rack_code || '-' || (CASE WHEN s.position_no < 10 THEN '0' || s.position_no ELSE s.position_no::text END) || LPAD(s.level_no::text, 2, '0') END";
+// Prateleira que saiu do layout fica desativada por causa do histórico: ela usa o endereço completo e não tira o código curto da que está em uso.
+export const CODIGO_CURTO_SQL = "CASE WHEN r.id IS NULL OR NOT r.is_active OR (SELECT COUNT(*) FROM warehouse_racks r2 WHERE r2.rack_code = r.rack_code AND r2.is_active) > 1 THEN s.slot_code ELSE r.rack_code || '-' || (CASE WHEN s.position_no < 10 THEN '0' || s.position_no ELSE s.position_no::text END) || LPAD(s.level_no::text, 2, '0') END";
 const STATUS_PARA_ENDERECAR = ['DESOVA_PENDENTE', 'DISPONIVEL'];
 const STATUS_PARA_TRANSFERIR = ['DISPONIVEL', 'RESERVADA_CARGA'];
 const RESULTADO_NEGADO = 'DENY';
@@ -87,18 +88,20 @@ export async function auditar(client, entidade, entidadeId, acao, ator, disposit
   );
 }
 
-// Uma posição guarda um lote só, com quantas etiquetas couberem. A trava na posição impede dois coletores de guardar lotes diferentes ao mesmo tempo.
-export async function posicaoOcupada(client, slotId, lote) {
+// Por que a posição não pode receber este lote, ou null se pode. Uma posição guarda um lote só, com quantas etiquetas couberem.
+// A trava na posição impede dois coletores de guardar lotes diferentes ao mesmo tempo, e impede guardar numa posição que o layout acabou de tirar.
+export async function recusaDaPosicao(client, slotId, lote) {
   const { rows: zona } = await client.query(
-    'SELECT z.sem_limite_posicao FROM warehouse_slots s JOIN warehouse_zones z ON z.id = s.zone_id WHERE s.id = $1 FOR NO KEY UPDATE OF s',
+    'SELECT z.sem_limite_posicao, s.is_active FROM warehouse_slots s JOIN warehouse_zones z ON z.id = s.zone_id WHERE s.id = $1 FOR NO KEY UPDATE OF s',
     [slotId],
   );
-  if (zona[0]?.sem_limite_posicao) return false;
+  if (!zona[0]?.is_active) return negado('DESTINO_INVALIDO', 'destino', 'Posição de destino não existe.');
+  if (zona[0].sem_limite_posicao) return null;
   const { rowCount } = await client.query(
     `SELECT 1 FROM inventory_units u WHERE u.current_slot_id = $1 AND ${OCUPA_POSICAO_SQL} AND ($2::text IS NULL OR u.lote_codigo IS DISTINCT FROM $2) LIMIT 1`,
     [slotId, lote ?? null],
   );
-  return rowCount > 0;
+  return rowCount > 0 ? negado('DESTINO_OCUPADO', 'destino', 'Esta posição já tem carga de outro lote.') : null;
 }
 
 // Sugestões de posição: até `limite` posições livres do tipo pedido, na ordem do código.
@@ -235,7 +238,8 @@ async function validarMovimento(client, { lpn, origem, destino }, origemObrigato
   const destinoPosicao = await posicaoPorCodigo(client, destino);
   if (!destinoPosicao || !destinoPosicao.is_active) return negado('DESTINO_INVALIDO', 'destino', 'Posição de destino não existe.');
   if (destinoPosicao.id === unidade.current_slot_id) return negado('MESMO_ENDERECO', 'destino', 'O destino é a própria posição do LPN.');
-  if (await posicaoOcupada(client, destinoPosicao.id, unidade.lote)) return negado('DESTINO_OCUPADO', 'destino', 'Esta posição já tem carga de outro lote.');
+  const recusa = await recusaDaPosicao(client, destinoPosicao.id, unidade.lote);
+  if (recusa) return recusa;
   if (REGIMES_ALFANDEGADOS.includes(unidade.regime) && !(await zonaAlfandegada(client, destinoPosicao.id))) {
     return negado('REGIME_EXIGE_ZONA_ALFANDEGADA', 'destino', 'Carga alfandegada só pode ir para zona alfandegada.');
   }

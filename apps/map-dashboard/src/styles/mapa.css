@@ -11,11 +11,11 @@
 .mp i { flex: none; width: 14px; height: 14px; border-radius: 4px; }
 .mp__quadro { display: grid; grid-template-columns: minmax(0, 1fr) 280px; align-items: start; gap: 20px; }
 .mp__palco, .mp__detalhe { min-width: 0; border: 1px solid var(--border); border-radius: 14px; background: #fff; }
-.mp__palco { overflow: hidden; }
+.mp__palco { overflow: clip; }
 .mp__aviso { margin: 0; padding: 40px 20px; color: var(--muted); text-align: center; }
 .mp__vista { position: relative; }
-.mp__inteiro { position: absolute; right: 14px; bottom: 14px; min-height: 44px; padding: 0 16px; border: 1px solid #a9a4ba; border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: 0.94rem; font-weight: 600; cursor: pointer; }
-.mp2 { display: flex; box-sizing: border-box; height: max(var(--altura), min(calc(100vh - 330px), calc(var(--altura) * 1.8))); overflow: auto; overscroll-behavior-x: contain; touch-action: pan-x pan-y; }
+.mp__inteiro { position: sticky; z-index: 1; float: right; bottom: calc(14px + var(--barra, 0px)); margin: -58px 14px 14px 0; min-height: 44px; padding: 0 16px; border: 1px solid #a9a4ba; border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: 0.94rem; font-weight: 600; cursor: pointer; }
+.mp2 { display: flex; box-sizing: border-box; height: max(var(--altura), min(calc(100vh - 292px), calc(var(--altura) * 2))); overflow: auto; overscroll-behavior-x: contain; touch-action: pan-x pan-y; }
 .mp2--zoom { cursor: grab; }
 .mp2--zoom:active { cursor: grabbing; }
 .mp2 svg { display: block; flex: none; margin: auto; }
@@ -34,6 +34,8 @@
 .mp__legenda i { width: 16px; height: 16px; border: 1px solid #a9a4ba; }
 .mp__legenda small { color: var(--muted); font-size: 0.8125rem; }
 .mp__detalhe { display: grid; gap: 16px; padding: 20px; }
+.mp__detalhe header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.mp__detalhe header button { flex: none; min-height: 44px; margin: -11px -10px -11px 0; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--blue); font: inherit; font-size: 0.94rem; font-weight: 600; cursor: pointer; }
 .mp__detalhe h2 { margin: 0; font-size: 1.0625rem; line-height: 1.3; }
 .mp__detalhe small, .mp__nota { color: var(--muted); font-size: 0.8125rem; }
 .mp__nota { margin: 0; font-size: 0.94rem; }
@@ -52,16 +54,31 @@
 .mp3 canvas { display: block; touch-action: none; cursor: grab; }
 .mp3 canvas:active { cursor: grabbing; }
 .mp3__rua { position: absolute; transform: translate(-100%, -50%); padding-right: 8px; color: var(--muted); font-size: 0.8125rem; font-weight: 500; white-space: nowrap; pointer-events: none; }
+.mp3__rua--toque { pointer-events: auto; cursor: pointer; padding-block: 12px; }
 .mp3__rua--atual { color: var(--ink); font-size: 0.875rem; font-weight: 600; }
 .mp3__marca { position: absolute; width: 0; height: 0; pointer-events: none; }
 .mp3__marca::before { content: ''; position: absolute; left: -1px; bottom: 0; width: 1.6px; height: var(--haste); background: #26233f; }
 .mp3__marca p { position: absolute; bottom: var(--haste); display: grid; margin: 0; padding: 7px 16px; transform: translateX(-50%); border: 1px solid #8f89a8; border-radius: 10px; background: #fff; text-align: center; white-space: nowrap; }
 .mp3__marca b { font-size: 0.875rem; font-weight: 600; }
 .mp3__marca span { color: var(--muted); font-size: 0.8125rem; }
-.mp__palco:fullscreen { display: flex; flex-direction: column; border: 0; border-radius: 0; }
-.mp__palco:fullscreen .mp__vista { flex: 1; min-height: 0; }
-.mp__palco:fullscreen .mp2, .mp__palco:fullscreen .mp3 { height: 100%; }
+.mp__sair { display: none; min-height: 44px; margin-left: auto; padding: 0 16px; border: 1px solid #a9a4ba; border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: 0.94rem; font-weight: 600; cursor: pointer; }
+/* Tela cheia: o mapa ocupa tudo, e a ficha da posição entra ao lado (ou embaixo, em tela estreita) quando há uma escolhida. */
+.mp__quadro:fullscreen { grid-template: minmax(0, 1fr) / minmax(0, 1fr); align-items: stretch; gap: 0; background: #fff; }
+.mp__quadro:fullscreen .mp__palco { display: flex; flex-direction: column; min-height: 0; border: 0; border-radius: 0; }
+.mp__quadro:fullscreen .mp__vista { flex: 1; min-height: 0; }
+.mp__quadro:fullscreen .mp2, .mp__quadro:fullscreen .mp3 { height: 100%; }
+.mp__quadro:fullscreen .mp__sair { display: block; }
+.mp__quadro:fullscreen .mp__detalhe { display: none; align-content: start; overflow-y: auto; border-width: 0 0 0 1px; border-radius: 0; }
+.mp__quadro--aberto:fullscreen { grid-template-columns: minmax(0, 1fr) 300px; }
+.mp__quadro:fullscreen .mp__detalhe--aberto { display: grid; }
 
+/* Com a ficha embaixo do mapa, ela acompanha a tela: a pessoa toca na posição e já vê a carga. */
+@media (max-width: 1099px) {
+  .mp2 { height: var(--altura); }
+  .mp__detalhe--aberto { position: sticky; z-index: 2; bottom: calc(8px + var(--barra, 0px)); max-height: 40vh; overflow-y: auto; box-shadow: 0 -6px 24px rgb(38 35 63 / 12%); }
+  .mp__quadro--aberto:fullscreen { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+  .mp__quadro:fullscreen .mp__detalhe { position: static; border-width: 1px 0 0; }
+}
 @media (max-width: 1099px) { .mp__quadro { grid-template-columns: minmax(0, 1fr); } .mp__detalhe dl { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); } }
 @media (max-width: 699px) {
   .mp { gap: 16px; padding: 4px 16px 20px; }

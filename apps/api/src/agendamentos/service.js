@@ -2,7 +2,7 @@
 import { pool } from '../db.js';
 import { DomainError } from '../http/problem.js';
 import { inTransaction } from '../layout/service.js';
-import { OCUPA_POSICAO_SQL, auditar } from '../coletor/service.js';
+import { OCUPA_POSICAO_SQL, REGIMES_ALFANDEGADOS, auditar } from '../coletor/service.js';
 import { AGENDA_ATIVA_SQL } from '../coletor/agendaAtiva.js';
 import { lotePendente } from '../desova/pendencias.js';
 
@@ -326,11 +326,13 @@ export function reverterAgendamento(codigo, ator) {
     switch (a.status) {
       case 'FINALIZADO':
         para = 'CONFERIDO';
-        // Volta para a posição de onde saiu no carregamento.
+        // Volta para a posição de onde saiu no carregamento, se ela ainda existe no layout e aceita esta carga. Senão volta sem posição.
         await client.query(
           `UPDATE inventory_units u SET status = 'CARREGADA', updated_at = NOW(),
-                  current_slot_id = (SELECT m.from_slot_id FROM unit_movements m WHERE m.unit_id = u.id AND m.movement_type = 'CARGA' ORDER BY m.id DESC LIMIT 1)
-           WHERE u.status = 'EXPEDIDA' AND u.id IN (${itens})`, [a.id]);
+                  current_slot_id = (SELECT s.id FROM warehouse_slots s JOIN warehouse_zones z ON z.id = s.zone_id
+                    WHERE s.is_active AND (z.is_bonded OR NOT (u.customs_regime::text = ANY($2::text[])))
+                      AND s.id = (SELECT m.from_slot_id FROM unit_movements m WHERE m.unit_id = u.id AND m.movement_type = 'CARGA' ORDER BY m.id DESC LIMIT 1))
+           WHERE u.status = 'EXPEDIDA' AND u.id IN (${itens})`, [a.id, REGIMES_ALFANDEGADOS]);
         break;
       case 'CONFERIDO':
         para = 'CARREGANDO';
@@ -339,12 +341,12 @@ export function reverterAgendamento(codigo, ator) {
       case 'CARREGANDO':
         para = a.called_to_dock_at ? 'EM_DOCA' : 'NO_PATIO';
         await client.query('UPDATE appointment_items SET picked_qty = 0, picked_by = NULL, picked_at = NULL WHERE appointment_id = $1', [a.id]);
-        // Se outro lote já ocupou a posição, a etiqueta volta sem endereço e precisa ser separada de novo.
+        // Se outro lote já ocupou a posição, ou ela saiu do layout, a etiqueta volta sem endereço e precisa ser guardada de novo.
         await client.query(
           `UPDATE inventory_units c SET current_slot_id = NULL
            FROM warehouse_slots s JOIN warehouse_zones z ON z.id = s.zone_id
            WHERE s.id = c.current_slot_id AND NOT z.sem_limite_posicao AND c.status = 'CARREGADA' AND c.id IN (${itens})
-             AND EXISTS (SELECT 1 FROM inventory_units u WHERE u.current_slot_id = c.current_slot_id AND u.id <> c.id AND ${OCUPA_POSICAO_SQL} AND u.lote_codigo IS DISTINCT FROM c.lote_codigo)`, [a.id]);
+             AND (NOT s.is_active OR EXISTS (SELECT 1 FROM inventory_units u WHERE u.current_slot_id = c.current_slot_id AND u.id <> c.id AND ${OCUPA_POSICAO_SQL} AND u.lote_codigo IS DISTINCT FROM c.lote_codigo))`, [a.id]);
         await client.query(`UPDATE inventory_units SET status = 'RESERVADA_CARGA', updated_at = NOW() WHERE status = 'CARREGADA' AND id IN (${itens})`, [a.id]);
         await client.query('UPDATE load_appointments SET loading_started_at = NULL, loading_started_by = NULL, loading_finished_at = NULL WHERE id = $1', [a.id]);
         break;

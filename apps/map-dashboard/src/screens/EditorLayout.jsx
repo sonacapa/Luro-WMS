@@ -1,6 +1,6 @@
 // Editar layout (só administrador). O armazém é montado por corredores, no mesmo mapa 2D e 3D da tela Mapa do armazém, em tela cheia.
 // Abre o último layout salvo e grava em /layout/salvar. O servidor é quem decide o que pode mudar: corredor com carga não some nem muda de tamanho.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ApiError, request } from '../api/client.js';
 import { AvisoCentral, confirmar } from '../components/Dialogo.jsx';
 import { LIMITES, MEDIDAS, adicionarVarios, cargasDoCorredor, contarMudancas, corredoresDoLayout, corredoresParaOMapa, medidasDe, mudarCorredor, mudarPrateleira, problemas, proximoNome, removerCorredor, repetirCorredor } from '../layout/plano.js';
@@ -20,20 +20,33 @@ const MAX_NOME = 40;
 const numero = (n) => n.toLocaleString('pt-BR');
 const plural = (n, um, varios) => `${numero(n)} ${n === 1 ? um : varios}`;
 
-function Contador({ rotulo, ajuda, valor, min = 1, max, bloqueado, onMudar }) {
+// `aoVivo`: o desenho acompanha enquanto a pessoa digita. Sem ele, o valor entra ao sair do campo.
+function Contador({ rotulo, ajuda, valor, max, bloqueado, aoVivo = false, onMudar }) {
+  const id = useId();
   const [texto, setTexto] = useState(String(valor));
-  useEffect(() => { setTexto(String(valor)); }, [valor]);
-  const usar = (n) => { const v = Math.min(max, Math.max(min, Math.round(n) || min)); setTexto(String(v)); if (v !== valor) onMudar(v); };
+  const [passou, setPassou] = useState(false);
+  const digitando = useRef(false);
+  useEffect(() => { if (!digitando.current) setTexto(String(valor)); }, [valor]);
+  const usar = (n) => { const v = Math.min(max, Math.max(1, n)); if (v !== valor) onMudar(v); return v; };
+  function digitar(t) {
+    const limpo = t.replace(/[^0-9]/g, '').slice(0, 4);
+    digitando.current = true;
+    setTexto(limpo);
+    setPassou(Number(limpo) > max);
+    if (aoVivo && Number(limpo) >= 1) usar(Number(limpo));
+  }
+  // Campo vazio ou zero volta ao valor que estava.
+  const terminar = () => { digitando.current = false; setTexto(String(Number(texto) >= 1 ? usar(Number(texto)) : valor)); };
+  const passo = (d) => { setPassou(false); setTexto(String(usar(valor + d))); };
   return (
     <div className="ed-campo">
-      <label>{rotulo}
-        <span className="ed-contador">
-          <button type="button" aria-label={`Diminuir ${rotulo.toLowerCase()}`} disabled={bloqueado || valor <= min} onClick={() => usar(valor - 1)}>−</button>
-          <input type="text" inputMode="numeric" value={texto} disabled={bloqueado} onChange={(e) => setTexto(e.target.value.replace(/\D/g, ''))} onBlur={() => usar(Number(texto))} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); usar(Number(texto)); } }} />
-          <button type="button" aria-label={`Aumentar ${rotulo.toLowerCase()}`} disabled={bloqueado || valor >= max} onClick={() => usar(valor + 1)}>+</button>
-        </span>
-      </label>
-      {ajuda && <small>{ajuda}</small>}
+      <label htmlFor={id}>{rotulo}</label>
+      <span className="ed-contador">
+        <button type="button" aria-label={`Diminuir ${rotulo.toLowerCase()}`} disabled={bloqueado || valor <= 1} onClick={() => passo(-1)}>−</button>
+        <input id={id} type="text" inputMode="numeric" autoComplete="off" value={texto} disabled={bloqueado} onFocus={(e) => e.target.select()} onChange={(e) => digitar(e.target.value)} onBlur={terminar} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); terminar(); e.target.select(); } }} />
+        <button type="button" aria-label={`Aumentar ${rotulo.toLowerCase()}`} disabled={bloqueado || valor >= max} onClick={() => passo(1)}>+</button>
+      </span>
+      {passou ? <small className="ed-erro" role="alert">O máximo é {max}.</small> : ajuda && <small>{ajuda}</small>}
     </div>
   );
 }
@@ -47,17 +60,24 @@ function Escolha({ rotulo, opcoes, valor, bloqueado, onMudar }) {
   );
 }
 
-// Só muda o layout quando a pessoa termina de digitar. Nome vazio ou repetido não entra.
-function CampoNome({ rotulo, valor, outros, bloqueado, maximo = MAX_NOME, onMudar }) {
+function erroNoNome(texto, outros, maximo) {
+  const codigo = codeFromName(texto);
+  if (!codigo) return 'Digite um nome.';
+  if (codigo.length > maximo) return `Use até ${maximo} letras e números.`;
+  return outros.includes(codigo) ? 'Já existe este nome no armazém.' : '';
+}
+
+// Só muda o layout quando a pessoa termina de digitar. Nome com erro não entra.
+function CampoNome({ rotulo, valor, outros, bloqueado, maximo = LIMITES.letras, onMudar }) {
+  const id = useId();
   const [texto, setTexto] = useState(valor);
   useEffect(() => { setTexto(valor); }, [valor]);
-  const codigo = codeFromName(texto);
-  const erro = !codigo ? 'Digite um nome.' : outros.includes(codigo) ? 'Já existe este nome no armazém.' : '';
+  const erro = erroNoNome(texto, outros, maximo);
   const terminar = () => { if (erro) setTexto(valor); else if (texto.trim() !== valor) onMudar(texto.trim()); };
   return (
     <div className="ed-campo">
-      <label>{rotulo}<input type="text" maxLength={maximo} value={texto} disabled={bloqueado} aria-invalid={Boolean(erro)} onChange={(e) => setTexto(e.target.value)} onBlur={terminar} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} /></label>
-      {erro && <small className="ed-erro" role="alert">{erro}</small>}
+      <label>{rotulo}<input type="text" autoComplete="off" maxLength={MAX_NOME} value={texto} disabled={bloqueado} aria-invalid={Boolean(erro)} aria-describedby={erro ? id : undefined} onChange={(e) => setTexto(e.target.value)} onBlur={terminar} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); terminar(); } }} /></label>
+      {erro && <small id={id} className="ed-erro" role="alert">{erro}</small>}
     </div>
   );
 }
@@ -69,25 +89,27 @@ function PainelNovo({ form, setForm, nomesUsados, previa, onAdicionar, onFechar 
   const mudar = (parte) => setForm({ ...form, ...parte });
   const novos = corredoresDoLayout(previa).slice(-form.quantos);
   const total = novos.reduce((s, c) => s + c.total, 0);
-  const codigo = codeFromName(form.nome);
-  const erroNome = !codigo ? 'Digite um nome.' : nomesUsados.includes(codigo) ? 'Já existe este nome no armazém.' : '';
+  const cheio = corredoresDoLayout(previa).reduce((s, c) => s + c.total, 0) > LIMITES.posicoes;
+  const erroNome = erroNoNome(form.nome, nomesUsados, LIMITES.letras - (form.quantos > 1 ? 2 : 0));
+  const titulo = useRef(null);
+  useEffect(() => { titulo.current.focus(); }, []);
   const medida = (chave, rotulo) => (
-    <label key={chave}>{rotulo}<input type="number" min="0.3" max="10" step="0.05" value={form.medidas[chave]} onChange={(e) => mudar({ medidas: { ...form.medidas, [chave]: e.target.value } })} /></label>
+    <label key={chave}>{rotulo}<input type="number" min="0.3" max="10" step="0.01" value={form.medidas[chave]} onChange={(e) => mudar({ medidas: { ...form.medidas, [chave]: e.target.value } })} /></label>
   );
   const medidasCertas = Object.values(form.medidas).every((m) => Number(m) >= 0.3 && Number(m) <= 10);
   return (
-    <form onSubmit={(e) => { e.preventDefault(); if (form.alfandegado !== null && !erroNome && medidasCertas) onAdicionar(); }}>
-      <header><h2>Novo corredor</h2><button type="button" className="ed-fechar" onClick={onFechar}>Fechar</button></header>
+    <form noValidate onSubmit={(e) => { e.preventDefault(); if (form.alfandegado !== null && !erroNome && medidasCertas && !cheio) onAdicionar(); }}>
+      <header><h2 ref={titulo} tabIndex={-1}>Novo corredor</h2><button type="button" className="ed-fechar" onClick={onFechar}>Fechar</button></header>
       <div className="ed-painel__corpo">
-        <Contador rotulo="Quantos corredores" valor={form.quantos} max={LIMITES.corredores} onMudar={(quantos) => mudar({ quantos })} />
+        <Contador rotulo="Quantos corredores" valor={form.quantos} max={LIMITES.corredores} aoVivo onMudar={(quantos) => mudar({ quantos })} />
         <div className="ed-campo">
           <label>{form.quantos > 1 ? 'Nome do primeiro' : 'Nome'}<input type="text" maxLength={MAX_NOME} value={form.nome} aria-invalid={Boolean(erroNome)} onChange={(e) => mudar({ nome: e.target.value })} /></label>
-          {erroNome ? <small className="ed-erro" role="alert">{erroNome}</small> : form.quantos > 1 && <small>Os outros seguem o número.</small>}
+          {erroNome ? <small className="ed-erro" role="alert">{erroNome}</small> : form.quantos > 1 && <small>{novos.length > 2 ? `Depois: ${novos[1].nome} até ${novos.at(-1).nome}` : `Depois: ${novos[1]?.nome}`}</small>}
         </div>
         <Escolha rotulo="É alfandegado?" opcoes={SIM_NAO} valor={form.alfandegado} onMudar={(alfandegado) => mudar({ alfandegado })} />
         <Escolha rotulo="Prateleiras" opcoes={[[2, 'Dois lados'], [1, 'Um lado']]} valor={form.lados} onMudar={(lados) => mudar({ lados })} />
-        <Contador rotulo="Vãos por lado" ajuda={vaosEmPosicoes(form.vaos)} valor={form.vaos} max={LIMITES.vaos} onMudar={(vaos) => mudar({ vaos })} />
-        <Contador rotulo="Níveis" valor={form.niveis} max={LIMITES.niveis} onMudar={(niveis) => mudar({ niveis })} />
+        <Contador rotulo="Vãos por lado" ajuda={vaosEmPosicoes(form.vaos)} valor={form.vaos} max={LIMITES.vaos} aoVivo onMudar={(vaos) => mudar({ vaos })} />
+        <Contador rotulo="Níveis" valor={form.niveis} max={LIMITES.niveis} aoVivo onMudar={(niveis) => mudar({ niveis })} />
         <details className="ed-medidas"><summary>Medidas em metros</summary>
           <div>{medida('larguraPosicao', 'Largura da posição')}{medida('profundidade', 'Profundidade')}{medida('alturaNivel', 'Altura do nível')}{medida('larguraCorredor', 'Largura do corredor')}</div>
           {!medidasCertas && <small className="ed-erro" role="alert">Use medidas entre 0,3 e 10 metros.</small>}
@@ -95,8 +117,9 @@ function PainelNovo({ form, setForm, nomesUsados, previa, onAdicionar, onFechar 
       </div>
       <footer>
         <p>{plural(total, 'posição', 'posições')} em {novos.length === 1 ? `${novos[0].nomes.length === 1 ? 'uma prateleira' : 'duas prateleiras'}, ${novos[0].nomes.join(' e ')}` : `${numero(novos.length)} corredores`}</p>
+        {cheio && <small className="ed-erro" role="alert">O armazém passaria de {numero(LIMITES.posicoes)} posições, que é o limite.</small>}
         {form.alfandegado === null && <small>Falta dizer se é alfandegado.</small>}
-        <button type="submit" className="usr-btn usr-btn--primario" disabled={form.alfandegado === null || Boolean(erroNome) || !medidasCertas}>{form.quantos > 1 ? `Adicionar ${form.quantos} corredores` : 'Adicionar corredor'}</button>
+        <button type="submit" className="usr-btn usr-btn--primario" disabled={form.alfandegado === null || Boolean(erroNome) || !medidasCertas || cheio}>{form.quantos > 1 ? `Adicionar ${form.quantos} corredores` : 'Adicionar corredor'}</button>
       </footer>
     </form>
   );
@@ -117,7 +140,7 @@ function PainelCorredor({ c, layout, cargas, nomesUsados, prateleirasUsadas, onM
             <Contador rotulo="Vãos por lado" ajuda={vaosEmPosicoes(c.vaos)} valor={c.vaos} max={LIMITES.vaos} bloqueado={preso} onMudar={(vaos) => onMudar(mudarCorredor(layout, c.id, { vaos }))} />
             <Contador rotulo="Níveis" valor={c.niveis} max={LIMITES.niveis} bloqueado={preso} onMudar={(niveis) => onMudar(mudarCorredor(layout, c.id, { niveis }))} />
             <div className="ed-dupla">
-              {c.prateleiras.map((p, i) => <CampoNome key={p.id} rotulo={c.prateleiras.length > 1 ? `Prateleira ${i + 1}` : 'Prateleira'} maximo={10} valor={p.nome} outros={prateleirasUsadas.filter((n) => n !== codeFromName(p.nome))} bloqueado={preso} onMudar={(nome) => onMudar(mudarPrateleira(layout, p.id, nome))} />)}
+              {c.prateleiras.map((p, i) => <CampoNome key={p.id} rotulo={c.prateleiras.length > 1 ? `Prateleira ${i + 1}` : 'Prateleira'} maximo={LIMITES.letrasPrateleira} valor={p.nome} outros={prateleirasUsadas.filter((n) => n !== codeFromName(p.nome))} bloqueado={preso} onMudar={(nome) => onMudar(mudarPrateleira(layout, p.id, nome))} />)}
             </div>
           </>
         )}
@@ -160,9 +183,13 @@ export function EditorLayout({ session, onSair, onSessionExpired }) {
   const [form, setForm] = useState(null);
   const [em3d, setEm3d] = useState(false);
   const [ocupado, setOcupado] = useState('');
+  const [gravou, setGravou] = useState(false); // Acabou de salvar: a situação diz isso até a próxima mudança.
+  const versao = useRef(0); // Versão do layout que foi aberta. O servidor recusa se outra pessoa salvou depois.
   const [falhou, setFalhou] = useState(false);
   const [aviso, setAviso] = useState(null);
   const arquivo = useRef(null);
+  const topo = useRef(null);
+  const botaoNovo = useRef(null);
 
   const falha = useCallback((e) => {
     if (e instanceof ApiError && e.status === 401) { onSessionExpired(); return; }
@@ -173,8 +200,10 @@ export function EditorLayout({ session, onSair, onSessionExpired }) {
     setFalhou(false);
     try {
       const [atual, mapa] = await Promise.all([request('/layout/atual', { token: session.token }), request('/warehouse/map', { token: session.token })]);
-      const l = atual?.versao ? atual : emptyLayout();
-      setSlots(mapa.slots); setSalvo(l); setLayout(l); setHistorico([]); setPainel(null);
+      const { numero: n, ...desenho } = atual ?? {};
+      const l = desenho.versao ? desenho : emptyLayout();
+      versao.current = n ?? 0;
+      setSlots(mapa.slots); setSalvo(l); setLayout(l); setHistorico([]); setPainel(null); setForm(null); setGravou(false);
     } catch (e) { setFalhou(true); falha(e); }
   }, [session.token, falha]);
   useEffect(() => { carregar(); }, [carregar]);
@@ -190,14 +219,20 @@ export function EditorLayout({ session, onSair, onSessionExpired }) {
     ? adicionarVarios(layout, { ...form, alfandegado: form.alfandegado ?? false, medidas: Object.fromEntries(Object.entries(form.medidas).map(([k, v]) => [k, Number(v) || MEDIDAS[k]])), outros: foraDoDesenho })
     : layout), [layout, painel, form, foraDoDesenho]);
   const noMapa = useMemo(() => corredoresParaOMapa(comNovos, slots), [comNovos, slots]);
+  // No 2D do editor o nome diz quem é alfandegado, que é a regra que mais pesa na hora de guardar carga. No 3D não cabe no celular.
+  const noMapa2d = useMemo(() => {
+    const alfandegados = new Set(corredoresDoLayout(comNovos).filter((c) => c.alfandegado).map((c) => c.codigo));
+    return noMapa.map((c) => (alfandegados.has(c.codigo) ? { ...c, nome: `${c.nome}, alfandegado` } : c));
+  }, [comNovos, noMapa]);
   const escolhido = corredores.find((c) => c.id === painel) ?? null;
   const destaque = useMemo(() => (painel === 'novo' ? corredoresDoLayout(comNovos).slice(corredores.length).map((c) => c.codigo) : escolhido ? [escolhido.codigo] : []), [painel, comNovos, corredores.length, escolhido]);
   const posicoes = corredores.reduce((s, c) => s + c.total, 0);
 
-  const mudar = useCallback((novo) => { setHistorico((h) => [...h.slice(1 - MAX_HISTORICO), layout]); setLayout(novo); }, [layout]);
+  const mudar = useCallback((novo) => { setHistorico((h) => [...h.slice(1 - MAX_HISTORICO), layout]); setLayout(novo); setGravou(false); }, [layout]);
   const desfazer = useCallback(() => {
     if (historico.length === 0) return;
     const anterior = historico.at(-1);
+    setGravou(false);
     setLayout(anterior);
     setHistorico(historico.slice(0, -1));
     setPainel((p) => (p === 'novo' || anterior.ruas.some((r) => r.id === p) ? p : null));
@@ -212,9 +247,28 @@ export function EditorLayout({ session, onSair, onSessionExpired }) {
     return () => window.removeEventListener('keydown', tecla);
   }, [desfazer]);
 
-  const sair = async () => { if (mudancas === 0 || await confirmar('O que você mudou e não salvou será perdido.', 'Sair sem salvar?')) onSair(); };
+  const sair = async () => { if (mudancas === 0 || await confirmar('O que você mudou e não salvou será perdido.', 'Sair sem salvar?', 'Sair sem salvar')) onSair(); };
   useVoltar(true, sair, 0);
-  useVoltar(painel !== null, () => setPainel(null), 1);
+  // O campo em que a pessoa está digitando grava ao perder o foco, antes de o painel fechar.
+  const fecharPainel = useCallback(() => {
+    document.activeElement?.blur?.();
+    setPainel(null);
+    setTimeout(() => { if (document.activeElement === document.body) botaoNovo.current?.focus({ preventScroll: true }); }, 0);
+  }, []);
+  useVoltar(painel !== null, fecharPainel, 1);
+  // O editor cobre a tela: o menu que ficou por baixo não recebe Tab nem toque.
+  useEffect(() => {
+    const deBaixo = document.querySelectorAll('.menu, .topo, .barra');
+    deBaixo.forEach((el) => { el.inert = true; });
+    topo.current.focus();
+    return () => deBaixo.forEach((el) => { el.inert = false; });
+  }, []);
+  useEffect(() => {
+    if (painel === null) return undefined;
+    const esc = (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open], .ed-mais > div')) fecharPainel(); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [painel, fecharPainel]);
   useEffect(() => {
     if (mudancas === 0) return undefined;
     const segurar = (e) => { e.preventDefault(); };
@@ -223,6 +277,8 @@ export function EditorLayout({ session, onSair, onSessionExpired }) {
   }, [mudancas]);
 
   function abrirNovo() {
+    // O que já foi preenchido e não adicionado continua ali.
+    if (form && !corredores.some((c) => c.codigo === codeFromName(form.nome))) { setPainel('novo'); return; }
     const ultimo = corredores.at(-1);
     setForm({ quantos: 1, nome: proximoNome(layout), alfandegado: null, lados: 2, vaos: ultimo?.vaos || 10, niveis: ultimo?.niveis || 4, medidas: ultimo ? medidasDe(layout, ultimo.id) : MEDIDAS });
     setPainel('novo');
@@ -237,9 +293,12 @@ export function EditorLayout({ session, onSair, onSessionExpired }) {
     if (problema) { setAviso({ texto: problema }); return; }
     setOcupado('Salvando…');
     try {
-      await request('/layout/salvar', { method: 'POST', token: session.token, body: layout });
+      const r = await request('/layout/salvar', { method: 'POST', token: session.token, body: { ...layout, numero: versao.current } });
+      versao.current = r.numero;
       setSalvo(layout);
-      setSlots((await request('/warehouse/map', { token: session.token })).slots);
+      setGravou(true);
+      // Já salvou: se só a leitura do mapa falhar, o desenho continua certo com as cargas de antes.
+      await request('/warehouse/map', { token: session.token }).then((m) => setSlots(m.slots)).catch(() => {});
     } catch (e) { falha(e); } finally { setOcupado(''); }
   }
 
@@ -253,10 +312,11 @@ export function EditorLayout({ session, onSair, onSessionExpired }) {
     e.target.value = '';
     if (!f) return;
     try {
-      if (f.size > MAX_ARQUIVO) throw new Error('o arquivo passa de 2 MB');
-      mudar(parseLayout(await f.text()));
+      if (f.size > MAX_ARQUIVO) throw new Error();
+      const { numero: _, ...desenho } = parseLayout(await f.text());
+      mudar(desenho);
       setPainel(null);
-    } catch (erro) { setAviso({ texto: `Não foi possível importar: ${erro.message}` }); }
+    } catch { setAviso({ texto: 'Este arquivo não é um layout do LuRo. Use um arquivo criado em Mais, Exportar arquivo.' }); }
   }
   async function exemplo(caminho, pergunta, titulo, resposta) {
     if (!(await confirmar(pergunta, titulo))) return;
@@ -264,56 +324,57 @@ export function EditorLayout({ session, onSair, onSessionExpired }) {
     try {
       const r = await request(caminho, { method: 'POST', token: session.token });
       await carregar();
-      setAviso({ tom: 'ok', texto: resposta(r) });
+      setAviso(r.motivo ? { texto: `Estoque não gerado: ${r.motivo}.` } : { tom: 'ok', texto: resposta(r) });
     } catch (e) { falha(e); } finally { setOcupado(''); }
   }
   const perde = mudancas > 0 ? ' O que você mudou e não salvou será perdido.' : '';
   const mais = [
     ['Exportar arquivo', exportar],
     ['Importar arquivo', () => arquivo.current.click()],
-    ['Criar armazém de exemplo', () => exemplo('/layout/exemplo', `O exemplo anterior e o estoque dele serão substituídos.${perde}`, 'Criar armazém de exemplo?', (r) => `Armazém criado com ${numero(r.positionsGenerated)} posições.`)],
-    ['Gerar estoque de exemplo', () => exemplo('/warehouse/estoque-exemplo', `Cargas de exemplo entram nas posições livres do armazém.${perde}`, 'Gerar estoque de exemplo?', (r) => (r.motivo ? `Estoque não gerado: ${r.motivo}.` : `Estoque criado com ${numero(r.criadas)} cargas.`))],
-  ];
+    // Dados de exemplo só entram num armazém vazio: nunca no lugar do que é de verdade.
+    salvo.ruas.length === 0 && ['Criar armazém de exemplo', () => exemplo('/layout/exemplo', `Entram 4 corredores prontos, sem carga, para conhecer o sistema.${perde}`, 'Criar armazém de exemplo?', (r) => `Armazém criado com ${numero(r.positionsGenerated)} posições.`)],
+    salvo.ruas.length > 0 && slots.length > 0 && slots.every((x) => x.lpn === null) && ['Gerar estoque de exemplo', () => exemplo('/warehouse/estoque-exemplo', `Cargas de exemplo entram nas posições livres do armazém.${perde}`, 'Gerar estoque de exemplo?', (r) => `Estoque criado com ${numero(r.criadas)} cargas.`)],
+  ].filter(Boolean);
 
-  const situacao = ocupado || (mudancas > 0 ? 'Alterações não salvas' : `${plural(corredores.length, 'corredor', 'corredores')}, ${plural(posicoes, 'posição', 'posições')}`);
-  const atual = destaque[0] ?? '';
+  const situacao = ocupado || (mudancas > 0 ? 'Alterações não salvas' : `${gravou ? 'Layout salvo. ' : ''}${plural(corredores.length, 'corredor', 'corredores')}, ${plural(posicoes, 'posição', 'posições')}`);
   return (
-    <div className="ed">
+    <div className="ed" ref={topo} tabIndex={-1} aria-label="Editar layout" role="region">
       <header className="ed-topo">
         <button type="button" className="usr-btn usr-btn--secundario ed-voltar" onClick={painel === null ? sair : voltarUmNivel}>Voltar</button>
         <div className="ed-titulo"><h1>Editar layout</h1><p role="status" className={mudancas > 0 && !ocupado ? 'ed-pendente' : ''}>{layout ? situacao : 'Carregando…'}</p></div>
         {layout && (
           <div className="ed-acoes">
-            <button type="button" className="usr-btn usr-btn--secundario" aria-pressed={painel === 'novo'} onClick={abrirNovo}>Novo corredor</button>
+            <button ref={botaoNovo} type="button" className="usr-btn usr-btn--secundario" aria-pressed={painel === 'novo'} onClick={abrirNovo}>Novo corredor</button>
             <button type="button" className="usr-btn usr-btn--secundario" disabled={historico.length === 0} onClick={desfazer}>Desfazer</button>
             <button type="button" className="usr-btn usr-btn--secundario" onClick={() => setEm3d(!em3d)}>{em3d ? 'Ver em 2D' : 'Ver em 3D'}</button>
             <Mais itens={mais} />
           </div>
         )}
-        {layout && <button type="button" className="usr-btn usr-btn--primario ed-salvar" disabled={mudancas === 0 || Boolean(ocupado)} onClick={salvar}>Salvar layout</button>}
+        {/* aria-disabled e não disabled: o clique que tira o cursor de um campo já vale para salvar. */}
+        {layout && <button type="button" className="usr-btn usr-btn--primario ed-salvar" aria-disabled={mudancas === 0 || Boolean(ocupado)} onClick={() => { if (mudancas > 0 && !ocupado) salvar(); }}>Salvar layout</button>}
       </header>
       <input ref={arquivo} type="file" accept=".json,application/json" hidden onChange={importar} />
       <div className={`ed-corpo${painel ? ' ed-corpo--painel' : ''}`}>
         <main className="ed-mapa">
           {falhou && <div className="ed-vazio"><p>Não foi possível abrir o layout.</p><button type="button" className="usr-btn usr-btn--secundario" onClick={carregar}>Tentar de novo</button></div>}
-          {layout && noMapa.length === 0 && <div className="ed-vazio"><p>O armazém ainda não tem corredores.</p><button type="button" className="usr-btn usr-btn--primario" onClick={abrirNovo}>Novo corredor</button></div>}
+          {layout && noMapa.length === 0 && painel === null && <div className="ed-vazio"><p>O armazém ainda não tem corredores.</p><button type="button" className="usr-btn usr-btn--primario" onClick={abrirNovo}>Novo corredor</button></div>}
           {noMapa.length > 0 && (em3d
-            ? <Mapa3D corredores={noMapa} atual={atual} onCorredor={escolherNoMapa} />
-            : <Mapa2D corredores={noMapa} destaque={destaque} onCorredor={escolherNoMapa} />)}
+            ? <Mapa3D corredores={noMapa} atual={destaque} onCorredor={escolherNoMapa} />
+            : <Mapa2D corredores={noMapa2d} destaque={destaque} onCorredor={escolherNoMapa} />)}
           {noMapa.length > 0 && painel === null && <p className="ed-dica">Toque num corredor para mudar, repetir ou excluir</p>}
         </main>
         {painel === 'novo' && form && (
           <aside className="ed-painel" aria-label="Novo corredor">
-            <PainelNovo form={form} setForm={setForm} nomesUsados={corredores.map((c) => c.codigo)} previa={comNovos} onFechar={() => setPainel(null)}
-              onAdicionar={() => { mudar(comNovos); setPainel(form.quantos === 1 ? comNovos.ruas.at(-1).id : null); }} />
+            <PainelNovo form={form} setForm={setForm} nomesUsados={corredores.map((c) => c.codigo)} previa={comNovos} onFechar={() => { setForm(null); fecharPainel(); }}
+              onAdicionar={() => { mudar(comNovos); setForm(null); setPainel(form.quantos === 1 ? comNovos.ruas.at(-1).id : null); }} />
           </aside>
         )}
         {escolhido && (
           <aside className="ed-painel" aria-label="Corredor escolhido" key={escolhido.id}>
             <PainelCorredor c={escolhido} layout={layout} cargas={cargasDoCorredor(escolhido.codigo, slots)} nomesUsados={corredores.filter((c) => c !== escolhido).map((c) => c.codigo)}
-              prateleirasUsadas={[...corredores.flatMap((c) => c.nomes.map(codeFromName)), ...foraDoDesenho]} onMudar={mudar} onFechar={() => setPainel(null)}
+              prateleirasUsadas={[...corredores.flatMap((c) => c.nomes.map(codeFromName)), ...foraDoDesenho]} onMudar={mudar} onFechar={fecharPainel}
               onRepetir={() => { const novo = repetirCorredor(layout, escolhido.id, foraDoDesenho); mudar(novo); setPainel(novo.ruas.at(-1).id); }}
-              onExcluir={() => { mudar(removerCorredor(layout, escolhido.id)); setPainel(null); }} />
+              onExcluir={() => { mudar(removerCorredor(layout, escolhido.id)); fecharPainel(); }} />
           </aside>
         )}
       </div>

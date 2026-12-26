@@ -55,7 +55,7 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   caixaDom.appendChild(renderer.domElement);
   const cena = new Scene();
-  const camera = new PerspectiveCamera(FOV, 1, 1, 400);
+  const camera = new PerspectiveCamera(FOV, 1, 1, 2000);
   const controles = new OrbitControls(camera, renderer.domElement);
   controles.maxPolarAngle = Math.PI / 2.15;
   controles.minDistance = 8;
@@ -79,8 +79,18 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
     aoDesenhar({ rotulos: rotulos.map((r) => ({ ...r, ...naTela(r.ponto) })), marca: marca && naTela(marca), mexeu });
   }
   const pedir = () => { if (!quadro) quadro = requestAnimationFrame(desenhar); };
-  controles.addEventListener('change', pedir);
-  controles.addEventListener('start', () => { mexeu = true; });
+  // Só conta como mexer quando a câmera muda pela mão da pessoa. Um clique simples não conta.
+  let usando = false;
+  controles.addEventListener('start', () => { usando = true; });
+  controles.addEventListener('end', () => { usando = false; });
+  controles.addEventListener('change', () => { if (usando) mexeu = true; pedir(); });
+  // No toque, o zoom no ponto dos dedos se perde quando a página está rolada: com o dedo, o zoom é no centro.
+  const doDedo = (e) => { controles.zoomToCursor = e.pointerType !== 'touch'; };
+  caixaDom.addEventListener('pointerdown', doDedo, true);
+  renderer.domElement.addEventListener('webglcontextrestored', pedir);
+
+  // Espaço em pixels que o nome do corredor ocupa à esquerda do ponto dele.
+  const larguraDoNome = (nome) => Math.min(nome.length * 7.6 + 18, caixaDom.clientWidth * 0.4);
 
   // Menor distância em que tudo cabe, com o conjunto no centro, para a direção de câmera dada.
   function enquadrar(direcao = DIRECAO) {
@@ -93,12 +103,19 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
     const ty = Math.tan((FOV * Math.PI) / 360) * MARGEM;
     const tx = ty * camera.aspect;
     let distancia = 10;
-    for (let i = 0; i < 6; i += 1) {
+    for (let i = 0; i < 12; i += 1) {
       const v = cantos.map((c) => { const d = c.clone().sub(alvo); return [d.dot(direita), d.dot(cima), d.dot(direcao)]; });
+      // O nome tem tamanho fixo na tela: quanto mais longe a câmera, mais lugar ele toma no desenho.
+      for (const r of rotulos) {
+        const d = r.ponto.clone().sub(alvo);
+        const z = d.dot(direcao);
+        v.push([d.dot(direita) - (larguraDoNome(r.nome) * 2 * (distancia - z) * Math.tan((FOV * Math.PI) / 360)) / caixaDom.clientHeight, d.dot(cima), z]);
+      }
       distancia = Math.max(...v.map(([x, y, z]) => z + Math.max(Math.abs(x) / tx, Math.abs(y) / ty)));
       const meio = (k) => { const t = v.map((p) => p[k] / (distancia - p[2])); return (Math.min(...t) + Math.max(...t)) / 2; };
       alvo.addScaledVector(direita, meio(0) * distancia).addScaledVector(cima, meio(1) * distancia);
     }
+    controles.maxDistance = Math.max(160, distancia * 1.6);
     controles.target.copy(alvo);
     camera.position.copy(alvo).addScaledVector(direcao, distancia);
     controles.update();
@@ -121,8 +138,9 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
     conteudo.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
   }
 
-  // `nivel` nulo mostra todos os andares. `atual` é o corredor em destaque.
+  // `nivel` nulo mostra todos os andares. `atual` é o corredor em destaque, ou a lista deles.
   function montar(corredores, { nivel, atual }) {
+    const destacados = [atual].flat();
     limpar();
     conteudo = new Group(); cargas = []; rotulos = []; lugares = new Map(); blocos = []; marca = null;
     const maior = Math.max(1, ...corredores.flatMap((c) => c.lados.map((l) => l.posicoes)));
@@ -139,6 +157,7 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
         const alto = lado.niveis * NIVEL;
         topo = Math.max(topo, alto);
         for (let i = 0; i <= lado.posicoes; i += POSICOES_POR_VAO) { const x = i * vao; frente.push(x, 0, perto, x, alto + 0.08, perto); fundo.push(x, 0, longe, x, alto, longe); }
+        if (lado.posicoes % POSICOES_POR_VAO) { frente.push(comprimento, 0, perto, comprimento, alto + 0.08, perto); fundo.push(comprimento, 0, longe, comprimento, alto, longe); }
         for (let l = 0; l <= lado.niveis; l += 1) { frente.push(0, l * NIVEL, perto, comprimento, l * NIVEL, perto); if (l) fundo.push(0, l * NIVEL, longe, comprimento, l * NIVEL, longe); }
         const folga = Math.min(0.09, vao * 0.1);
         // Uma carga por posição, encostada na vizinha do mesmo vão e afastada do montante.
@@ -152,17 +171,16 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
         }
         z += PROFUNDIDADE;
         const temPar = n % 2 === 0;
-        if (temPar) { ruas.push(plano(0, comprimento, -(z + RUA - 0.35), -(z + 0.35), 0.01, c.codigo === atual ? RUA_ATUAL : RUA_COR)); z += RUA; }
+        if (temPar) { ruas.push(plano(0, comprimento, -(z + RUA - 0.35), -(z + 0.35), 0.01, destacados.includes(c.codigo) ? RUA_ATUAL : RUA_COR)); z += RUA; }
         else if (n < c.lados.length - 1) z += ENTRE;
       });
-      rotulos.push({ codigo: c.codigo, nome: c.nome, atual: c.codigo === atual, ponto: new Vector3(-0.7, 0, -(inicio + PROFUNDIDADE + RUA / 2)) });
+      rotulos.push({ codigo: c.codigo, nome: c.nome, atual: destacados.includes(c.codigo), ponto: new Vector3(-0.7, 0, -(inicio + PROFUNDIDADE + RUA / 2)) });
       blocos.push({ codigo: c.codigo, caixa: new Box3(new Vector3(0, 0, -z), new Vector3(Math.max(...c.lados.map((l) => l.posicoes)) * vao, Math.max(...c.lados.map((l) => l.niveis)) * NIVEL, -inicio)) });
       z += ENTRE;
     });
     const antes = JSON.stringify(limites);
     const largura = maior * vao;
-    const estreita = caixaDom.clientWidth < 600;
-    limites = { x0: estreita ? -11.5 : -4, x1: largura + 0.4, z0: -z, z1: 0.4, topo: topo + 1 };
+    limites = { x0: -1.4, x1: largura + 0.4, z0: -z, z1: 0.4, topo: topo + 1 };
     conteudo.add(plano(-1.4, largura + 1.4, -z - 0.8, 1.4, 0, PISO), ...ruas, linhas(fundo, FUNDO), linhas(frente, FRENTE));
     const matriz = new Matrix4();
     for (const [situacao, itens] of Object.entries(porSituacao)) {
@@ -210,6 +228,12 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
       contorno = new Mesh(g, new MeshBasicMaterial({ color: '#26233f', side: DoubleSide }));
       conteudo.add(contorno);
       marca = new Vector3(c.x, y1 + e, zf);
+      // Fora da vista (a pessoa deu zoom em outro lugar): a câmera vai até ela, na mesma direção e distância.
+      const p = marca.clone().project(camera);
+      if (mexeu && (Math.abs(p.x) > 0.94 || Math.abs(p.y) > 0.94)) {
+        const d = c.clone().sub(controles.target);
+        controles.target.add(d); camera.position.add(d); controles.update();
+      }
     }
     pedir();
   }
@@ -222,12 +246,14 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
     if (!desceu || Math.hypot(e.clientX - desceu[0], e.clientY - desceu[1]) > 6) return;
     const r = renderer.domElement.getBoundingClientRect();
     raio.setFromCamera(new Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
+    const [achou] = raio.intersectObjects(cargas.filter((m) => !m.material.transparent), false);
     if (aoEscolherCorredor) {
+      // A carga que a pessoa vê vale mais que a caixa de um corredor vazio na frente dela.
+      if (achou) { aoEscolherCorredor(achou.object.userData.itens[achou.instanceId].slot.rua); return; }
       const perto = blocos.map((b) => ({ codigo: b.codigo, d: raio.ray.intersectBox(b.caixa, new Vector3())?.distanceTo(camera.position) })).filter((b) => b.d !== undefined).sort((a, b) => a.d - b.d)[0];
-      aoEscolherCorredor(perto?.codigo ?? null);
+      if (perto) aoEscolherCorredor(perto.codigo);
       return;
     }
-    const [achou] = raio.intersectObjects(cargas.filter((m) => !m.material.transparent), false);
     if (achou) aoEscolher(achou.object.userData.itens[achou.instanceId].slot);
   }
   renderer.domElement.addEventListener('pointerdown', abaixou);
@@ -237,7 +263,8 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
     montar, filtrar, marcar, enquadrar: () => { mexeu = false; enquadrar(); },
     descartar() {
       cancelAnimationFrame(quadro);
-      observador.disconnect(); limpar(); controles.dispose(); renderer.dispose(); renderer.domElement.remove();
+      caixaDom.removeEventListener('pointerdown', doDedo, true);
+      observador.disconnect(); limpar(); controles.dispose(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove();
     },
   };
 }

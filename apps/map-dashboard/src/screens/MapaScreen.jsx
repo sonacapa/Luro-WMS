@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, request } from '../api/client.js';
 import { Cabecalho } from '../components/Cabecalho.jsx';
 import { AvisoCentral } from '../components/Dialogo.jsx';
-import { FILTROS, NOME_REGIME, SITUACOES, celula, lugarEmLinha, montarCorredores, procurar, resumoDoMapa, situacaoDe } from '../utils/mapa.js';
+import { FILTROS, NOME_REGIME, SITUACOES, celula, lugarEmLinha, lugarEmPalavras, montarCorredores, procurar, resumoDoMapa, situacaoDe } from '../utils/mapa.js';
 import { baixarPlanilha } from '../utils/planilha.js';
 import { EditorLayout } from './EditorLayout.jsx';
 import { Mapa2D } from './mapa/Mapa2D.jsx';
@@ -22,7 +22,8 @@ const saida = (iso) => {
   return dia === new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) ? hora : `${dia} ${hora}`;
 };
 
-function Detalhe({ slot, lado, achados, onEscolher, onHistorico }) {
+function Detalhe({ slot, corredor, lado, achados, onEscolher, onHistorico, onFechar }) {
+  const lugar = (s) => (corredor?.codigo === s.rua ? `${corredor.nome}, ${lugarEmPalavras(s.endereco)[1]}` : lugarEmLinha(s.endereco));
   if (!slot) {
     return (
       <section className="mp__detalhe" aria-label="Posição escolhida">
@@ -37,8 +38,8 @@ function Detalhe({ slot, lado, achados, onEscolher, onHistorico }) {
     ['Regime', NOME_REGIME[slot.regime] ?? slot.regime], ['Carregamento', slot.agendamento ? `${slot.placa ?? slot.agendamento}, ${saida(slot.agendaEm)}` : 'Sem agendamento'],
   ];
   return (
-    <section className="mp__detalhe" aria-label="Posição escolhida" aria-live="polite">
-      <h2>{lugarEmLinha(slot.endereco)}</h2>
+    <section className="mp__detalhe mp__detalhe--aberto" aria-label="Posição escolhida" aria-live="polite">
+      <header><h2>{lugar(slot)}</h2><button type="button" onClick={onFechar}>Fechar</button></header>
       <div className="mp__selos"><span className={`selo selo--${situacao.tom}`}>{situacao.nome}</span><small>Código {slot.codigoCurto}</small></div>
       {dados.length > 0 && <dl>{dados.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
       {lado?.niveis > 1 && (
@@ -54,7 +55,7 @@ function Detalhe({ slot, lado, achados, onEscolher, onHistorico }) {
       )}
       {achados.length > 1 && (
         <div className="mp__achados"><small>{achados.length} posições encontradas</small>
-          {achados.slice(0, MAX_ACHADOS).map((s) => <button key={s.endereco} type="button" aria-pressed={s.endereco === slot.endereco} onClick={() => onEscolher(s)}>{lugarEmLinha(s.endereco)}</button>)}
+          {achados.slice(0, MAX_ACHADOS).map((s) => <button key={s.endereco} type="button" aria-pressed={s.endereco === slot.endereco} onClick={() => onEscolher(s)}>{lugar(s)}</button>)}
         </div>
       )}
       {slot.lpn && <button type="button" className="usr-btn usr-btn--secundario" onClick={() => onHistorico(slot.lpn)}>Ver histórico</button>}
@@ -73,18 +74,26 @@ export function MapaScreen({ session, onAbrir, onSessionExpired }) {
   const [termo, setTermo] = useState('');
   const [achados, setAchados] = useState([]);
   const [escolhido, setEscolhido] = useState(null);
-  const palco = useRef(null);
+  const [nomes, setNomes] = useState({});
+  const [falhou, setFalhou] = useState(false);
+  const [foco, setFoco] = useState(0); // Cada busca pede de novo que a posição apareça, mesmo que seja a mesma.
+  const quadro = useRef(null);
 
   const carregar = useCallback(async () => {
-    try { setSlots((await request('/warehouse/map', { token: session.token })).slots); } catch (e) {
+    setFalhou(false);
+    try {
+      const mapa = await request('/warehouse/map', { token: session.token });
+      setNomes(mapa.nomes ?? {});
+      setSlots(mapa.slots);
+    } catch (e) {
       if (e instanceof ApiError && e.status === 401) { onSessionExpired(); return; }
-      setSlots((s) => s ?? []);
+      setFalhou(true);
       setErro(e instanceof ApiError ? e.message : 'Não foi possível carregar o mapa. Confira a internet e tente de novo.');
     }
   }, [session.token, onSessionExpired]);
   useEffect(() => { if (!editando) carregar(); }, [carregar, editando]);
 
-  const todos = useMemo(() => montarCorredores(slots ?? []), [slots]);
+  const todos = useMemo(() => montarCorredores(slots ?? [], nomes), [slots, nomes]);
   const corredores = useMemo(() => (rua ? todos.filter((c) => c.codigo === rua) : todos), [todos, rua]);
   const niveis = Math.max(0, ...todos.flatMap((c) => c.lados.map((l) => l.niveis)));
   const r = resumoDoMapa(slots ?? []);
@@ -100,9 +109,15 @@ export function MapaScreen({ session, onAbrir, onSessionExpired }) {
   }
   function localizar(e) {
     e.preventDefault();
+    if (!termo.trim()) return;
     const lista = procurar(slots ?? [], termo);
     setAchados(lista);
-    if (lista.length > 0) escolher(lista[0]); else setErro(`Nada encontrado no armazém para "${termo.trim()}".`);
+    if (lista.length > 0) {
+      escolher(lista[0]);
+      setFoco((n) => n + 1);
+      document.activeElement?.blur?.();
+      quadro.current?.scrollIntoView({ block: 'nearest' });
+    } else setErro(`Nada encontrado no armazém para "${termo.trim()}".`);
   }
 
   const baixarEstoque = () => baixarPlanilha(`estoque-${new Date().toISOString().slice(0, 10)}.csv`, [['Posição', 'Código', 'Etiqueta', 'Lote', 'Volumes', 'Regime', 'Situação', 'Agendamento', 'Placa'],
@@ -112,11 +127,11 @@ export function MapaScreen({ session, onAbrir, onSessionExpired }) {
   return (
     <>
       <Cabecalho titulo={em3d ? 'Mapa em 3D' : 'Mapa do armazém'}
-        subtitulo={slots === null ? 'Carregando…' : `${r.porcento}% ocupado: ${numero(r.ocupadas)} de ${numero(r.total)} posições com carga`}
+        subtitulo={slots === null ? (falhou ? 'O mapa não carregou' : 'Carregando…') : `${r.porcento}% ocupado: ${numero(r.ocupadas)} de ${numero(r.total)} posições com carga`}
         acoes={[
           <form key="b" className="mp__busca" onSubmit={localizar}><label>Localizar<input type="search" enterKeyHint="search" autoComplete="off" placeholder="Lote, etiqueta ou posição" value={termo} onChange={(e) => { setTermo(e.target.value); if (!e.target.value) setAchados([]); }} /></label></form>,
           <button key="3" type="button" onClick={() => setEm3d(!em3d)}>{em3d ? 'Ver em 2D' : 'Ver em 3D'}</button>,
-          podeTelaCheia && todos.length > 0 && <button key="t" type="button" onClick={() => palco.current.requestFullscreen()}>Tela cheia</button>,
+          podeTelaCheia && todos.length > 0 && <button key="t" type="button" onClick={() => quadro.current.requestFullscreen()}>Tela cheia</button>,
           !em3d && r.ocupadas > 0 && <button key="p" type="button" onClick={baixarEstoque}>Baixar estoque</button>,
           !em3d && session.user.role === EDITOR && <button key="e" type="button" onClick={() => setEditando(true)}>Editar layout</button>,
         ]} />
@@ -129,20 +144,22 @@ export function MapaScreen({ session, onAbrir, onSessionExpired }) {
             {FILTROS.map((f) => <button key={f} type="button" aria-pressed={filtro === f} onClick={() => setFiltro(filtro === f ? null : f)}><i style={{ background: SITUACOES[f].cor }} aria-hidden="true" />{SITUACOES[f].plural}</button>)}
           </div>
         </div>
-        <div className="mp__quadro">
-          <section className="mp__palco" ref={palco}>
+        <div className={`mp__quadro${escolhido ? ' mp__quadro--aberto' : ''}`} ref={quadro}>
+          <section className="mp__palco">
+            {slots === null && falhou && <p className="mp__aviso">Não foi possível carregar o mapa. <button type="button" className="usr-btn usr-btn--secundario" onClick={carregar}>Tentar de novo</button></p>}
             {slots !== null && todos.length === 0 && <p className="mp__aviso">O armazém ainda não tem prateleiras. O administrador monta em Editar layout.</p>}
             {todos.length > 0 && (em3d
-              ? <Mapa3D corredores={corredores} nivel={noNivel} filtro={filtro} atual={rua || (escolhido?.rua ?? '')} escolhido={escolhido} onEscolher={escolher} />
-              : <Mapa2D corredores={corredores} nivel={noNivel} filtro={filtro} escolhido={escolhido} achados={achados} onEscolher={escolher} />)}
-            {!em3d && todos.length > 0 && (
+              ? <Mapa3D corredores={corredores} nivel={noNivel} filtro={filtro} atual={rua || (escolhido?.rua ?? '')} escolhido={escolhido} foco={foco} onEscolher={escolher} />
+              : <Mapa2D corredores={corredores} nivel={noNivel} filtro={filtro} escolhido={escolhido} foco={foco} achados={achados} onEscolher={escolher} />)}
+            {todos.length > 0 && (
               <div className="mp__legenda">
                 {['livre', 'ocupada', 'agendada', 'dta', 'retida'].map((s) => <span key={s}><i style={{ background: SITUACOES[s].cor }} aria-hidden="true" />{SITUACOES[s].nome}</span>)}
-                {!nivel && <small>Cada quadro junta os níveis e mostra o que mais importa.</small>}
+                {em3d ? <small>Arraste para girar.</small> : !nivel && <small>Cada quadro junta os níveis e mostra o que mais importa.</small>}
+                <button type="button" className="mp__sair" onClick={() => document.exitFullscreen()}>Sair da tela cheia</button>
               </div>
             )}
           </section>
-          <Detalhe slot={escolhido} lado={lado} achados={achados} onEscolher={escolher} onHistorico={(lpn) => onAbrir('rastreio', lpn)} />
+          <Detalhe slot={escolhido} corredor={corredorDele} lado={lado} achados={achados} onEscolher={escolher} onFechar={() => setEscolhido(null)} onHistorico={(lpn) => onAbrir('rastreio', lpn)} />
         </div>
       </main>
       <AvisoCentral texto={erro} onFechar={() => setErro('')} />

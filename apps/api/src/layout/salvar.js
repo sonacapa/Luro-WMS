@@ -6,14 +6,21 @@
 // Tudo numa transação. A versão salva também fica guardada para o editor reabrir.
 import { DomainError } from '../http/problem.js';
 import { inTransaction } from './service.js';
-import { assertEditorLayout, ensureStreet, ensureZones, importShelf, zoneIdOf, codeFromName } from './importar.js';
+import { OCUPA_POSICAO_SQL } from '../coletor/service.js';
+import { assertEditorLayout, ensureStreet, ensureZones, gerarPosicoes, importShelf, zoneIdOf, codeFromName } from './importar.js';
 
 const TOLERANCIA = 1e-6;
 const mesmo = (a, b) => Math.abs(Number(a) - Number(b)) < TOLERANCIA;
 
-async function estaOcupado(client, rackId) {
-  const { rows } = await client.query('SELECT fn_rack_is_busy($1) AS ocupado', [rackId]);
-  return rows[0].ocupado;
+// Trava as posições antes de olhar: quem está guardando carga agora termina primeiro, e depois só encontra a posição como ela ficou.
+// Devolve o motivo em palavras, ou null se a prateleira está vazia.
+async function motivoOcupada(client, rackId) {
+  await client.query('SELECT 1 FROM warehouse_slots WHERE rack_id = $1 ORDER BY id FOR UPDATE', [rackId]);
+  const { rows: [u] } = await client.query(
+    `SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE ${OCUPA_POSICAO_SQL})::int AS guardadas
+     FROM inventory_units u JOIN warehouse_slots s ON s.id = u.current_slot_id WHERE s.rack_id = $1`, [rackId]);
+  if (u.total === 0) return null;
+  return u.guardadas > 0 ? ['tem carga', 'Tire a carga antes'] : ['tem carga já embarcada num agendamento que ainda está aberto', 'Feche o agendamento antes'];
 }
 
 const conflito = (title, detail) => new DomainError({ status: 409, code: 'RACK_COM_UNIDADE', title, detail });
@@ -30,33 +37,26 @@ async function tirarPosicoes(client, rackId, { niveis, posicoes }) {
 // Deixa as posições iguais à prateleira: tira as que sobraram, cria as que faltam, religa as desativadas e acerta lugar e zona.
 async function acertarPosicoes(client, rackId, shelf) {
   await tirarPosicoes(client, rackId, shelf);
-  const { rows } = await client.query('SELECT fn_generate_rack_positions($1) AS total', [rackId]);
-  await client.query(
-    `UPDATE warehouse_slots s
-     SET is_active = TRUE, zone_id = z.id, zone_code = z.zone_code, pos_y = r.pos_y,
-         pos_x = r.pos_x + (s.position_no - 1) * (r.width_m / r.positions_per_level),
-         pos_z = (s.level_no - 1) * (r.height_m / r.levels_count)
-     FROM warehouse_racks r JOIN warehouse_streets st ON st.id = r.street_id JOIN warehouse_zones z ON z.id = st.zone_id
-     WHERE s.rack_id = $1 AND r.id = $1 AND s.level_no <= r.levels_count AND s.position_no <= r.positions_per_level`,
-    [rackId],
-  );
-  return Number(rows[0].total);
+  return gerarPosicoes(client, rackId);
+}
+
+const medidas = (shelf) => ({ largura: shelf.posicoes * shelf.larguraPosicao, profundidade: shelf.profundidade, altura: shelf.niveis * shelf.alturaNivel });
+function mudouDeLugar(existente, shelf) {
+  const { largura, profundidade, altura } = medidas(shelf);
+  return !mesmo(existente.pos_x, shelf.x) || !mesmo(existente.pos_y, shelf.y)
+    || !mesmo(existente.rotation_deg, shelf.rotacao) || !mesmo(existente.width_m, largura)
+    || !mesmo(existente.depth_m, profundidade) || !mesmo(existente.height_m, altura);
 }
 
 async function atualizarPrateleira(client, existente, shelf, totais) {
-  const largura = shelf.posicoes * shelf.larguraPosicao;
-  const profundidade = shelf.profundidade;
-  const altura = shelf.niveis * shelf.alturaNivel;
+  const { largura, profundidade, altura } = medidas(shelf);
   const mudouTamanho = Number(existente.levels_count) !== shelf.niveis
     || Number(existente.positions_per_level) !== shelf.posicoes;
-  const mudouGeometria = !mesmo(existente.pos_x, shelf.x) || !mesmo(existente.pos_y, shelf.y)
-    || !mesmo(existente.rotation_deg, shelf.rotacao) || !mesmo(existente.width_m, largura)
-    || !mesmo(existente.depth_m, profundidade) || !mesmo(existente.height_m, altura);
+  const mudouGeometria = mudouDeLugar(existente, shelf);
   if (!mudouTamanho && !mudouGeometria && existente.is_active) return;
 
-  if (mudouTamanho && await estaOcupado(client, existente.id)) {
-    throw conflito('Prateleira com carga não pode mudar de tamanho', `A prateleira ${shelf.nome} tem carga. Tire a carga antes de mudar vãos ou níveis.`);
-  }
+  const motivo = mudouTamanho ? await motivoOcupada(client, existente.id) : null;
+  if (motivo) throw conflito('Prateleira com carga não pode mudar de tamanho', `A prateleira ${shelf.nome} ${motivo[0]}. ${motivo[1]} de mudar vãos ou níveis.`);
   await client.query(
     `UPDATE warehouse_racks
      SET pos_x = $2, pos_y = $3, rotation_deg = $4, width_m = $5, depth_m = $6, height_m = $7,
@@ -69,9 +69,8 @@ async function atualizarPrateleira(client, existente, shelf, totais) {
 }
 
 async function removerPrateleira(client, rack, onde, totais) {
-  if (await estaOcupado(client, rack.id)) {
-    throw conflito(onde.title, onde.detail ?? `A prateleira ${rack.rack_code} tem carga. Tire a carga antes de removê-la do layout.`);
-  }
+  const motivo = await motivoOcupada(client, rack.id);
+  if (motivo) throw conflito(onde.title, `${onde.quem ?? `A prateleira ${rack.rack_code}`} ${motivo[0]}. ${motivo[1]} de ${onde.acao}.`);
   await tirarPosicoes(client, rack.id, { niveis: 0, posicoes: 0 });
   await client.query('DELETE FROM warehouse_racks r WHERE r.id = $1 AND NOT EXISTS (SELECT 1 FROM warehouse_slots s WHERE s.rack_id = r.id)', [rack.id]);
   await client.query('UPDATE warehouse_racks SET is_active = FALSE WHERE id = $1', [rack.id]);
@@ -83,7 +82,7 @@ async function removerSobrando(client, streetId, codigosMantidos, totais) {
     'SELECT id, rack_code FROM warehouse_racks WHERE street_id = $1 AND is_active AND NOT (rack_code = ANY($2))',
     [streetId, [...codigosMantidos]],
   );
-  for (const rack of rows) await removerPrateleira(client, rack, { title: 'Prateleira com carga não pode ser removida' }, totais);
+  for (const rack of rows) await removerPrateleira(client, rack, { title: 'Prateleira com carga não pode ser removida', acao: 'tirar ou trocar o nome dela' }, totais);
 }
 
 async function corredorSalvo(client, zona, codigo) {
@@ -97,18 +96,19 @@ async function corredorSalvo(client, zona, codigo) {
 
 // Corredor que estava no último layout salvo e não está neste: sai do armazém, se estiver vazio.
 // O que só trocou de zona (alfandegado ou não) muda de zona, também só se estiver vazio.
-async function tirarCorredoresAntigos(client, ruas, totais) {
-  const { rows: versoes } = await client.query("SELECT snapshot FROM layout_versions WHERE snapshot ? 'versao' ORDER BY version_no DESC LIMIT 1");
+async function tirarCorredoresAntigos(client, anterior, ruas, totais) {
   const novas = new Map(ruas.map((r) => [codeFromName(r.nome), r.zona]));
-  for (const antiga of versoes[0]?.snapshot.ruas ?? []) {
+  for (const antiga of anterior?.ruas ?? []) {
     const codigo = codeFromName(antiga.nome);
     const zonaNova = novas.get(codigo);
+    if (!novas.has(codigo)) totais.corredoresRemovidos.push(antiga.nome);
     const id = antiga.zona && zonaNova !== antiga.zona ? await corredorSalvo(client, antiga.zona, codigo) : null;
     if (!id) continue;
     const { rows: racks } = await client.query('SELECT id, rack_code FROM warehouse_racks WHERE street_id = $1', [id]);
     if (zonaNova && !(await corredorSalvo(client, zonaNova, codigo))) {
       for (const rack of racks) {
-        if (await estaOcupado(client, rack.id)) throw conflito('Corredor com carga não pode mudar de zona', `O ${antiga.nome} tem carga. Tire a carga antes de mudar se ele é alfandegado.`);
+        const motivo = await motivoOcupada(client, rack.id);
+        if (motivo) throw conflito('Corredor com carga não pode mudar de zona', `${antiga.nome} ${motivo[0]}. ${motivo[1]} de mudar se é alfandegado.`);
       }
       const zoneId = await zoneIdOf(client, zonaNova);
       await client.query('UPDATE warehouse_streets SET zone_id = $2 WHERE id = $1', [id, zoneId]);
@@ -116,7 +116,7 @@ async function tirarCorredoresAntigos(client, ruas, totais) {
       continue;
     }
     for (const rack of racks) {
-      await removerPrateleira(client, rack, { title: 'Corredor com carga não pode ser removido', detail: `O ${antiga.nome} tem carga. Tire a carga antes de excluir ou trocar o nome dele.` }, totais);
+      await removerPrateleira(client, rack, { title: 'Corredor com carga não pode ser removido', quem: antiga.nome, acao: 'excluir ou trocar o nome' }, totais);
     }
     await client.query('DELETE FROM warehouse_streets st WHERE st.id = $1 AND NOT EXISTS (SELECT 1 FROM warehouse_racks r WHERE r.street_id = st.id)', [id]);
     await client.query('UPDATE warehouse_streets SET is_active = FALSE WHERE id = $1', [id]);
@@ -135,8 +135,10 @@ function assertSemRepetidos(itens, oque) {
   }
 }
 
-export async function salvarLayoutEditor(data, actor) {
-  assertEditorLayout(data);
+export async function salvarLayoutEditor(entrada, actor) {
+  assertEditorLayout(entrada);
+  // `numero` é a versão que a pessoa abriu (ver layoutAtual). Não faz parte do desenho.
+  const { numero, ...data } = entrada;
   assertSemRepetidos(data.ruas, 'corredor');
   assertSemRepetidos(data.prateleiras, 'prateleira');
   const ruaPorId = new Map(data.ruas.map((r) => [r.id, r]));
@@ -150,7 +152,7 @@ export async function salvarLayoutEditor(data, actor) {
   return inTransaction(actor, async (client) => {
     const totais = {
       zonesCreated: await ensureZones(client, data.zonas),
-      streetsCreated: 0, racksCreated: 0, racksUpdated: 0, racksRemoved: 0, positionsGenerated: 0,
+      streetsCreated: 0, racksCreated: 0, racksUpdated: 0, racksRemoved: 0, positionsGenerated: 0, corredoresRemovidos: [],
     };
     // Uma pessoa por vez salva o layout: a comparação com a versão anterior depende disso.
     await client.query("SELECT pg_advisory_xact_lock(hashtext('layout_salvar'))");
@@ -159,7 +161,11 @@ export async function salvarLayoutEditor(data, actor) {
         throw new DomainError({ status: 400, code: 'ZONA_OBRIGATORIA', title: `Diga se o ${rua.nome} é alfandegado`, detail: rua.nome });
       }
     }
-    await tirarCorredoresAntigos(client, data.ruas, totais);
+    const { rows: [ultima] } = await client.query("SELECT version_no, snapshot FROM layout_versions WHERE snapshot ? 'versao' ORDER BY version_no DESC LIMIT 1");
+    if (numero !== undefined && numero !== (ultima?.version_no ?? 0)) {
+      throw new DomainError({ status: 409, code: 'LAYOUT_MUDOU', title: 'Outra pessoa salvou o layout depois que você abriu esta tela. Volte ao mapa e abra Editar layout de novo.' });
+    }
+    await tirarCorredoresAntigos(client, ultima?.snapshot, data.ruas, totais);
     const ruasSalvas = new Map();
     for (const rua of data.ruas) {
       const zoneId = await zoneIdOf(client, rua.zona);
@@ -176,6 +182,7 @@ export async function salvarLayoutEditor(data, actor) {
       await removerSobrando(client, street.id, codigosPorRua.get(street.id), totais);
     }
 
+    const existentes = new Map();
     for (const shelf of data.prateleiras) {
       const street = ruasSalvas.get(shelf.ruaId);
       const rackCode = codeFromName(shelf.nome);
@@ -184,25 +191,32 @@ export async function salvarLayoutEditor(data, actor) {
          FROM warehouse_racks WHERE street_id = $1 AND rack_code = $2`,
         [street.id, rackCode],
       );
-      if (rows.length === 0) {
+      if (rows[0]) existentes.set(shelf, rows[0]);
+      // Quem muda de lugar sai do chão antes, para duas prateleiras poderem trocar de lugar entre si.
+      if (rows[0]?.is_active && mudouDeLugar(rows[0], shelf)) await client.query('UPDATE warehouse_racks SET is_active = FALSE WHERE id = $1', [rows[0].id]);
+    }
+    for (const shelf of data.prateleiras) {
+      const street = ruasSalvas.get(shelf.ruaId);
+      const existente = existentes.get(shelf);
+      if (!existente) {
         const criado = await importShelf(client, shelf, street);
         totais.racksCreated += criado.criado ? 1 : 0;
         totais.positionsGenerated += criado.posicoes;
       } else {
-        await atualizarPrateleira(client, rows[0], shelf, totais);
+        await atualizarPrateleira(client, existente, shelf, totais);
       }
     }
 
-    await client.query(
+    const { rows: [versao] } = await client.query(
       `INSERT INTO layout_versions (version_no, published_by, snapshot)
-       VALUES ((SELECT COALESCE(MAX(version_no), 0) + 1 FROM layout_versions), $1, $2)`,
+       VALUES ((SELECT COALESCE(MAX(version_no), 0) + 1 FROM layout_versions), $1, $2) RETURNING version_no`,
       [actor.login, JSON.stringify(data)],
     );
     await client.query(
       `INSERT INTO audit_logs (entity, entity_id, action, actor_user, actor_name, details)
        VALUES ('warehouse_layout', 'salvar', 'LAYOUT_SALVO', $1, $2, $3)`,
-      [actor.login, actor.name, JSON.stringify(totais)],
+      [actor.login, actor.name, JSON.stringify({ ...totais, versao: versao.version_no })],
     );
-    return totais;
+    return { ...totais, numero: versao.version_no };
   });
 }

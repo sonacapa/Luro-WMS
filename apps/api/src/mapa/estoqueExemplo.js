@@ -14,7 +14,8 @@ async function criarCargas(client) {
               ROW_NUMBER() OVER (ORDER BY s.slot_code) AS n
        FROM warehouse_slots s
        JOIN warehouse_zones z ON z.id = s.zone_id
-       WHERE z.zone_code IN ('CORR_ALF', 'CORR_NAO') AND s.slot_type = 'RACK'
+       WHERE z.zone_code IN ('CORR_ALF', 'CORR_NAO') AND s.slot_type = 'RACK' AND s.is_active
+         AND NOT EXISTS (SELECT 1 FROM inventory_units u WHERE u.current_slot_id = s.id)
      ), escolhidas AS (
        SELECT * FROM posicoes WHERE random() < $1
      )

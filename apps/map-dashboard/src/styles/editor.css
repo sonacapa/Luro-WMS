@@ -7,6 +7,7 @@
 .ed-titulo .ed-pendente { color: #7a4d00; font-weight: 600; }
 .ed-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
 .ed-acoes [aria-pressed='true'] { background: var(--suave); }
+.ed-salvar[aria-disabled='true'] { opacity: 0.6; cursor: default; }
 .ed-mais { position: relative; }
 .ed-mais > div { position: absolute; right: 0; top: calc(100% + 6px); z-index: 2; display: grid; min-width: 240px; padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: #fff; box-shadow: 0 10px 28px rgb(38 35 63 / 14%); }
 .ed-mais > div button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-size: 0.94rem; text-align: left; cursor: pointer; }
@@ -23,13 +24,14 @@
 .ed-painel > * { display: flex; flex-direction: column; height: 100%; }
 .ed-painel header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 6px 20px; }
 .ed-painel h2 { margin: 0; font-size: 1.0625rem; overflow-wrap: anywhere; }
+.ed:focus, .ed-painel h2:focus { outline: none; }
 .ed-fechar { min-height: 44px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--blue); font: inherit; font-size: 0.94rem; font-weight: 600; cursor: pointer; }
 .ed-painel__corpo { flex: 1; min-height: 0; display: grid; align-content: start; gap: 14px; padding: 4px 20px 16px; overflow-y: auto; }
 .ed-painel footer { display: grid; gap: 8px; padding: 12px 20px 16px; border-top: 1px solid var(--border); }
 .ed-painel footer p, .ed-resumo { margin: 0; font-size: 0.94rem; font-weight: 600; }
 .ed-painel footer small, .ed-campo small { color: var(--muted); font-size: 0.8125rem; }
 .ed-nota { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--suave); font-size: 0.875rem; line-height: 1.45; }
-.ed-campo { display: grid; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.ed-campo { display: grid; align-content: start; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .ed-campo label, .ed-campo legend, .ed-medidas label { padding: 0; color: var(--muted); font-size: 0.875rem; }
 .ed-campo input, .ed-medidas input { display: block; box-sizing: border-box; width: 100%; height: 44px; margin-top: 4px; padding: 0 12px; border: 1px solid #a9a4ba; border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: 1rem; }
 .ed-campo input:disabled { background: #f6f5f9; }
@@ -64,4 +66,28 @@
   .ed-acoes { display: grid; grid-template-columns: auto auto auto auto; gap: 6px; }
   .ed-acoes .usr-btn { width: 100%; padding-inline: 6px; font-size: 0.875rem; }
   .ed-topo .ed-salvar { padding-inline: 12px; }
+}
+
+/* Pouca altura: celular deitado, teclado aberto ou tela muito ampliada. O painel inteiro rola, com o botão no fim. */
+@media (max-height: 560px) {
+  .ed-painel { overflow-y: auto; }
+  .ed-painel > * { height: auto; }
+  .ed-painel__corpo { flex: none; overflow: visible; }
+  .ed-dica { display: none; }
+}
+@media (max-height: 560px) and (min-width: 600px) and (max-width: 899px) {
+  .ed-corpo--painel { grid-template: minmax(0, 1fr) / minmax(0, 1fr) 300px; }
+  .ed-painel { border-top: 0; border-left: 1px solid var(--border); }
+  .ed-painel__corpo { grid-template-columns: minmax(0, 1fr); }
+  .ed-acoes { order: 0; flex: 0 1 auto; }
+  .ed-topo { flex-wrap: nowrap; padding-block: 4px; gap: 6px; }
+  .ed-titulo { min-width: 0; }
+  .ed-titulo p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ed-acoes { flex-wrap: nowrap; }
+  .ed-topo .usr-btn { padding-inline: 9px; font-size: 0.875rem; }
+}
+@media (max-height: 560px) and (max-width: 599px) {
+  .ed-corpo--painel { grid-template-rows: 0 minmax(0, 1fr); }
+  .ed-corpo--painel .ed-mapa { visibility: hidden; }
+  .ed-corpo--painel .ed-painel { border-top: 0; }
 }

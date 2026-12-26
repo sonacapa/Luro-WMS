@@ -2,6 +2,8 @@
 // Posição com várias etiquetas do mesmo lote mostra a primeira, a quantidade de etiquetas e a soma dos volumes.
 import { pool } from '../db.js';
 import { OCUPA_POSICAO_SQL } from '../coletor/service.js';
+import { codeFromName } from '../layout/importar.js';
+import { layoutAtual } from '../layout/service.js';
 
 const OCUPACAO_SQL = `
   SELECT z.zone_code AS zona,
@@ -38,7 +40,7 @@ const OCUPACAO_SQL = `
   ORDER BY z.zone_code, st.street_code, r.rack_code, s.level_no, s.position_no`;
 
 export async function listarOcupacao() {
-  const { rows } = await pool.query(OCUPACAO_SQL);
+  const [{ rows }, layout] = await Promise.all([pool.query(OCUPACAO_SQL), layoutAtual()]);
   // Código curto só quando o nome do rack é único no armazém; senão, o endereço completo (evita código repetido).
   const ruasPorRack = new Map();
   for (const row of rows) {
@@ -49,6 +51,8 @@ export async function listarOcupacao() {
     ? row.endereco
     : `${row.rack}-${String(row.posicao).padStart(2, '0')}${String(row.nivel).padStart(2, '0')}`);
   return {
+    // Nome do corredor como foi escrito no layout. O código não tem espaço nem acento.
+    nomes: Object.fromEntries((layout?.ruas ?? []).map((r) => [codeFromName(r.nome), r.nome])),
     slots: rows.map((row) => ({
       zona: row.zona,
       rua: row.rua,

@@ -38,7 +38,8 @@ export function lugarEmPalavras(endereco) {
 export const lugarEmLinha = (endereco) => lugarEmPalavras(endereco).filter(Boolean).join(', ');
 
 // Corredores, com os lados e, em cada lado, as posições em [nível][posição]. Índices começam em 1.
-export function montarCorredores(slots) {
+// `nomes`: como cada corredor foi escrito no layout, porque o código não tem espaço nem acento.
+export function montarCorredores(slots, nomes = {}) {
   const ruas = new Map();
   for (const s of slots) {
     const chave = s.rua ?? s.zona;
@@ -50,7 +51,7 @@ export function montarCorredores(slots) {
     lado.niveis = Math.max(lado.niveis, s.nivel);
     lado.celulas.set(`${s.nivel}|${s.posicao}`, s);
   }
-  return [...ruas].map(([codigo, lados]) => ({ codigo, nome: nomeDaRua(codigo), lados: [...lados.values()].sort((a, b) => a.codigo.localeCompare(b.codigo, 'pt-BR', { numeric: true })) }))
+  return [...ruas].map(([codigo, lados]) => ({ codigo, nome: nomes[codigo] ?? nomeDaRua(codigo), lados: [...lados.values()].sort((a, b) => a.codigo.localeCompare(b.codigo, 'pt-BR', { numeric: true })) }))
     .sort((a, b) => a.codigo.localeCompare(b.codigo, 'pt-BR', { numeric: true }));
 }
 
