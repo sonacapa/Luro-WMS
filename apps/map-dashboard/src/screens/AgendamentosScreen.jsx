@@ -283,7 +283,7 @@ export function AgendamentosScreen({ session, onAbrir, onSessionExpired }) {
 
   return (
     <>
-      <Cabecalho titulo={form === 'novo' ? 'Novo carregamento' : form ? `Mudar ${form.placa}` : 'Docas e carregamentos'} subtitulo={form === 'novo' ? 'Escolha o veículo, a doca e os lotes que vão sair' : form ? form.agendamento : `${maiuscula(nomeDoDia(dia))}.${modo === 'docas' && dia === diaDe(agora) ? ` A linha vertical marca ${horaDeTexto(agora)}.` : ''}`}
+      <Cabecalho titulo={form === 'novo' ? 'Novo carregamento' : form ? `Mudar ${form.placa}` : 'Docas e carregamentos'} subtitulo={form === 'novo' ? 'Escolha o veículo, a doca e os lotes que vão sair' : form ? form.agendamento : <>{maiuscula(nomeDoDia(dia))}{modo === 'docas' && dia === diaDe(agora) && <span className="ag-agora">. A linha vertical marca {horaDeTexto(agora)}</span>}</>}
         acoes={!form && [<button key="v" type="button" onClick={() => setModo(modo === 'docas' ? 'lista' : 'docas')}>{modo === 'docas' ? 'Ver em lista' : 'Ver as docas'}</button>,
           podeConduzir && <button key="n" type="button" className="cab__novo" onClick={() => setForm('novo')}>Novo carregamento</button>]} />
       <main className={`usr-page dsv dsv--fila ag-pagina`}>

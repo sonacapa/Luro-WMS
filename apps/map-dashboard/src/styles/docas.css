@@ -72,3 +72,4 @@
   .qd__bloco em { display: inline; }
   .qd__livre { display: block; color: var(--muted); font-size: 0.9rem; }
 }
+@media (max-width: 699px) { .ag-agora { display: none; } }

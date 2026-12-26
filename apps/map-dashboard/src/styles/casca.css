@@ -17,7 +17,7 @@
 .casca--recolhida .menu__marca { padding-left: 7px; }
 .casca--recolhida .menu h2 { height: 9px; padding: 0; margin: 8px 6px 0; border-top: 1px solid var(--border-soft); overflow: hidden; color: transparent; }
 .casca--recolhida .menu section:first-child h2 { border-top-color: transparent; }
-.casca--recolhida .menu__item span { display: none; }
+.casca--recolhida .menu .menu__item span { display: none; }
 .barra, .topo { display: none; }
 @media (max-width: 1099px) { .casca--operacao .menu { display: none; } }
 

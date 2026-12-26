@@ -32,3 +32,4 @@
   .ini-lista li { grid-template-columns: 1fr; gap: 8px; padding: 14px; }
   .ini-lista .usr-btn { justify-self: start; }
 }
+@media (max-width: 699px) { .ini { padding-left: 16px; padding-right: 16px; } }
