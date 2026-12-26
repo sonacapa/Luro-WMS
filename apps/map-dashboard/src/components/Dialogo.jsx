@@ -58,5 +58,5 @@ export function Confirmacoes() {
   const atual = fila[0];
   if (!atual) return null;
   const responder = (sim) => { atual.resolver(sim); setFila((f) => f.slice(1)); };
-  return <CartaoCentral key={atual.texto} titulo={atual.titulo} texto={atual.texto} onConfirmar={() => responder(true)} onCancelar={() => responder(false)} />;
+  return <CartaoCentral key={atual.texto} titulo={atual.titulo} rotulo={atual.rotulo} texto={atual.texto} onConfirmar={() => responder(true)} onCancelar={() => responder(false)} />;
 }
