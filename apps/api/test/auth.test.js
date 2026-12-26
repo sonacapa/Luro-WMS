@@ -138,6 +138,26 @@ describe('POST /api/v1/auth/login', () => {
     assert.equal(body.code, 'PASSWORD_EXPIRED');
   });
 
+  test('senha vencida: troca sem sessão e já entra; senha errada ou ainda válida não troca', async () => {
+    const vencido = await createUser({ suffix: 'vtroca', expiresInDays: -1 });
+    const emDia = await createUser({ suffix: 'vvale' });
+    const trocar = async (loginName, senhaAtual, novaSenha = 'Nova@Senha2027') => {
+      const r = await fetch(`${baseUrl}/api/v1/auth/senha-vencida`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: loginName, senhaAtual, novaSenha }),
+      });
+      return { status: r.status, body: await r.json() };
+    };
+    assert.equal((await trocar(vencido, WRONG_PASSWORD)).status, 401);
+    assert.equal((await trocar(vencido, PASSWORD, 'curta')).status, 400);
+    assert.equal((await trocar(emDia, PASSWORD)).body.code, 'SENHA_NAO_VENCIDA');
+    const ok = await trocar(vencido, PASSWORD);
+    assert.equal(ok.status, 200);
+    assert.ok(ok.body.token);
+    assert.equal(ok.body.mustChangePassword, false);
+    assert.equal((await login(vencido, 'Nova@Senha2027')).status, 200);
+    assert.equal((await login(vencido)).status, 401);
+  });
+
   test('dispositivo não cadastrado devolve 400 DEVICE_NOT_REGISTERED', async () => {
     const loginName = await createUser({ suffix: 'dev' });
 

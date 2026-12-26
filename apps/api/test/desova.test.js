@@ -157,7 +157,7 @@ describe('manifesto', () => {
       lotes: [lote({ mercadoria: 'Peças', pesoBruto: 500.5, embalagemMadeira: true })],
     });
     sessoes.push(r.body.id);
-    const { body: d } = await chamar(conferente, 'GET', `/devanning/${r.body.id}`);
+    const { body: d } = await chamar(coord, 'GET', `/devanning/${r.body.id}`);
     assert.deepEqual([d.lacreOrigem, d.lacreAduaneiro, d.navio, d.pesoBruto], ['ORI1', 'RFB9', 'Navio X', 18000]);
     assert.deepEqual([d.lotes[0].lote, d.lotes[0].mercadoria, d.lotes[0].pesoBruto, d.lotes[0].embalagemMadeira], [d.lotes[0].lote, 'Peças', 500.5, true]);
   });
@@ -441,6 +441,21 @@ describe('lacre', () => {
     assert.equal((await coletor(await criar(), 'lacre', { lacre: 'A1' })).body.motivo, 'LACRE_AUSENTE');
     assert.equal((await coletor(await criar(), 'lacre', { lacre: 'A1', lacreAduaneiro: 'B3' })).body.motivo, 'LACRE_DIVERGENTE');
     assert.equal((await coletor(await criar(), 'lacre', { lacre: 'A1', lacreAduaneiro: 'b2' })).body.resultado, 'ALLOW');
+  });
+
+  test('o conferente não recebe o lacre manifestado, nem quando diverge; a coordenação vê', async () => {
+    const { body } = await novaDesova();
+    await etiquetarTudo(body.id);
+    const ver = async (quem) => (await chamar(quem, 'GET', `/devanning/${body.id}`)).body;
+    assert.deepEqual([(await ver(conferente)).lacreOrigem, (await ver(conferente)).lacreOculto, (await ver(conferente)).temLacreAduaneiro], [null, true, false]);
+    assert.equal((await ver(coord)).lacreOrigem, 'LACRE123');
+    const recusa = await coletor(body.id, 'lacre', { lacre: 'OUTRO999' });
+    assert.ok(!recusa.body.mensagem.includes('LACRE123'), recusa.body.mensagem);
+    assert.equal((await ver(conferente)).lacreOrigem, null);
+    const outra = await novaDesova();
+    await etiquetarTudo(outra.body.id);
+    await coletor(outra.body.id, 'lacre', { lacre: 'LACRE123' });
+    assert.equal((await chamar(conferente, 'GET', `/devanning/${outra.body.id}`)).body.lacreOrigem, 'LACRE123');
   });
 
   test('lacre divergente trava; coordenador libera com fiscal e a etiqueta conferida ganha trava de lacre', async () => {

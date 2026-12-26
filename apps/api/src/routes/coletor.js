@@ -4,7 +4,7 @@ import { DomainError } from '../http/problem.js';
 import { requireAuth } from '../auth/middleware.js';
 import { requireRole } from '../auth/roles.js';
 import { buscar, consultarPosicao, enderecamento, listarQuadras, resumoDoColetor, sugerirPosicoes, transferencia } from '../coletor/service.js';
-import { separarEtiqueta } from '../coletor/separacao.js';
+import { listaDeSeparacao, quantasASeparar, separarEtiqueta } from '../coletor/separacao.js';
 import {
   agendamentosDoDia, coletarEtiqueta, detalheAgendamento, etiquetasPendentesDoLote, iniciarCarregamento, lotesDoAgendamento,
   registrarChegada, registroDoAgendamento, veiculosNoTerminal,
@@ -49,8 +49,8 @@ export function coletorRouter() {
   const proteger = [requireAuth, requireRole(...PAPEIS_COLETOR)];
 
   router.get('/collector/resumo', ...proteger, async (req, res) => {
-    const [resumo, terminal] = await Promise.all([resumoDoColetor(), veiculosNoTerminal()]);
-    res.json({ ...resumo, noTerminal: terminal.length });
+    const [resumo, terminal, separar] = await Promise.all([resumoDoColetor(), veiculosNoTerminal(), quantasASeparar()]);
+    res.json({ ...resumo, noTerminal: terminal.length, aSeparar: separar });
   });
 
   router.get('/collector/agendamentos', ...proteger, async (req, res) => {
@@ -109,6 +109,10 @@ export function coletorRouter() {
     const chave = chaveDeIdempotencia(req);
     const lpn = texto(req.body?.lpn).toUpperCase();
     res.json(await coletarEtiqueta(codigoAgendamento(req.body?.agendamento), lpn, atorDe(req), chave, dispositivoDe(req)));
+  });
+
+  router.get('/collector/separacao', ...proteger, async (req, res) => {
+    res.json(await listaDeSeparacao());
   });
 
   router.post('/collector/separacao', ...proteger, async (req, res) => {

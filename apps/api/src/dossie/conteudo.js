@@ -2,11 +2,11 @@
 // Cada item de pendência tem nível: 'bloqueia' (impede uso real), 'importante' ou 'negocio' (decisão ou compliance).
 
 export const DOSSIE = {
-  atualizadoEm: '2026-12-25',
+  atualizadoEm: '2026-12-26',
   resumo: 'WMS para armazém alfandegado operado em modelo 3PL. Hoje é um protótipo funcional com foco na desova de contêiner, do lacre à vistoria. Desenvolvido localmente e publicado na Vercel.',
   indicadores: [
     { rotulo: 'Migrações no Supabase', valor: '39 de 39', nota: 'V001 a V039 aplicadas em luro-wms' },
-    { rotulo: 'Commits', valor: '55', nota: 'na main em 25/12/2026' },
+    { rotulo: 'Commits', valor: '56', nota: 'na main em 26/12/2026' },
     { rotulo: 'Publicação', valor: 'Vercel', nota: 'deploy automático a cada push na main' },
     { rotulo: 'Banco', valor: 'PostgreSQL 17', nota: 'Supabase, região sa-east-1' },
   ],
@@ -18,12 +18,14 @@ export const DOSSIE = {
         { texto: 'Banco: usuários e perfis (RBAC), clientes, layout (zonas, ruas, racks e posições), unidades com etiqueta L + 9 dígitos, agendamentos, travas, desova por lote, avarias, fotos e auditoria imutável.' },
         { texto: 'Desova por lote: lote de 7 dígitos por BL, manifesto, lacre, etiquetas prévias, troca de etiqueta e desconsolidação.' },
         { texto: 'API REST em /api/v1 com as rotas de auth, usuários, layout, mapa, agendamentos, travas, coletor, desova, avarias, rastreio, auditoria e TV.' },
-        { texto: 'Painel: Layout, Mapa 2D, Rastreio, Agendamentos, Travas, Usuários, Desova, Documentação e modo TV com atenção e atraso em destaque.' },
-        { texto: 'Coletor em tablet, em cards: carregamento, liberar veículos, desova em 4 etapas, separação, endereçamento, transferência, troca de etiqueta e avaria.' },
+        { texto: 'Painel com menu lateral (barra embaixo no celular): Início com o que precisa ser resolvido, Docas do dia, Documentação, Desova, Mapa 2D e 3D, Travas, Rastreio, Registro, Usuários e modo TV.' },
+        { texto: 'Coletor em tablet, em cards: carregamento, liberar veículos, desova em 4 etapas com lacre conferido às cegas, separação guiada por veículo, endereçamento, transferência, troca de etiqueta e avaria.' },
         { texto: 'Etiqueta EAC-01 impressa com Code 128 e QR Code. A câmera lê os dois e também o Code 39 das etiquetas antigas.' },
         { texto: 'Coletor com leitor Bluetooth em modo teclado (o foco volta sozinho ao campo) e leitura pela câmera do tablet (botão Ler com a câmera).' },
         { texto: 'Editor de layout de terceiro (MIT), adaptado para português e ligado ao banco: abre o último layout salvo, grava por Salvar layout e exporta e importa JSON.' },
-        { texto: 'Apresentação do sistema para outras empresas, aberta pelo Dossiê: 12 telas com dados fictícios, tela cheia e notas para quem apresenta.' },
+        { texto: 'Apresentação do sistema para outras empresas, em Gestão: vídeo narrado de 1 min 42 s e 14 slides com dados fictícios, tela cheia e notas para quem apresenta.' },
+        { texto: 'Agendamento: mudar, cancelar com motivo, sem data passada e com 60 minutos entre dois veículos na mesma doca. Lote de veículo que não compareceu volta a ficar livre.' },
+        { texto: 'Sessão que continua ao recarregar a página e troca da senha vencida na própria tela de login.' },
         { texto: 'Cenário fictício completo para demonstração (contêineres em cada etapa, travas, avarias e agendamentos).' },
         { texto: 'Testes da API (189) e do painel (91) passando em 25/12/2026. Os testes de banco (pgTAP) não foram rodados nessa verificação.' },
         { texto: 'Decisões fechadas (ADRs 0007 a 0011): regimes com zona alfandegada, stack Node e PostgreSQL, dono do YARD, modelo da etiqueta EAC-01 e coletor de tablet com leitor Bluetooth.' },

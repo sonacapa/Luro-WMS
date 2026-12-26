@@ -5,7 +5,7 @@ import { requireAuth } from '../auth/middleware.js';
 import { requireRole } from '../auth/roles.js';
 import { DomainError } from '../http/problem.js';
 import {
-  cancelarDivergencia, conferirLacre, detalheDesova, fecharDesova, liberarLacre,
+  cancelarDivergencia, conferirLacre, detalheDesova, esconderLacres, fecharDesova, liberarLacre,
   listarDesovas, registrarDivergencia, reverterDesova, romperLacre,
 } from '../desova/service.js';
 import { medirAvaria } from '../desova/avaria.js';
@@ -23,6 +23,8 @@ const COORD = ['COORDENADOR', 'ADMIN'];
 const DOCUMENTACAO = ['DOCUMENTACAO', 'ADMIN'];
 const REGISTRA = [...COORD, 'DOCUMENTACAO'];
 const LEITURA = ['DOCUMENTACAO', 'COORDENADOR', 'ADMIN', 'OPERADOR', 'GESTOR', 'AUDITOR', 'COLETOR'];
+// Quem confere o lacre no contêiner.
+const CONFERENTE = ['COLETOR', 'OPERADOR'];
 const COLETOR = ['COLETOR', 'OPERADOR', 'COORDENADOR', 'ADMIN'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -45,7 +47,12 @@ export function desovaRouter() {
   r.post('/devanning/pendencias/:id/regularizar', requireAuth, requireRole(...COORD), async (req, res) => res.json(await regularizarPendencia(idDe(req), req.body ?? {}, ator(req))));
   r.post('/devanning/:id/revert', requireAuth, requireRole('ADMIN'), async (req, res) => res.json(await reverterDesova(idDe(req), ator(req))));
   r.post('/devanning', requireAuth, requireRole(...REGISTRA), async (req, res) => res.status(201).json(await criarDesova(parseNovaDesova(req.body), ator(req))));
-  r.get('/devanning/:id', requireAuth, requireRole(...LEITURA), async (req, res) => res.json(await detalheDesova(idDe(req))));
+  r.get('/devanning/:id', requireAuth, requireRole(...LEITURA), async (req, res) => {
+    const d = await detalheDesova(idDe(req));
+    // Operação nunca vê o número manifestado antes de conferir, nem quando diverge. Coordenação e documentação veem no painel.
+    const confereAsCegas = CONFERENTE.includes(req.auth.role) && d.condicaoLacre !== 'INTEGRO';
+    res.json(confereAsCegas ? esconderLacres(d) : d);
+  });
   r.post('/devanning/:id/lotes/:loteId/desconsolidar', requireAuth, requireRole(...COORD), async (req, res) => {
     if (!UUID.test(req.params.loteId)) throw new DomainError({ status: 404, code: 'LOTE_INVALIDO', title: 'BL não encontrado nesta desova' });
     res.json(await desconsolidarBl(idDe(req), req.params.loteId, req.body, ator(req)));

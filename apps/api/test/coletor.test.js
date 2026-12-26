@@ -112,6 +112,18 @@ async function codigoDoSlot(id) {
   return rows[0].slot_code;
 }
 
+// Agendamento de saída com as unidades informadas: só carga agendada pode ser separada.
+async function agendar(unidades, status = 'AGENDADO') {
+  const doca = `DS${RUN}${docasCriadas.length}`.slice(0, 20);
+  docasCriadas.push(doca);
+  const { rows } = await pool.query(
+    "INSERT INTO load_appointments (appointment_code, plate, dock_code, status, scheduled_window_at) VALUES ($1, 'SEP1A23', $1, $2, NOW()) RETURNING id, appointment_code AS codigo",
+    [doca, status],
+  );
+  for (const u of unidades) await pool.query('INSERT INTO appointment_items (appointment_id, unit_id, expected_qty, picked_qty) VALUES ($1, $2, 1, 0)', [rows[0].id, u]);
+  return rows[0].codigo;
+}
+
 before(async () => {
   await new Promise((resolve) => { server = createApp().listen(0, '127.0.0.1', resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
@@ -164,6 +176,7 @@ describe('acesso e cabeçalhos', () => {
 describe('separação (conferente)', () => {
   test('tira a etiqueta da prateleira e leva para a área de separação', async () => {
     const unidade = await criarUnidade(lpn('SP1'), { slot: null, status: 'DISPONIVEL' });
+    await agendar([unidade]);
     const destino = await slotSeparacaoLivre();
     const r = await post('/collector/separacao', { lpn: lpn('SP1'), destino: await codigoDoSlot(destino) });
     assert.equal(r.body.resultado, 'ALLOW');
@@ -172,8 +185,27 @@ describe('separação (conferente)', () => {
     assert.equal(rows[0].status, 'RESERVADA_CARGA');
   });
 
+  test('etiqueta sem agendamento, ou de agendamento que não compareceu, não é separada', async () => {
+    const unidade = await criarUnidade(lpn('SA1'), { slot: null, status: 'DISPONIVEL' });
+    const destino = await codigoDoSlot(await slotSeparacaoLivre());
+    assert.equal((await post('/collector/separacao', { lpn: lpn('SA1'), destino })).body.motivo, 'SEM_AGENDAMENTO');
+    await agendar([unidade], 'NO_SHOW');
+    assert.equal((await post('/collector/separacao', { lpn: lpn('SA1'), destino })).body.motivo, 'SEM_AGENDAMENTO');
+    const { rows } = await pool.query('SELECT status FROM inventory_units WHERE id = $1', [unidade]);
+    assert.equal(rows[0].status, 'DISPONIVEL', 'recusada não reserva a carga');
+  });
+
+  test('a lista mostra o que falta separar e tira o que já foi separado', async () => {
+    const [a, b] = [await criarUnidade(lpn('LS1'), { slot: null, status: 'RESERVADA_CARGA' }), await criarUnidade(lpn('LS2'), { slot: null, status: 'RESERVADA_CARGA' })];
+    const codigo = await agendar([a, b]);
+    const daAgenda = async () => (await get('/collector/separacao')).body.filter((e) => e.agendamento === codigo).map((e) => e.etiqueta);
+    assert.deepEqual((await daAgenda()).sort(), [lpn('LS1'), lpn('LS2')].sort());
+    await post('/collector/separacao', { lpn: lpn('LS1'), destino: await codigoDoSlot(await slotSeparacaoLivre()) });
+    assert.deepEqual(await daAgenda(), [lpn('LS2')]);
+  });
+
   test('separar para posição de prateleira é DENY', async () => {
-    await criarUnidade(lpn('SP2'), { slot: null, status: 'DISPONIVEL' });
+    await agendar([await criarUnidade(lpn('SP2'), { slot: null, status: 'DISPONIVEL' })]);
     const r = await post('/collector/separacao', { lpn: lpn('SP2'), destino: await codigoDoSlot(await slotLivre()) });
     assert.equal(r.body.motivo, 'DESTINO_NAO_E_SEPARACAO');
   });
@@ -187,14 +219,14 @@ describe('separação (conferente)', () => {
   test('posição de separação ocupada é DENY', async () => {
     const ocupada = await slotSeparacaoLivre();
     await criarUnidade(lpn('SP4a'), { slot: ocupada, status: 'RESERVADA_CARGA' });
-    await criarUnidade(lpn('SP4'), { slot: null, status: 'DISPONIVEL' });
+    await agendar([await criarUnidade(lpn('SP4'), { slot: null, status: 'DISPONIVEL' })]);
     const r = await post('/collector/separacao', { lpn: lpn('SP4'), destino: await codigoDoSlot(ocupada) });
     assert.equal(r.body.motivo, 'DESTINO_OCUPADO');
   });
 
   test('Heap aceita quantas etiquetas forem preciso (sem limite no local)', async () => {
-    await criarUnidade(lpn('HP1'), { slot: null, status: 'DISPONIVEL' });
-    await criarUnidade(lpn('HP2'), { slot: null, status: 'DISPONIVEL' });
+    await agendar([await criarUnidade(lpn('HP1'), { slot: null, status: 'DISPONIVEL' })]);
+    await agendar([await criarUnidade(lpn('HP2'), { slot: null, status: 'DISPONIVEL' })]);
     const a1 = await post('/collector/separacao', { lpn: lpn('HP1'), destino: 'HEAP' });
     const a2 = await post('/collector/separacao', { lpn: lpn('HP2'), destino: 'HEAP' });
     assert.equal(a1.body.resultado, 'ALLOW', a1.body.mensagem);

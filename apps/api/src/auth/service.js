@@ -97,7 +97,8 @@ async function failLogin(login, deviceId, reason) {
   throw invalidCredentials();
 }
 
-export async function login({ login: loginName, password, deviceId = null }) {
+// Confere usuário e senha, com o mesmo bloqueio por tentativas para quem entra e para quem troca a senha vencida.
+async function conferirCredenciais({ login: loginName, password, deviceId }) {
   const user = await findUserByLogin(loginName);
 
   if (!user || user.anonymized_at || !user.is_active) {
@@ -115,12 +116,24 @@ export async function login({ login: loginName, password, deviceId = null }) {
     });
   }
 
-  const passwordMatches = await argon2.verify(user.password_hash, password);
-  if (!passwordMatches) {
+  if (!(await argon2.verify(user.password_hash, password))) {
     return failLogin(loginName, deviceId, 'SENHA_INCORRETA');
   }
+  return user;
+}
 
-  if (new Date(user.password_expires_at) <= new Date()) {
+const senhaVencida = (user) => new Date(user.password_expires_at) <= new Date();
+
+async function entrar(user, deviceId) {
+  await resetFailedAttempts(user.id);
+  const token = await createSession(user.id, deviceId);
+  await audit({ action: 'LOGIN_OK', login: user.login, actorName: user.full_name, deviceId });
+  return { token, user: publicUser(user), mustChangePassword: user.must_change_password };
+}
+
+export async function login({ login: loginName, password, deviceId = null }) {
+  const user = await conferirCredenciais({ login: loginName, password, deviceId });
+  if (senhaVencida(user)) {
     await audit({ action: 'LOGIN_SENHA_VENCIDA', login: loginName, deviceId });
     throw new DomainError({
       status: 403,
@@ -128,16 +141,17 @@ export async function login({ login: loginName, password, deviceId = null }) {
       title: 'Senha vencida. Troque a senha antes de entrar.',
     });
   }
+  return entrar(user, deviceId);
+}
 
-  await resetFailedAttempts(user.id);
-  const token = await createSession(user.id, deviceId);
-  await audit({ action: 'LOGIN_OK', login: loginName, actorName: user.full_name, deviceId });
-
-  return {
-    token,
-    user: publicUser(user),
-    mustChangePassword: user.must_change_password,
-  };
+// Senha vencida: a pessoa prova que sabe a senha antiga, cria a nova e já entra. Não serve para senha que ainda vale.
+export async function trocarSenhaVencida({ login: loginName, password, deviceId = null }, trocar) {
+  const user = await conferirCredenciais({ login: loginName, password, deviceId });
+  if (!senhaVencida(user)) {
+    throw new DomainError({ status: 409, code: 'SENHA_NAO_VENCIDA', title: 'Esta senha ainda vale. Entre normalmente.' });
+  }
+  await trocar(user);
+  return entrar({ ...user, must_change_password: false }, deviceId);
 }
 
 // Devolve o usuário dono do token, ou null se o token for inválido, expirado, revogado ou o usuário estiver inativo.

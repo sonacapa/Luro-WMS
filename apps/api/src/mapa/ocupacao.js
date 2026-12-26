@@ -33,7 +33,7 @@ const OCUPACAO_SQL = `
     FROM inventory_units u WHERE u.current_slot_id = s.id AND ${OCUPA_POSICAO_SQL} ORDER BY u.lpn LIMIT 1) u ON TRUE
   LEFT JOIN LATERAL (
     SELECT a.* FROM appointment_items ai JOIN load_appointments a ON a.id = ai.appointment_id
-    WHERE ai.unit_id = u.id AND a.status NOT IN ('CANCELADO', 'FINALIZADO') ORDER BY a.scheduled_window_at DESC LIMIT 1) la ON TRUE
+    WHERE ai.unit_id = u.id AND a.status NOT IN ('CANCELADO', 'FINALIZADO', 'NO_SHOW') ORDER BY a.scheduled_window_at DESC LIMIT 1) la ON TRUE
   WHERE s.slot_type = 'RACK' AND s.is_active
   ORDER BY z.zone_code, st.street_code, r.rack_code, s.level_no, s.position_no`;
 

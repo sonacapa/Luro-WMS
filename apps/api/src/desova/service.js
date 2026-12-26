@@ -83,7 +83,13 @@ export async function detalheDesova(id) {
      WHERE u.devanning_session_id = $1 ORDER BY u.lpn`,
     [id],
   ), vistoriaDaDesova(pool, id)]);
-  return { ...rows[0], documentoPendente: !rows[0].documentoEm && !rows[0].lacreRompidoEm, lotes, divergencias, etiquetas, pontos, fotos };
+  return { ...rows[0], documentoPendente: !rows[0].documentoEm && !rows[0].lacreRompidoEm, lotes, divergencias, etiquetas, pontos, fotos, temLacreAduaneiro: Boolean(rows[0].lacreAduaneiro) };
+}
+
+// Conferência às cegas: até o lacre ser conferido, quem confere não recebe os números manifestados, só sabe se há lacre aduaneiro.
+export function esconderLacres(d) {
+  const temLacreAduaneiro = Boolean(d.lacreAduaneiro);
+  return { ...d, lacreOrigem: null, lacreAduaneiro: null, lacreOculto: true, temLacreAduaneiro };
 }
 
 // Condição do lacre: os dois lacres manifestados (origem e aduaneiro, se houver) precisam bater com os encontrados.
@@ -93,6 +99,11 @@ function condicaoDoLacre(s, encontrado, aduaneiro, rompido) {
   const confere = encontrado === s.seal_number.toUpperCase() && aduaneiro === (s.seal_customs_declared ?? '').toUpperCase();
   return confere ? 'INTEGRO' : 'DIVERGENTE';
 }
+
+// A recusa não mostra o número manifestado: a coordenação compara os dois na tela dela.
+const RECUSA_LACRE = {
+  DIVERGENTE: 'O lacre não confere com o manifesto.', AUSENTE: 'Falta lacre no contêiner.', ROMPIDO: 'O lacre já estava rompido.',
+};
 
 // Conferência do lacre antes de abrir: igual ao manifestado libera; diferente, rompido ou ausente trava a desova.
 export function conferirLacre(id, { lacre, lacreAduaneiro, rompido }, ator, chave, dispositivo) {
@@ -120,7 +131,7 @@ export function conferirLacre(id, { lacre, lacreAduaneiro, rompido }, ator, chav
       await auditar(client, 'devanning_sessions', s.container_no, `LACRE_${condicao}`, ator, dispositivo, { declarado, encontrado, aduaneiro });
       resultado = condicao === 'INTEGRO'
         ? permitido(`Lacre ${declarado} confere com o manifesto. Pode romper.`)
-        : negado(`LACRE_${condicao}`, 'lacre', `Lacre ${condicao.toLowerCase()} (manifestado ${declarado}). Desova travada: não abra o contêiner, avise o coordenador e o fiscal.`);
+        : negado(`LACRE_${condicao}`, 'lacre', `${RECUSA_LACRE[condicao]} Desova travada: não abra o contêiner, avise o coordenador e o fiscal.`);
     }
     await guardarResultado(client, chave, 'DESOVA_LACRE', ator, dispositivo, resultado);
     return resultado;

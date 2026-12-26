@@ -12,7 +12,7 @@ const RUN = Date.now().toString(36).toUpperCase();
 const logins = [];
 const lotes = [];
 const codigos = [];
-let server; let base; let coord; let operador;
+let server; let base; let coord; let operador; let admin;
 
 async function usuario(papel) {
   const login = `agd${papel.toLowerCase()}${RUN.toLowerCase()}`.slice(0, 40);
@@ -41,8 +41,8 @@ async function lote(nome, quantidade) {
   return codigo;
 }
 
-async function novo(loteCodigo) {
-  const r = await chamar(coord, 'POST', '/appointments', { placa: 'ABC1D23', agendadoPara: new Date().toISOString(), transportadora: 'Teste', lotes: [loteCodigo] });
+async function novo(loteCodigo, extra = {}) {
+  const r = await chamar(coord, 'POST', '/appointments', { placa: 'ABC1D23', agendadoPara: new Date().toISOString(), transportadora: 'Teste', lotes: [loteCodigo].filter(Boolean), ...extra });
   if (r.body?.agendamento) codigos.push(r.body.agendamento);
   return r;
 }
@@ -60,6 +60,7 @@ before(async () => {
   base = `http://127.0.0.1:${server.address().port}`;
   coord = await usuario('COORDENADOR');
   operador = await usuario('OPERADOR');
+  admin = await usuario('ADMIN');
 });
 
 after(async () => {
@@ -142,9 +143,73 @@ describe('doca, não comparecimento e fechamento (R-04)', () => {
   });
 });
 
+describe('lote depois de não comparecer ou cancelar', () => {
+  test('o lote vai para outro agendamento e o antigo não volta por cima dele', async () => {
+    const lt = await lote('NS', 2);
+    const { body: velho } = await novo(lt);
+    await chamar(coord, 'POST', `/appointments/${velho.agendamento}/no-show`);
+    const opcoes = await chamar(coord, 'GET', '/appointments/opcoes');
+    assert.equal(opcoes.body.lotes.find((l) => l.lote === lt)?.etiquetas, 2, 'o lote volta para a lista');
+    const outro = await novo(lt);
+    assert.equal(outro.status, 201, outro.body?.detail);
+    assert.equal(outro.body.etiquetas, 2);
+    const volta = await chamar(admin, 'POST', `/appointments/${velho.agendamento}/revert`);
+    assert.equal(volta.body.code, 'CARGA_EM_OUTRO_AGENDAMENTO');
+  });
+
+  test('cancelar exige motivo, solta a carga e só vale antes da doca', async () => {
+    const lt = await lote('CN', 1);
+    const { body } = await novo(lt);
+    assert.equal((await chamar(coord, 'POST', `/appointments/${body.agendamento}/cancel`, {})).status, 400);
+    assert.equal((await chamar(operador, 'POST', `/appointments/${body.agendamento}/cancel`, { motivo: 'x' })).status, 403);
+    assert.equal((await chamar(coord, 'POST', `/appointments/${body.agendamento}/cancel`, { motivo: 'cliente pediu' })).body.status, 'CANCELADO');
+    assert.equal((await chamar(coord, 'POST', `/appointments/${body.agendamento}/cancel`, { motivo: 'de novo' })).status, 409);
+    assert.equal((await novo(lt)).body.etiquetas, 1);
+  });
+
+  test('etiqueta reservada sem agendamento entra no próximo, e a que fica fora é avisada', async () => {
+    const lt = await lote('SO', 3);
+    const { rows } = await pool.query('SELECT id FROM inventory_units WHERE lote_codigo = $1 ORDER BY lpn', [lt]);
+    await pool.query("UPDATE inventory_units SET status = 'RESERVADA_CARGA' WHERE id = $1", [rows[0].id]);
+    await pool.query("INSERT INTO unit_locks (unit_id, lock_type, reason, applied_by) VALUES ($1, 'BLOQ_RFB', 'retido', 'teste')", [rows[1].id]);
+    const r = await novo(lt);
+    assert.equal(r.body.etiquetas, 2);
+    assert.deepEqual(r.body.foraDoVeiculo, [{ lote: lt, etiquetas: 1 }]);
+  });
+});
+
+describe('horário e doca', () => {
+  const daqui = (min) => new Date(Date.now() + min * 60_000).toISOString();
+  test('não aceita data que já passou', async () => {
+    assert.equal((await novo(null, { agendadoPara: daqui(-120) })).status, 400);
+  });
+
+  test('dois veículos na mesma doca precisam de 60 minutos entre eles', async () => {
+    const doca = `D-${RUN}`;
+    const a = await novo(null, { doca, agendadoPara: daqui(300) });
+    assert.equal(a.status, 201);
+    assert.equal((await novo(null, { doca, agendadoPara: daqui(330) })).body.code, 'DOCA_OCUPADA');
+    const b = await novo(null, { doca, agendadoPara: daqui(361) });
+    assert.equal(b.status, 201);
+    assert.equal((await chamar(coord, 'PATCH', `/appointments/${b.body.agendamento}`, { agendadoPara: daqui(320) })).body.code, 'DOCA_OCUPADA');
+    assert.equal((await chamar(coord, 'PATCH', `/appointments/${b.body.agendamento}`, { doca: `E-${RUN}`, agendadoPara: daqui(320), placa: 'xyz-9k88' })).status, 200);
+    const { body: lista } = await chamar(coord, 'GET', '/appointments');
+    const mudado = lista.find((x) => x.agendamento === b.body.agendamento);
+    assert.deepEqual([mudado.doca, mudado.placa], [`E-${RUN}`, 'XYZ9K88']);
+  });
+
+  test('não chama para uma doca que ainda tem veículo', async () => {
+    const doca = `F-${RUN}`;
+    const [a, b] = [await novo(null, { doca, agendadoPara: daqui(0) }), await novo(null, { doca, agendadoPara: daqui(70) })];
+    for (const x of [a, b]) await chamar(operador, 'POST', '/collector/chegada', { agendamento: x.body.agendamento }, randomUUID());
+    assert.equal((await chamar(coord, 'POST', `/appointments/${a.body.agendamento}/call-to-dock`, {})).status, 200);
+    assert.equal((await chamar(coord, 'POST', `/appointments/${b.body.agendamento}/call-to-dock`, {})).body.code, 'DOCA_OCUPADA');
+    assert.equal((await chamar(coord, 'PATCH', `/appointments/${a.body.agendamento}`, { doca: 'X' })).status, 409, 'já está na doca');
+  });
+});
+
 describe('voltar status do agendamento (admin)', () => {
   test('finalizado volta etapa por etapa até agendado, desfazendo coleta e expedição', async () => {
-    const admin = await usuario('ADMIN');
     const lt = await lote('RV', 1);
     const { body } = await novo(lt);
     await carregarTudo(body.agendamento, lt, 1);

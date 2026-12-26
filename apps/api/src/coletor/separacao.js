@@ -1,8 +1,10 @@
 // Separação: o conferente tira a carga da prateleira e leva para uma posição da área de separação.
 // "Separada" é a localização real: a unidade está numa posição de zona do tipo SEPARACAO.
+import { pool } from '../db.js';
 import { inTransaction } from '../layout/service.js';
+import { AGENDA_ATIVA_SQL } from './agendaAtiva.js';
 import {
-  REGIMES_ALFANDEGADOS, auditar, guardarResultado, negado, permitido, posicaoOcupada, posicaoPorCodigo,
+  CODIGO_CURTO_SQL, REGIMES_ALFANDEGADOS, auditar, guardarResultado, negado, permitido, posicaoOcupada, posicaoPorCodigo,
   resultadoGuardado, unidadePorLpn, zonaAlfandegada,
 } from './service.js';
 import { unidadeEmLotePendente } from '../desova/pendencias.js';
@@ -14,6 +16,41 @@ export async function estaNaSeparacao(client, slotId) {
     [slotId],
   );
   return rows[0]?.zone_type === 'SEPARACAO';
+}
+
+// O que falta tirar da prateleira, na ordem de saída dos veículos. Etiqueta travada aparece marcada: ela não pode ser separada.
+const LIMITE_LISTA = 1000;
+const A_SEPARAR_SQL = `FROM load_appointments la
+     JOIN appointment_items ai ON ai.appointment_id = la.id AND ai.picked_qty < ai.expected_qty
+     JOIN inventory_units u ON u.id = ai.unit_id AND u.status IN ('DISPONIVEL', 'RESERVADA_CARGA')
+     LEFT JOIN warehouse_slots s ON s.id = u.current_slot_id
+     LEFT JOIN warehouse_zones z ON z.id = s.zone_id
+     LEFT JOIN warehouse_racks r ON r.id = s.rack_id
+     WHERE la.status IN ('AGENDADO', 'NO_PATIO', 'EM_DOCA', 'CARREGANDO') AND z.zone_type IS DISTINCT FROM 'SEPARACAO'`;
+
+export async function quantasASeparar() {
+  const { rows } = await pool.query(`SELECT COUNT(*)::int AS n ${A_SEPARAR_SQL}`);
+  return rows[0].n;
+}
+
+export async function listaDeSeparacao() {
+  const { rows } = await pool.query(
+    `SELECT la.appointment_code AS agendamento, la.plate AS placa, la.dock_code AS doca, la.status, la.scheduled_window_at AS "agendadoPara",
+            u.lpn AS etiqueta, u.lote_codigo AS lote, u.volumes::float AS volumes, u.embalagem, u.active_locks_count > 0 AS travada, ${CODIGO_CURTO_SQL} AS endereco
+     ${A_SEPARAR_SQL}
+     ORDER BY la.scheduled_window_at, la.appointment_code, s.slot_code NULLS LAST, u.lpn
+     LIMIT $1`,
+    [LIMITE_LISTA],
+  );
+  return rows;
+}
+
+async function temAgendamentoAtivo(client, unidadeId) {
+  const { rowCount } = await client.query(
+    `SELECT 1 FROM appointment_items ai JOIN load_appointments la ON la.id = ai.appointment_id WHERE ai.unit_id = $1 AND ${AGENDA_ATIVA_SQL}`,
+    [unidadeId],
+  );
+  return rowCount > 0;
 }
 
 export function separarEtiqueta({ lpn, destino }, ator, chave, dispositivo) {
@@ -56,6 +93,10 @@ async function validarSeparacao(client, lpnBipado, destinoBipado) {
   }
   if (await estaNaSeparacao(client, unidade.current_slot_id)) {
     return negado('JA_SEPARADA', 'lpn', `Esta etiqueta já está na área de separação (${unidade.endereco}).`);
+  }
+  // Sem agendamento, a etiqueta ficaria reservada sozinha e faltaria no caminhão depois.
+  if (!(await temAgendamentoAtivo(client, unidade.id))) {
+    return negado('SEM_AGENDAMENTO', 'lpn', 'Esta etiqueta não está em nenhum agendamento de saída. Peça à coordenação para agendar o lote antes de separar.');
   }
 
   const posicao = await posicaoPorCodigo(client, destino);

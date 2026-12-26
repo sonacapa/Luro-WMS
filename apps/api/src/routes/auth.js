@@ -2,7 +2,7 @@
 import { Router } from 'express';
 import { DomainError } from '../http/problem.js';
 import { requireAuth } from '../auth/middleware.js';
-import { deviceIsRegistered, login, publicUser, revokeSession } from '../auth/service.js';
+import { deviceIsRegistered, login, publicUser, revokeSession, trocarSenhaVencida } from '../auth/service.js';
 import { parseSenhaPropria } from '../usuarios/input.js';
 import { trocarSenhaPropria } from '../usuarios/service.js';
 
@@ -53,6 +53,13 @@ export function authRouter() {
     const input = parseLoginBody(req.body);
     await assertDeviceRegistered(input.deviceId);
     res.json(await login(input));
+  });
+
+  // Sem sessão: a senha venceu e a pessoa ainda não conseguiu entrar.
+  router.post('/auth/senha-vencida', async (req, res) => {
+    const dados = parseSenhaPropria(req.body);
+    const input = parseLoginBody({ login: req.body?.login, password: dados.senhaAtual });
+    res.json(await trocarSenhaVencida(input, (user) => trocarSenhaPropria(user.id, dados, { id: user.id, login: user.login, name: user.full_name })));
   });
 
   router.post('/auth/logout', requireAuth, async (req, res) => {

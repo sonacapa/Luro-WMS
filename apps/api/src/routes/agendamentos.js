@@ -4,7 +4,8 @@ import { Router } from 'express';
 import { requireAuth } from '../auth/middleware.js';
 import { requireRole } from '../auth/roles.js';
 import {
-  chamarParaDoca, criarAgendamento, fecharAgendamento, listarAgendamentos, marcarNoShow, opcoesDeAgendamento, parseNovoAgendamento, reverterAgendamento,
+  cancelarAgendamento, chamarParaDoca, criarAgendamento, editarAgendamento, fecharAgendamento, listarAgendamentos, marcarNoShow, opcoesDeAgendamento,
+  parseMudancas, parseNovoAgendamento, reverterAgendamento,
 } from '../agendamentos/service.js';
 
 const PAPEIS = ['COORDENADOR', 'ADMIN'];
@@ -19,6 +20,8 @@ export function agendamentosRouter() {
   router.post('/appointments', requireAuth, requireRole(...PAPEIS), async (req, res) => {
     res.status(201).json(await criarAgendamento(parseNovoAgendamento(req.body), ator(req)));
   });
+  router.patch('/appointments/:codigo', requireAuth, requireRole(...PAPEIS), async (req, res) => res.json(await editarAgendamento(codigo(req), parseMudancas(req.body), ator(req))));
+  router.post('/appointments/:codigo/cancel', requireAuth, requireRole(...PAPEIS), async (req, res) => res.json(await cancelarAgendamento(codigo(req), req.body?.motivo, ator(req))));
   router.post('/appointments/:codigo/call-to-dock', requireAuth, requireRole(...PAPEIS), async (req, res) => {
     const doca = typeof req.body?.doca === 'string' && req.body.doca.trim() ? req.body.doca.trim().toUpperCase() : null;
     res.json(await chamarParaDoca(codigo(req), doca, ator(req)));
