@@ -1,0 +1,67 @@
+/* Editar layout (screens/EditorLayout.jsx): cobre a tela toda, com o mapa ocupando o que sobra da barra. */
+.ed { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--bg, #fafafc); color: var(--ink); }
+.ed-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 16px; border-bottom: 1px solid var(--border); background: #fff; }
+.ed-titulo { flex: 1; min-width: 150px; }
+.ed-titulo h1 { margin: 0; font-size: 1.0625rem; line-height: 1.25; }
+.ed-titulo p { margin: 0; color: var(--muted); font-size: 0.8125rem; }
+.ed-titulo .ed-pendente { color: #7a4d00; font-weight: 600; }
+.ed-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.ed-acoes [aria-pressed='true'] { background: var(--suave); }
+.ed-mais { position: relative; }
+.ed-mais > div { position: absolute; right: 0; top: calc(100% + 6px); z-index: 2; display: grid; min-width: 240px; padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: #fff; box-shadow: 0 10px 28px rgb(38 35 63 / 14%); }
+.ed-mais > div button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-size: 0.94rem; text-align: left; cursor: pointer; }
+.ed-mais > div button:hover, .ed-mais > div button:focus-visible { background: var(--suave); }
+.ed-corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.ed-corpo--painel { grid-template-columns: minmax(0, 1fr) 312px; }
+.ed-mapa { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #fff; }
+.ed-mapa .mp__vista { flex: 1; min-height: 0; }
+.ed-mapa .mp2, .ed-mapa .mp3 { height: 100%; }
+.ed-dica { margin: 0; padding: 8px 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.875rem; text-align: center; }
+.ed-vazio { display: grid; place-content: center; justify-items: center; gap: 16px; height: 100%; padding: 20px; color: var(--muted); text-align: center; }
+.ed-vazio p { margin: 0; }
+.ed-painel { min-height: 0; border-left: 1px solid var(--border); background: #fff; }
+.ed-painel > * { display: flex; flex-direction: column; height: 100%; }
+.ed-painel header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 6px 20px; }
+.ed-painel h2 { margin: 0; font-size: 1.0625rem; overflow-wrap: anywhere; }
+.ed-fechar { min-height: 44px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--blue); font: inherit; font-size: 0.94rem; font-weight: 600; cursor: pointer; }
+.ed-painel__corpo { flex: 1; min-height: 0; display: grid; align-content: start; gap: 14px; padding: 4px 20px 16px; overflow-y: auto; }
+.ed-painel footer { display: grid; gap: 8px; padding: 12px 20px 16px; border-top: 1px solid var(--border); }
+.ed-painel footer p, .ed-resumo { margin: 0; font-size: 0.94rem; font-weight: 600; }
+.ed-painel footer small, .ed-campo small { color: var(--muted); font-size: 0.8125rem; }
+.ed-nota { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--suave); font-size: 0.875rem; line-height: 1.45; }
+.ed-campo { display: grid; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.ed-campo label, .ed-campo legend, .ed-medidas label { padding: 0; color: var(--muted); font-size: 0.875rem; }
+.ed-campo input, .ed-medidas input { display: block; box-sizing: border-box; width: 100%; height: 44px; margin-top: 4px; padding: 0 12px; border: 1px solid #a9a4ba; border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: 1rem; }
+.ed-campo input:disabled { background: #f6f5f9; }
+.ed-campo input[aria-invalid='true'] { border-color: #b8574a; }
+.ed-campo .ed-erro, .ed-medidas .ed-erro { color: #8f2a20; }
+.ed-contador { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; margin-top: 4px; }
+.ed-contador input { margin: 0; border-inline: 0; border-radius: 0; text-align: center; font-weight: 600; }
+.ed-contador input:focus { position: relative; z-index: 1; }
+.ed-contador button, .ed-escolha button { min-height: 44px; border: 1px solid #a9a4ba; background: #fff; color: var(--ink); font: inherit; font-size: 0.94rem; font-weight: 600; cursor: pointer; }
+.ed-contador button { padding: 0; font-size: 1.25rem; }
+.ed-contador button:first-child, .ed-escolha button:first-child { border-radius: 10px 0 0 10px; }
+.ed-contador button:last-child, .ed-escolha button:last-child { border-radius: 0 10px 10px 0; }
+.ed-contador button:disabled, .ed-escolha:disabled button { color: #8d879f; cursor: default; }
+.ed-escolha > div { display: grid; grid-template-columns: 1fr 1fr; margin-top: 4px; }
+.ed-escolha button + button { border-left: 0; }
+.ed-escolha button[aria-pressed='true'] { background: var(--suave); box-shadow: inset 0 0 0 2px var(--focus); }
+.ed-dupla, .ed-painel footer.ed-dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ed-medidas summary { min-height: 44px; display: flex; align-items: center; color: var(--blue); font-size: 0.94rem; font-weight: 600; cursor: pointer; }
+.ed-medidas > div { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 12px 10px; }
+
+/* Tablet em pé e celular: o painel vira uma gaveta embaixo, e o mapa continua à vista. */
+@media (max-width: 899px) {
+  .ed-corpo--painel { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 58%); }
+  .ed-painel { border-left: 0; border-top: 1px solid var(--border); }
+  .ed-painel footer { padding-block: 10px; }
+}
+@media (min-width: 600px) and (max-width: 899px) { .ed-painel__corpo { grid-template-columns: 1fr 1fr; } .ed-resumo, .ed-nota, .ed-medidas, .ed-painel__corpo > .ed-dupla { grid-column: 1 / -1; } }
+@media (max-width: 899px) { .ed-acoes { order: 3; flex: 1 1 100%; } }
+@media (max-width: 599px) {
+  .ed-topo { padding: 8px 12px; }
+  .ed-titulo { min-width: 0; }
+  .ed-acoes { display: grid; grid-template-columns: auto auto auto auto; gap: 6px; }
+  .ed-acoes .usr-btn { width: 100%; padding-inline: 6px; font-size: 0.875rem; }
+  .ed-topo .ed-salvar { padding-inline: 12px; }
+}

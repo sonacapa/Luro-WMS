@@ -1,7 +1,7 @@
 // Cena 3D do armazém: prateleiras em corredores, com a carga como blocos na cor da situação.
 // As medidas são de desenho, não de escala real: o corredor é encurtado para caber inteiro e dar para ler.
 import {
-  BufferAttribute, BufferGeometry, BoxGeometry, Color, DoubleSide, Group, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial,
+  Box3, BufferAttribute, BufferGeometry, BoxGeometry, Color, DoubleSide, Group, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial,
   PerspectiveCamera, PlaneGeometry, Raycaster, Scene, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -15,8 +15,6 @@ const NIVEL = 0.68;
 const VAO_MAX = 1.7;
 const CARGA_ALTURA = 0.76;
 const FOV = 23.5;
-const GIRO = Math.PI / 8;
-const PASSO_ZOOM = 0.78;
 const APAGADA = 0.1;
 // Câmera inicial: de frente para o corredor 1, um pouco à esquerda e do alto.
 const DIRECAO = new Vector3(-0.36, 0.78, 0.72).normalize();
@@ -52,7 +50,7 @@ function plano(x0, x1, z0, z1, y, cor) {
   return m;
 }
 
-export function criarCena(caixaDom, { aoEscolher, aoDesenhar }) {
+export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar }) {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   caixaDom.appendChild(renderer.domElement);
@@ -68,6 +66,7 @@ export function criarCena(caixaDom, { aoEscolher, aoDesenhar }) {
   let limites = null;
   let rotulos = [];
   let lugares = new Map();
+  let blocos = []; // Caixa de cada corredor, para escolher também o que está vazio.
   let marca = null;
   let quadro = 0;
   let mexeu = false;
@@ -77,7 +76,7 @@ export function criarCena(caixaDom, { aoEscolher, aoDesenhar }) {
     renderer.render(cena, camera);
     const { width, height } = renderer.domElement.getBoundingClientRect();
     const naTela = (v) => { const p = v.clone().project(camera); return { x: ((p.x + 1) / 2) * width, y: ((1 - p.y) / 2) * height }; };
-    aoDesenhar({ rotulos: rotulos.map((r) => ({ ...r, ...naTela(r.ponto) })), marca: marca && naTela(marca) });
+    aoDesenhar({ rotulos: rotulos.map((r) => ({ ...r, ...naTela(r.ponto) })), marca: marca && naTela(marca), mexeu });
   }
   const pedir = () => { if (!quadro) quadro = requestAnimationFrame(desenhar); };
   controles.addEventListener('change', pedir);
@@ -125,7 +124,7 @@ export function criarCena(caixaDom, { aoEscolher, aoDesenhar }) {
   // `nivel` nulo mostra todos os andares. `atual` é o corredor em destaque.
   function montar(corredores, { nivel, atual }) {
     limpar();
-    conteudo = new Group(); cargas = []; rotulos = []; lugares = new Map(); marca = null;
+    conteudo = new Group(); cargas = []; rotulos = []; lugares = new Map(); blocos = []; marca = null;
     const maior = Math.max(1, ...corredores.flatMap((c) => c.lados.map((l) => l.posicoes)));
     const vao = Math.min(VAO_MAX, COMPRIMENTO / maior);
     const porSituacao = { retida: [], agendada: [], dta: [], ocupada: [] };
@@ -157,8 +156,10 @@ export function criarCena(caixaDom, { aoEscolher, aoDesenhar }) {
         else if (n < c.lados.length - 1) z += ENTRE;
       });
       rotulos.push({ codigo: c.codigo, nome: c.nome, atual: c.codigo === atual, ponto: new Vector3(-0.7, 0, -(inicio + PROFUNDIDADE + RUA / 2)) });
+      blocos.push({ codigo: c.codigo, caixa: new Box3(new Vector3(0, 0, -z), new Vector3(Math.max(...c.lados.map((l) => l.posicoes)) * vao, Math.max(...c.lados.map((l) => l.niveis)) * NIVEL, -inicio)) });
       z += ENTRE;
     });
+    const antes = JSON.stringify(limites);
     const largura = maior * vao;
     const estreita = caixaDom.clientWidth < 600;
     limites = { x0: estreita ? -11.5 : -4, x1: largura + 0.4, z0: -z, z1: 0.4, topo: topo + 1 };
@@ -174,6 +175,8 @@ export function criarCena(caixaDom, { aoEscolher, aoDesenhar }) {
       conteudo.add(malha);
     }
     cena.add(conteudo);
+    // Só o destaque mudou: a câmera fica onde a pessoa deixou.
+    if (mexeu && antes === JSON.stringify(limites)) { pedir(); return; }
     mexeu = false;
     enquadrar();
   }
@@ -219,23 +222,19 @@ export function criarCena(caixaDom, { aoEscolher, aoDesenhar }) {
     if (!desceu || Math.hypot(e.clientX - desceu[0], e.clientY - desceu[1]) > 6) return;
     const r = renderer.domElement.getBoundingClientRect();
     raio.setFromCamera(new Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
+    if (aoEscolherCorredor) {
+      const perto = blocos.map((b) => ({ codigo: b.codigo, d: raio.ray.intersectBox(b.caixa, new Vector3())?.distanceTo(camera.position) })).filter((b) => b.d !== undefined).sort((a, b) => a.d - b.d)[0];
+      aoEscolherCorredor(perto?.codigo ?? null);
+      return;
+    }
     const [achou] = raio.intersectObjects(cargas.filter((m) => !m.material.transparent), false);
     if (achou) aoEscolher(achou.object.userData.itens[achou.instanceId].slot);
   }
   renderer.domElement.addEventListener('pointerdown', abaixou);
   renderer.domElement.addEventListener('pointerup', soltou);
 
-  function aproximar(fator) {
-    const d = camera.position.clone().sub(controles.target);
-    d.setLength(Math.min(controles.maxDistance, Math.max(controles.minDistance, d.length() * fator)));
-    camera.position.copy(controles.target).add(d);
-    mexeu = true;
-    controles.update(); pedir();
-  }
   return {
     montar, filtrar, marcar, enquadrar: () => { mexeu = false; enquadrar(); },
-    aproximar: () => aproximar(PASSO_ZOOM), afastar: () => aproximar(1 / PASSO_ZOOM),
-    girar() { const d = camera.position.clone().sub(controles.target).normalize().applyAxisAngle(new Vector3(0, 1, 0), GIRO); enquadrar(d); mexeu = true; },
     descartar() {
       cancelAnimationFrame(quadro);
       observador.disconnect(); limpar(); controles.dispose(); renderer.dispose(); renderer.domElement.remove();

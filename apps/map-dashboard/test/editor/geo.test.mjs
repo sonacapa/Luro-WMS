@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   attachShelf, distanceToStreet, normalizeAngle, pointInShelf, shelfCenter, shelfCorners, shelfLength, realignShelf, snap,
-} from '../../public/layout-editor/js/geo.js';
+} from '../../src/layout/geo.js';
 
 const near = (actual, expected, tol = 1e-6) => {
   assert.ok(Math.abs(actual - expected) < tol, `esperado ${expected}, veio ${actual}`);

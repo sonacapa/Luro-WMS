@@ -1,7 +1,7 @@
 // Armazém de exemplo: 4 corredores, 8 prateleiras com nomes únicos A a H (duas por corredor),
 // 6 níveis, 104 posições por nível = 4.992 posições. Corredores 1 e 2 alfandegados, 3 e 4 não alfandegados.
-// Usa a mesma geometria de encaixe do editor (public/layout-editor/js/geo.js).
-import { placeAlongStreet } from '../../../map-dashboard/public/layout-editor/js/geo.js';
+// Usa a mesma geometria de encaixe do editor (src/layout/geo.js).
+import { placeAlongStreet } from '../../../map-dashboard/src/layout/geo.js';
 
 export const CORREDORES = 4;
 export const POSICOES_POR_NIVEL = 104;

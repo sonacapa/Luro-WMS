@@ -13,10 +13,16 @@
 .mp__palco, .mp__detalhe { min-width: 0; border: 1px solid var(--border); border-radius: 14px; background: #fff; }
 .mp__palco { overflow: hidden; }
 .mp__aviso { margin: 0; padding: 40px 20px; color: var(--muted); text-align: center; }
-.mp2 { overflow: auto; overscroll-behavior-x: contain; touch-action: pan-x pan-y; }
+.mp__vista { position: relative; }
+.mp__inteiro { position: absolute; right: 14px; bottom: 14px; min-height: 44px; padding: 0 16px; border: 1px solid #a9a4ba; border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: 0.94rem; font-weight: 600; cursor: pointer; }
+.mp2 { display: flex; box-sizing: border-box; height: max(var(--altura), min(calc(100vh - 330px), calc(var(--altura) * 1.8))); overflow: auto; overscroll-behavior-x: contain; touch-action: pan-x pan-y; }
 .mp2--zoom { cursor: grab; }
 .mp2--zoom:active { cursor: grabbing; }
-.mp2 svg { display: block; margin: 0 auto; }
+.mp2 svg { display: block; flex: none; margin: auto; }
+.mp2 .mp2__faixa { fill: transparent; stroke: none; cursor: pointer; }
+.mp2 .mp2__faixa:hover { fill: #f8f7fb; }
+.mp2 .mp2__faixa--atual, .mp2 .mp2__faixa--atual:hover { fill: var(--suave); stroke: #8478b2; stroke-width: 1.6; }
+.mp2 svg:focus { outline: none; }
 .mp2 svg:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 .mp2 text { font-size: 14px; fill: var(--muted); }
 .mp2 .mp2__numero { font-size: 11px; fill: var(--ink); pointer-events: none; }
@@ -42,7 +48,7 @@
 .mp__achados button { min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: 0.875rem; text-align: left; cursor: pointer; }
 .mp__achados button[aria-pressed='true'] { border-color: var(--focus); background: var(--suave); font-weight: 600; }
 
-.mp3 { position: relative; height: clamp(360px, calc(100vh - 330px), 720px); overflow: hidden; background: #fff; }
+.mp3 { position: relative; height: clamp(360px, calc(100vh - 270px), 820px); overflow: hidden; background: #fff; }
 .mp3 canvas { display: block; touch-action: none; cursor: grab; }
 .mp3 canvas:active { cursor: grabbing; }
 .mp3__rua { position: absolute; transform: translate(-100%, -50%); padding-right: 8px; color: var(--muted); font-size: 0.8125rem; font-weight: 500; white-space: nowrap; pointer-events: none; }
@@ -52,13 +58,9 @@
 .mp3__marca p { position: absolute; bottom: var(--haste); display: grid; margin: 0; padding: 7px 16px; transform: translateX(-50%); border: 1px solid #8f89a8; border-radius: 10px; background: #fff; text-align: center; white-space: nowrap; }
 .mp3__marca b { font-size: 0.875rem; font-weight: 600; }
 .mp3__marca span { color: var(--muted); font-size: 0.8125rem; }
-.mp3__controles { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--border); background: #fff; }
-.mp3__controles > span { display: flex; flex-wrap: wrap; gap: 8px; }
-.mp3__dica { color: var(--muted); font-size: 0.94rem; }
-.mp3__dica::before { content: 'Arraste para girar'; }
-@media (pointer: coarse) { .mp3__dica::before { content: 'Arraste com um dedo. Use dois para aproximar.'; } }
 .mp__palco:fullscreen { display: flex; flex-direction: column; border: 0; border-radius: 0; }
-.mp__palco:fullscreen .mp3 { flex: 1; height: auto; }
+.mp__palco:fullscreen .mp__vista { flex: 1; min-height: 0; }
+.mp__palco:fullscreen .mp2, .mp__palco:fullscreen .mp3 { height: 100%; }
 
 @media (max-width: 1099px) { .mp__quadro { grid-template-columns: minmax(0, 1fr); } .mp__detalhe dl { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); } }
 @media (max-width: 699px) {
@@ -67,7 +69,3 @@
   .mp__filtros label { flex: 1 1 130px; }
   .mp3 { height: min(50vh, 350px); }
 }
-.mp2 + .mp3__controles .mp3__dica::before { content: 'Role para dar zoom, arraste para andar'; }
-@media (pointer: coarse) { .mp2 + .mp3__controles .mp3__dica::before { content: 'Use dois dedos para dar zoom'; } }
-.layout-3d { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 clamp(16px, 2.4vw, 32px) 24px; border: 1px solid var(--border); border-radius: 14px; background: #fff; overflow: hidden; }
-.layout-3d .mp3 { flex: 1; height: auto; min-height: 320px; }

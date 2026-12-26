@@ -2,20 +2,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { SITUACOES, situacaoDe } from '../../utils/mapa.js';
 
-export function Mapa3D({ corredores, nivel, filtro, atual, escolhido, onEscolher }) {
+export function Mapa3D({ corredores, nivel = null, filtro = null, atual = '', escolhido = null, onEscolher, onCorredor }) {
   const caixa = useRef(null);
   const cena = useRef(null);
   const escolher = useRef(onEscolher);
   escolher.current = onEscolher;
+  const corredor = useRef(onCorredor);
+  corredor.current = onCorredor;
   const [pronta, setPronta] = useState(false);
   const [falhou, setFalhou] = useState(false);
-  const [sobre, setSobre] = useState({ rotulos: [], marca: null });
+  const [sobre, setSobre] = useState({ rotulos: [], marca: null, mexeu: false });
 
   useEffect(() => {
     let ativo = true;
     import('./cena3d.js').then(({ criarCena }) => {
       if (!ativo) return;
-      cena.current = criarCena(caixa.current, { aoEscolher: (s) => escolher.current(s), aoDesenhar: setSobre });
+      cena.current = criarCena(caixa.current, { aoEscolher: (s) => escolher.current(s), aoEscolherCorredor: corredor.current ? (c) => corredor.current(c) : null, aoDesenhar: setSobre });
       setPronta(true);
     }).catch(() => { if (ativo) setFalhou(true); });
     return () => { ativo = false; cena.current?.descartar(); cena.current = null; };
@@ -25,9 +27,9 @@ export function Mapa3D({ corredores, nivel, filtro, atual, escolhido, onEscolher
   useEffect(() => { if (pronta) cena.current.marcar(escolhido?.endereco); }, [pronta, corredores, nivel, atual, escolhido?.endereco]);
 
   if (falhou) return <p className="mp__aviso">Este aparelho não consegue mostrar o mapa em 3D. Use o mapa em 2D, com as mesmas informações.</p>;
-  const { marca, rotulos } = sobre;
+  const { marca, rotulos, mexeu } = sobre;
   return (
-    <>
+    <div className="mp__vista">
       <div className="mp3" ref={caixa} role="img" aria-label="Vista em 3D dos corredores, com a carga colorida pela situação">
         {!pronta && <p className="mp__aviso" role="status">Montando o 3D…</p>}
         {rotulos.map((r) => <span key={r.codigo} className={`mp3__rua${r.atual ? ' mp3__rua--atual' : ''}`} style={{ left: r.x, top: r.y }}>{r.nome}</span>)}
@@ -37,14 +39,7 @@ export function Mapa3D({ corredores, nivel, filtro, atual, escolhido, onEscolher
           </div>
         )}
       </div>
-      <div className="mp3__controles">
-        <span>
-          {[['Girar', 'girar'], ['Aproximar', 'aproximar'], ['Afastar', 'afastar'], ['Vista inicial', 'enquadrar']].map(([nome, acao]) => (
-            <button key={acao} type="button" className="usr-btn usr-btn--secundario" disabled={!pronta} onClick={() => cena.current[acao]()}>{nome}</button>
-          ))}
-        </span>
-        <small className="mp3__dica" />
-      </div>
-    </>
+      {mexeu && <button type="button" className="mp__inteiro" onClick={() => cena.current.enquadrar()}>Vista inicial</button>}
+    </div>
   );
 }

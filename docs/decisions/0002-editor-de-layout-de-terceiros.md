@@ -39,3 +39,7 @@ O editor passou a ser uma adaptação da base, em português e com ferramentas s
 Limitação 1 resolvida. As limitações 2 a 5 continuam valendo.
 
 Pendente: o coordenador abre o editor, mas só o ADM grava no banco (`LAYOUT_EDITORS = ['ADMIN']` no servidor).
+
+## Atualização (26/12/2026)
+
+O editor de desenho livre saiu. O layout passou a ser montado por corredores em `src/screens/EditorLayout.jsx`, com o mesmo mapa 2D e 3D da tela Mapa do armazém. Da base ficaram só `src/layout/geo.js` e `src/layout/model.js`.

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   codeFromName, exportLayout, nextId, parseLayout, positionCode, shelfPositions, validateLayout,
-} from '../../public/layout-editor/js/model.js';
+} from '../../src/layout/model.js';
 
 const validLayout = () => ({
   versao: 1,

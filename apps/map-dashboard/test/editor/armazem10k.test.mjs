@@ -1,7 +1,7 @@
 // Armazém de exemplo (apps/api/src/layout/exemplo.js): 8 prateleiras, 6 níveis, 104 posições.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { shelfCorners } from '../../public/layout-editor/js/geo.js';
+import { shelfCorners } from '../../src/layout/geo.js';
 import { gerarArmazemExemplo, totalDePosicoes } from '../../../api/src/layout/exemplo.js';
 
 const layout = gerarArmazemExemplo();

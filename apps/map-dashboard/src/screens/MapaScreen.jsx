@@ -5,8 +5,7 @@ import { Cabecalho } from '../components/Cabecalho.jsx';
 import { AvisoCentral } from '../components/Dialogo.jsx';
 import { FILTROS, NOME_REGIME, SITUACOES, celula, lugarEmLinha, montarCorredores, procurar, resumoDoMapa, situacaoDe } from '../utils/mapa.js';
 import { baixarPlanilha } from '../utils/planilha.js';
-import { useVoltar } from '../utils/voltar.js';
-import { LayoutScreen } from './LayoutScreen.jsx';
+import { EditorLayout } from './EditorLayout.jsx';
 import { Mapa2D } from './mapa/Mapa2D.jsx';
 import { Mapa3D } from './mapa/Mapa3D.jsx';
 import '../styles/usuarios.css';
@@ -84,7 +83,6 @@ export function MapaScreen({ session, onAbrir, onSessionExpired }) {
     }
   }, [session.token, onSessionExpired]);
   useEffect(() => { if (!editando) carregar(); }, [carregar, editando]);
-  useVoltar(editando, () => setEditando(false), 0);
 
   const todos = useMemo(() => montarCorredores(slots ?? []), [slots]);
   const corredores = useMemo(() => (rua ? todos.filter((c) => c.codigo === rua) : todos), [todos, rua]);
@@ -109,7 +107,7 @@ export function MapaScreen({ session, onAbrir, onSessionExpired }) {
 
   const baixarEstoque = () => baixarPlanilha(`estoque-${new Date().toISOString().slice(0, 10)}.csv`, [['Posição', 'Código', 'Etiqueta', 'Lote', 'Volumes', 'Regime', 'Situação', 'Agendamento', 'Placa'],
     ...slots.filter((s) => s.lpn !== null).map((s) => [s.endereco, s.codigoCurto, s.lpn, s.lote, s.volumes, NOME_REGIME[s.regime] ?? s.regime, SITUACOES[situacaoDe(s)].nome, s.agendamento, s.placa])]);
-  if (editando) return <LayoutScreen session={session} onSessionExpired={onSessionExpired} />;
+  if (editando) return <EditorLayout session={session} onSair={() => setEditando(false)} onSessionExpired={onSessionExpired} />;
   const podeTelaCheia = typeof document.documentElement.requestFullscreen === 'function';
   return (
     <>
@@ -118,7 +116,7 @@ export function MapaScreen({ session, onAbrir, onSessionExpired }) {
         acoes={[
           <form key="b" className="mp__busca" onSubmit={localizar}><label>Localizar<input type="search" enterKeyHint="search" autoComplete="off" placeholder="Lote, etiqueta ou posição" value={termo} onChange={(e) => { setTermo(e.target.value); if (!e.target.value) setAchados([]); }} /></label></form>,
           <button key="3" type="button" onClick={() => setEm3d(!em3d)}>{em3d ? 'Ver em 2D' : 'Ver em 3D'}</button>,
-          em3d && podeTelaCheia && <button key="t" type="button" onClick={() => palco.current.requestFullscreen()}>Tela cheia</button>,
+          podeTelaCheia && todos.length > 0 && <button key="t" type="button" onClick={() => palco.current.requestFullscreen()}>Tela cheia</button>,
           !em3d && r.ocupadas > 0 && <button key="p" type="button" onClick={baixarEstoque}>Baixar estoque</button>,
           !em3d && session.user.role === EDITOR && <button key="e" type="button" onClick={() => setEditando(true)}>Editar layout</button>,
         ]} />
@@ -133,7 +131,7 @@ export function MapaScreen({ session, onAbrir, onSessionExpired }) {
         </div>
         <div className="mp__quadro">
           <section className="mp__palco" ref={palco}>
-            {slots !== null && todos.length === 0 && <p className="mp__aviso">O armazém ainda não tem prateleiras. Desenhe em Editar layout.</p>}
+            {slots !== null && todos.length === 0 && <p className="mp__aviso">O armazém ainda não tem prateleiras. O administrador monta em Editar layout.</p>}
             {todos.length > 0 && (em3d
               ? <Mapa3D corredores={corredores} nivel={noNivel} filtro={filtro} atual={rua || (escolhido?.rua ?? '')} escolhido={escolhido} onEscolher={escolher} />
               : <Mapa2D corredores={corredores} nivel={noNivel} filtro={filtro} escolhido={escolhido} achados={achados} onEscolher={escolher} />)}

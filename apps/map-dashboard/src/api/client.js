@@ -1,6 +1,8 @@
 // Cliente da API. Erros vêm em RFC 7807: a mensagem para o operador é o `title`.
 
 const API_BASE = '/api/v1';
+// Nestes erros o `detail` diz o que fazer: qual campo está errado, qual corredor tem carga.
+const COM_DETALHE = new Set(['DADOS_INVALIDOS', 'RACK_COM_UNIDADE']);
 
 export class ApiError extends Error {
   constructor({ status, code, message }) {
@@ -39,7 +41,7 @@ export async function request(path, { method = 'GET', body, token, headers: extr
       status: response.status,
       code: payload?.code ?? 'ERRO_DESCONHECIDO',
       // Em dado inválido o motivo vem no `detail`; o título é só "Dados inválidos".
-      message: (payload?.code === 'DADOS_INVALIDOS' && payload.detail) || payload?.title || 'Erro inesperado. Tente de novo.',
+      message: (COM_DETALHE.has(payload?.code) && payload.detail) || payload?.title || 'Erro inesperado. Tente de novo.',
     });
   }
   return payload;
