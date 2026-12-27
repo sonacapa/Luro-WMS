@@ -19,6 +19,10 @@ O LuRo já guarda quase tudo que o motorista precisa ver. Faltam o nome e o celu
 O motorista entra com a placa e o celular informados no agendamento. A partir daí, cada passo da equipe no LuRo muda a tela dele.
 
 
+![O motorista entra com a placa e o celular, sem senha (dados de exemplo)](luro-motorista-acesso.png)
+
+Quem já entrou uma vez naquele aparelho abre direto no agendamento, sem digitar de novo. Depois da entrada, a tela acompanha o carregamento:
+
 ![A tela do motorista muda junto com o LuRo (dados de exemplo)](luro-motorista-telas.png)
 
 | O que acontece no LuRo | O que o motorista vê | Aviso no celular |
