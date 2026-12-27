@@ -18,6 +18,7 @@ import { rastreioRouter } from './routes/rastreio.js';
 import { desovaRouter } from './routes/desova.js';
 import { dossieRouter } from './routes/dossie.js';
 import { aduanaRouter } from './routes/aduana.js';
+import { relatoriosRouter } from './routes/relatorios.js';
 import { terminalRouter } from './routes/terminal.js';
 
 const JSON_BODY_LIMIT = '2mb';
@@ -73,6 +74,7 @@ export function createApp() {
   app.use('/api/v1', dossieRouter());
   app.use('/api/v1', aduanaRouter());
   app.use('/api/v1', terminalRouter());
+  app.use('/api/v1', relatoriosRouter());
 
   if (existsSync(DASHBOARD_DIR)) {
     app.use(express.static(DASHBOARD_DIR));

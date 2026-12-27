@@ -139,3 +139,9 @@ O cliente agenda o lote inteiro. Se uma etiqueta do lote está travada, sem conf
 Quem emite é o terminal: o termo não leva o nome do sistema. Ele vai com o motorista para o cliente saber que a avaria veio no contêiner e foi identificada na desova, não na armazenagem nem no transporte. A avariada com registro completo sai junto com o lote. Na separação e no carregamento aparece só um alerta no lote, com a opção de ver e imprimir; nada é impedido. É uma folha por lote, porque cada cliente recebe só o que é dele. Avaria identificada no armazém não é de origem e aparece numa parte separada do termo.
 
 O nome, o CNPJ, o endereço e o logo no topo do termo vêm da tela **Dados do terminal**, que só o administrador altera. Sem eles, o termo traz um espaço para o carimbo. Assim cada empresa que usa o sistema emite o termo com a própria identificação.
+
+## Registro de ações e relatórios
+
+O registro de ações abre em branco e só traz dados depois de informar a data de início e a de término. A planilha leva tudo o que o filtro alcança, até 10 mil ações.
+
+Em **Relatórios** a pessoa escolhe o assunto, as colunas, o período e os filtros, em lista ou em resumo com quantidade, soma e gráfico. As colunas possíveis ficam em `apps/api/src/relatorios/assuntos.js`: o SQL nunca vem da tela, a consulta é só de leitura, e senhas, sessões e fotos não entram. Acesso: coordenador, administrador, auditor e gestor.

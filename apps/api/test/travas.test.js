@@ -63,15 +63,17 @@ after(async () => {
 });
 
 describe('registro de ações', () => {
-  test('filtra por grupo e por dia, e ignora filtro desconhecido', async () => {
+  test('filtra por grupo e por período, e ignora filtro desconhecido', async () => {
     const lpn = await unidade('REG');
     await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_DTA', motivo: 'registro' });
     const ver = async (q) => (await chamar(coordenador, 'GET', `/auditoria?${q}`)).body.acoes;
     assert.ok((await ver(`busca=${lpn}&acao=operacoes`)).length > 0);
     assert.equal((await ver(`busca=${lpn}&acao=acessos`)).length, 0);
     assert.ok((await ver('acao=acessos')).every((a) => /^LOG|^SENHA/.test(a.acao)));
-    assert.equal((await ver(`busca=${lpn}&data=2001-01-01`)).length, 0);
-    assert.ok((await ver(`busca=${lpn}&data=2026-99-99&acao=constructor`)).length > 0);
+    assert.equal((await ver(`busca=${lpn}&de=2001-01-01&ate=2001-12-31`)).length, 0);
+    const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+    assert.ok((await ver(`busca=${lpn}&de=${hoje}&ate=${hoje}`)).length > 0, 'o dia do término entra inteiro');
+    assert.ok((await ver(`busca=${lpn}&de=2026-99-99&acao=constructor`)).length > 0);
   });
 });
 

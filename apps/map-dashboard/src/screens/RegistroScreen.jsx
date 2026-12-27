@@ -1,5 +1,5 @@
 // Registro de ações: quem fez o quê e quando, em todo o sistema. Só consulta.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { ApiError, request } from '../api/client.js';
 import { Cabecalho } from '../components/Cabecalho.jsx';
 import { AvisoCentral } from '../components/Dialogo.jsx';
@@ -13,71 +13,87 @@ const valor = (v) => (v !== null && typeof v === 'object' ? JSON.stringify(v) : 
 const NOMES = { jaTinha: 'já tinha', outroLote: 'outro lote', posicao: 'posição' };
 const detalhe = (d) => Object.entries(d ?? {}).filter(([c, v]) => v !== null && v !== '' && !c.endsWith('_id')).map(([c, v]) => `${NOMES[c] ?? c}: ${valor(v)}`).join(', ').slice(0, MAX_DETALHE);
 
+const POSICOES = 'posicoes';
 const NEGADAS = ['OPERACAO_NEGADA', 'LOGIN_FAILED', 'LOGIN_BLOQUEADO', 'RETIDO_POR_TRAVA'];
 const GRUPOS = [['', 'Todas'], ['operacoes', 'Operações'], ['negadas', 'Negadas'], ['acessos', 'Acessos'], ['posicoes', 'Mais de 1 etiqueta']];
-const POSICOES = 'posicoes';
 const MAX_PAGINAS = 100;
-const ESPERA_DIGITACAO = 400;
+const VAZIO = { busca: '', acao: '', de: '', ate: '' };
 const quem = (a) => a.nome ?? a.quem ?? 'Sistema';
+const mensagem = (e, padrao) => (e instanceof ApiError ? e.message : padrao);
 
 export function RegistroScreen({ session, onSessionExpired }) {
-  const [campo, setCampo] = useState('');
-  const [busca, setBusca] = useState('');
-  const [acao, setAcao] = useState('');
-  const [data, setData] = useState('');
+  const [campos, setCampos] = useState(VAZIO);
+  // O que está valendo na tela. Nulo: nada foi pedido ainda, e a tela fica em branco.
+  const [filtro, setFiltro] = useState(null);
   const [dados, setDados] = useState(null);
-  const [erro, setErro] = useState('');
+  const [aviso, setAviso] = useState(null);
   const [baixando, setBaixando] = useState(false);
-
-  useEffect(() => { const t = setTimeout(() => setBusca(campo.trim()), ESPERA_DIGITACAO); return () => clearTimeout(t); }, [campo]);
   const pedido = useRef(0);
-  const carregar = useCallback(async (antes = null) => {
+
+  const alterar = (campo) => (e) => setCampos({ ...campos, [campo]: e.target.value });
+  const pagina = (f, antes = null) => request(`/auditoria?${new URLSearchParams({ ...f, ...(antes ? { antes } : {}) })}`, { token: session.token });
+  async function carregar(f, antes = null) {
     pedido.current += 1;
     const meu = pedido.current;
     try {
-      const r = await request(`/auditoria?${new URLSearchParams({ busca, ...(acao ? { acao } : {}), ...(data ? { data } : {}), ...(antes ? { antes } : {}) })}`, { token: session.token });
-      if (pedido.current !== meu) return undefined;
-      setDados((d) => ({ ...r, acoes: antes ? [...d.acoes, ...r.acoes] : r.acoes }));
+      const r = await pagina(f, antes);
+      if (pedido.current === meu) setDados((d) => ({ ...r, acoes: antes ? [...d.acoes, ...r.acoes] : r.acoes }));
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) return onSessionExpired();
-      if (pedido.current !== meu) return undefined;
-      setDados((d) => d ?? { acoes: [], temMais: false });
-      setErro(error instanceof ApiError ? error.message : 'Não foi possível carregar o registro.');
+      if (error instanceof ApiError && error.status === 401) { onSessionExpired(); return; }
+      if (pedido.current !== meu) return;
+      if (!antes) setFiltro(null);
+      setAviso({ texto: mensagem(error, 'Não foi possível carregar o registro.') });
     }
-    return undefined;
-  }, [session.token, busca, acao, data, onSessionExpired]);
-  useEffect(() => { carregar(); }, [carregar]);
+  }
+  function filtrar(e) {
+    e.preventDefault();
+    if (!campos.de || !campos.ate) { setAviso({ texto: 'Informe a data de início e a de término.' }); return; }
+    if (campos.de > campos.ate) { setAviso({ texto: 'A data de término é antes da de início.' }); return; }
+    const f = { ...campos, busca: campos.busca.trim() };
+    setFiltro(f);
+    setDados(null);
+    carregar(f);
+  }
+  function limpar() { pedido.current += 1; setCampos(VAZIO); setFiltro(null); setDados(null); }
 
-  // Relatório das posições com mais de uma etiqueta: tudo o que o filtro alcança, não só o que já está na tela.
-  async function baixarPosicoes() {
+  // A planilha leva tudo o que o filtro alcança, não só o que já está na tela.
+  async function baixar() {
     setBaixando(true);
     try {
       let { acoes, temMais } = dados;
       for (let i = 0; temMais && i < MAX_PAGINAS; i += 1) {
-        const r = await request(`/auditoria?${new URLSearchParams({ busca, acao, ...(data ? { data } : {}), antes: acoes.at(-1).id })}`, { token: session.token });
+        const r = await pagina(filtro, acoes.at(-1).id);
         acoes = [...acoes, ...r.acoes];
         temMais = r.temMais;
       }
-      baixarPlanilha('posicoes-com-mais-de-uma-etiqueta.csv', [['Data e hora', 'Quem confirmou', 'Login', 'Etiqueta', 'Lote', 'Posição', 'O que já tinha', 'Outro lote'],
-        ...acoes.map((a) => [new Date(a.quando).toLocaleString('pt-BR'), quem(a), a.quem, a.item, a.detalhes.lote, a.detalhes.posicao, a.detalhes.jaTinha, a.detalhes.outroLote])]);
-    } catch (error) { setErro(error instanceof ApiError ? error.message : 'Não foi possível baixar. Tente de novo.'); } finally { setBaixando(false); }
+      const hora = (a) => new Date(a.quando).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+      if (filtro.acao === POSICOES) {
+        baixarPlanilha('posicoes-com-mais-de-uma-etiqueta.csv', [['Data e hora', 'Quem confirmou', 'Login', 'Etiqueta', 'Lote', 'Posição', 'O que já tinha', 'Outro lote'],
+          ...acoes.map((a) => [hora(a), quem(a), a.quem, a.item, a.detalhes?.lote, a.detalhes?.posicao, a.detalhes?.jaTinha, a.detalhes?.outroLote])]);
+      } else {
+        baixarPlanilha(`registro-de-acoes-${filtro.de}-a-${filtro.ate}.csv`, [['Data e hora', 'Quem', 'Login', 'Ação', 'Item', 'Detalhe'],
+          ...acoes.map((a) => [hora(a), quem(a), a.quem, ACOES[a.acao] ?? a.acao, a.item, detalhe(a.detalhes)])]);
+      }
+      if (temMais) setAviso({ texto: `A planilha saiu com as ${acoes.length.toLocaleString('pt-BR')} ações mais recentes. Para as outras, escolha um período menor.` });
+    } catch (error) { setAviso({ texto: mensagem(error, 'Não foi possível baixar. Tente de novo.') }); } finally { setBaixando(false); }
   }
-  const baixar = () => (acao === POSICOES && dados.acoes.every((a) => a.detalhes?.posicao) ? baixarPosicoes() : baixarTudo());
-  const baixarTudo = () => baixarPlanilha('registro-de-acoes.csv', [['Data e hora', 'Quem', 'Login', 'Ação', 'Item', 'Detalhe'],
-    ...dados.acoes.map((a) => [new Date(a.quando).toLocaleString('pt-BR'), quem(a), a.quem, ACOES[a.acao] ?? a.acao, a.item, detalhe(a.detalhes)])]);
 
   return (
     <>
       <Cabecalho titulo="Registro de ações" subtitulo="Quem fez o quê e quando. Só consulta."
         acoes={dados?.acoes.length > 0 && <button type="button" disabled={baixando} onClick={baixar}>{baixando ? 'Baixando…' : 'Baixar planilha'}</button>} />
       <main className="usr-page">
-        <div className="usr-filtros">
-          <label className="usr-field usr-field--busca">Buscar<input className="usr-input" type="search" placeholder="Pessoa, etiqueta, contêiner ou placa" value={campo} onChange={(e) => setCampo(e.target.value)} /></label>
-          <label className="usr-field">Ação<select className="usr-input" value={acao} onChange={(e) => setAcao(e.target.value)}>{GRUPOS.map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select></label>
-          <label className="usr-field">Data<input className="usr-input" type="date" value={data} onChange={(e) => setData(e.target.value)} /></label>
-        </div>
-        <AvisoCentral texto={erro} onFechar={() => setErro('')} />
-        <section className="usr-card usr-card--tabela">
+        <form className="usr-filtros" onSubmit={filtrar} noValidate>
+          <label className="usr-field">Data de início<input className="usr-input" type="date" value={campos.de} max={campos.ate || undefined} onChange={alterar('de')} /></label>
+          <label className="usr-field">Data de término<input className="usr-input" type="date" value={campos.ate} min={campos.de || undefined} onChange={alterar('ate')} /></label>
+          <label className="usr-field">Ação<select className="usr-input" value={campos.acao} onChange={alterar('acao')}>{GRUPOS.map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select></label>
+          <label className="usr-field usr-field--busca">Buscar<input className="usr-input" type="search" placeholder="Pessoa, etiqueta, contêiner ou placa" value={campos.busca} onChange={alterar('busca')} /></label>
+          <button type="submit" className="usr-btn usr-btn--primario">Filtrar</button>
+          {filtro && <button type="button" className="usr-btn usr-btn--secundario" onClick={limpar}>Limpar</button>}
+        </form>
+        <AvisoCentral texto={aviso?.texto} onFechar={() => setAviso(null)} />
+        {!filtro && <p className="usr-aviso">Escolha a data de início e a de término e toque em Filtrar.</p>}
+        {filtro && <section className="usr-card usr-card--tabela">
           <table className="usr-tabela">
             <thead><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Item</th><th>Detalhe</th></tr></thead>
             <tbody>
@@ -94,8 +110,8 @@ export function RegistroScreen({ session, onSessionExpired }) {
               ))}
             </tbody>
           </table>
-        </section>
-        {dados?.temMais && <button type="button" className="usr-btn usr-btn--secundario" onClick={() => carregar(dados.acoes.at(-1).id)}>Ver mais antigas</button>}
+        </section>}
+        {dados?.temMais && <button type="button" className="usr-btn usr-btn--secundario" onClick={() => carregar(filtro, dados.acoes.at(-1).id)}>Ver mais antigas</button>}
       </main>
     </>
   );
