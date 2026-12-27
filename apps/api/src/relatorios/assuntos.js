@@ -13,7 +13,7 @@ const opcao = (nome, sql, nomes) => ({ nome, sql: `(${sql})::text`, tipo: 'opcao
 
 const CARGA = {
   etiqueta: texto('Etiqueta', 'u.lpn'), lote: texto('Lote', 'u.lote_codigo'), situacaoCarga: opcao('Situação da etiqueta', 'u.status', 'carga'),
-  regime: opcao('Regime', 'u.customs_regime', 'regime'), volumes: numero('Volumes', 'u.volumes'), embalagem: texto('Embalagem', 'u.embalagem'),
+  regime: opcao('Regime', 'u.customs_regime', 'regime'), volumes: numero('Volumes', 'u.volumes'), embalagem: opcao('Embalagem', 'u.embalagem', 'embalagem'),
 };
 const LOTE = {
   bl: texto('BL', 'l.house_bl'), consignatario: texto('Cliente', 'l.consignee_name'), mercadoria: texto('Mercadoria', 'l.cargo_description'), ncm: texto('NCM', 'l.ncm_code'),
@@ -42,7 +42,7 @@ export const ASSUNTOS = {
     de: 'devanning_lots l JOIN devanning_sessions d ON d.id = l.session_id LEFT JOIN lot_customs c ON c.lote_codigo = l.lote_codigo',
     colunas: {
       lote: texto('Lote', 'l.lote_codigo'), ...LOTE, cnpjCliente: texto('CNPJ do cliente', 'l.consignee_tax_id'), ceHouse: texto('CE House', 'l.ce_house'), conteiner: texto('Contêiner', 'd.container_no'),
-      regime: opcao('Regime', 'l.customs_regime', 'regime'), dta: texto('DTA', 'l.dta_number'), especie: texto('Espécie', 'l.especie'), volumesDeclarados: numero('Volumes declarados', 'l.qty_declared'), pesoBruto: numero('Peso bruto (kg)', 'l.gross_weight_kg'),
+      regime: opcao('Regime', 'l.customs_regime', 'regime'), dta: texto('DTA', 'l.dta_number'), especie: opcao('Espécie', 'l.especie', 'embalagem'), volumesDeclarados: numero('Volumes declarados', 'l.qty_declared'), pesoBruto: numero('Peso bruto (kg)', 'l.gross_weight_kg'),
       madeira: simNao('Embalagem de madeira', 'l.wood_packaging'), imo: texto('Classe IMO', 'l.imo_class'), ...ADUANA,
       contagem: dia('Contagem desde', 'c.contagem_desde'), entreposto: dia('Entreposto até', 'c.entreposto_ate'), abertura: quando('Data de registro', 'd.opened_at'),
     },

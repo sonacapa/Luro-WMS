@@ -9,6 +9,7 @@ export const REGISTROS = '_registros';
 export const NOMES = {
   carga: STATUS_CARGA, regime: NOME_REGIME, acao: ACOES,
   aduana: Object.fromEntries(SITUACOES), documento: Object.fromEntries(DOCUMENTOS), canal: Object.fromEntries(CANAIS), zona: Object.fromEntries(ZONAS), trava: Object.fromEntries(TIPOS_TRAVA),
+  embalagem: { CAIXA: 'Caixa', PALETE: 'Palete', CAIXA_MADEIRA: 'Caixa de madeira', PALETE_MADEIRA: 'Palete de madeira', TAMBOR: 'Tambor', SACO: 'Saco', FARDO: 'Fardo', ENGRADADO: 'Engradado', BOBINA: 'Bobina', ROLO: 'Rolo', VOLUME: 'Volume', OUTRA: 'Outra' },
   desova: { ABERTA: 'Aberta', EM_ANDAMENTO: 'Em andamento', DIVERGENCIA: 'Com divergência', CONCLUIDA: 'Fechada', CANCELADA: 'Cancelada' },
   lacre: { INTEGRO: 'Confere', DIVERGENTE: 'Divergente', ROMPIDO: 'Já rompido', AUSENTE: 'Ausente' },
   ocorrencia: { FALTA: 'Falta', SOBRA: 'Sobra', AVARIA: 'Avaria', DIVERGENCIA: 'Divergência' },

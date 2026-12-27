@@ -1,7 +1,7 @@
 // Quadro das docas, menu por perfil, lista de separação e partes do vídeo: regras puras.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { barraDo, gruposDo, podeAbrir } from '../src/navegacao.js';
+import { GRUPOS, abasDe, barraDo, gruposDo, podeAbrir } from '../src/navegacao.js';
 import { blocosDoDia, docasLivres, faixaDeHoras, linhasDeDoca } from '../src/utils/docas.js';
 import { PARTES, parteAtual, relogio } from '../src/utils/video.js';
 
@@ -54,6 +54,18 @@ test('cada perfil abre só o que é dele, e a barra do celular tem no máximo 4 
     assert.ok(barraDo(papel).length >= 2 && barraDo(papel).length <= 4, papel);
     assert.ok(gruposDo(papel).every(([, itens]) => itens.length > 0), papel);
   }
+});
+
+test('juntar telas no menu não esconde nem repete nenhuma', () => {
+  for (const papel of ['ADMIN', 'GESTOR', 'COORDENADOR', 'OPERADOR', 'COLETOR', 'DOCUMENTACAO', 'AUDITOR']) {
+    const pode = GRUPOS.flatMap(([, x]) => x).map(([t]) => t).filter((t) => podeAbrir(papel, t));
+    const noMenu = gruposDo(papel).flatMap(([, x]) => x);
+    assert.deepEqual(noMenu.flatMap(([, , , telas]) => telas).sort(), pode.sort(), papel);
+    assert.ok(noMenu.every(([tela]) => podeAbrir(papel, tela)), papel);
+  }
+  assert.equal(gruposDo('ADMIN').flatMap(([, x]) => x).length, 12);
+  assert.deepEqual(abasDe('GESTOR', 'tv').map(([t]) => t), ['apresentacao', 'tv']);
+  assert.deepEqual(abasDe('ADMIN', 'layout'), []);
 });
 
 test('partes do vídeo em ordem e a parte atual acompanha o tempo', () => {

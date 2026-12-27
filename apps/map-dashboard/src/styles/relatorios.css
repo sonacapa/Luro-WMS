@@ -14,10 +14,16 @@
 .rel-acoes [type='submit'] { margin-left: auto; }
 .rel-saida { scroll-margin-top: 16px; }
 .rel-total { margin: 0 0 14px; }
-.usr-card--tabela.rel-tabela { overflow-x: auto; }
+/* A tabela cresce para o lado, sem espremer coluna. O quadro rola por dentro: a barra de rolagem e os títulos ficam sempre à vista. */
+.usr-page--larga { max-width: none; }
 .rel-tabela .usr-tabela th { padding-block: 2px; white-space: nowrap; }
+@media (min-width: 641px) {
+  .usr-card--tabela.rel-tabela { max-height: 78vh; overflow: auto; }
+  .rel-tabela .usr-tabela th { position: sticky; top: 0; z-index: 1; background: #fff; }
+  .rel-tabela .usr-tabela td { white-space: nowrap; }
+  .rel-tabela .usr-tabela td.rel-longo { min-width: 300px; max-width: 420px; white-space: normal; overflow-wrap: break-word; }
+}
 .rel-tabela th button { min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-.rel-tabela .usr-tabela td { max-width: 340px; overflow-wrap: anywhere; }
 .rel-tabela .usr-tabela th:last-child, .rel-tabela .usr-tabela td:last-child { padding-right: 20px; }
 .rel-grafico ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .rel-grafico .pc-filtro { margin-bottom: 16px; }

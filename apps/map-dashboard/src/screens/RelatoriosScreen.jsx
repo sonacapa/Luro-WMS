@@ -12,6 +12,8 @@ import '../styles/relatorios.css';
 
 const MAX_PAGINAS = 40;
 const MAX_BARRAS = 12;
+// Texto maior que isso quebra em linhas, entre as palavras. Os outros ficam numa linha só.
+const TEXTO_LONGO = 45;
 const TIPOS = [['lista', 'Lista'], ['resumo', 'Resumo com gráfico']];
 const mensagem = (e) => (e instanceof ApiError ? e.message : 'Não foi possível gerar o relatório. Tente de novo.');
 const numero = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
@@ -151,7 +153,7 @@ export function RelatoriosScreen({ session, onSessionExpired }) {
     <>
       <Cabecalho titulo="Relatórios" subtitulo="Monte com as informações que você precisa"
         acoes={saida && !nada && <button type="button" disabled={Boolean(ocupado)} onClick={baixar}>{ocupado === 'baixar' ? 'Baixando…' : 'Baixar planilha'}</button>} />
-      <main className="usr-page">
+      <main className="usr-page usr-page--larga">
         <form className="usr-card rel-montar" onSubmit={gerar} noValidate>
           <div className="usr-filtros">
             <label className="usr-field rel-assunto">Assunto<select className="usr-input" value={m.assunto} onChange={(e) => recomecar(modeloDe(assuntos.find((x) => x.id === e.target.value), m.tipo))}>{assuntos.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}</select></label>
@@ -192,7 +194,7 @@ export function RelatoriosScreen({ session, onSessionExpired }) {
                 <table className="usr-tabela">
                   <thead><tr>{saida.cabecas.map((c) => { const o = saida.corpo.ordem; const minha = o?.coluna === c.id; return <th key={c.id} className={c.tipo === 'numero' ? 'usr-num' : ''} aria-sort={minha ? (o.desce ? 'descending' : 'ascending') : undefined}><button type="button" title="Ordenar por esta coluna" onClick={() => ordenar(c.id)}>{c.nome}{minha && <span aria-hidden="true">{o.desce ? ' ↓' : ' ↑'}</span>}</button></th>; })}</tr></thead>
                   <tbody>
-                    {saida.linhas.map((l, n) => <tr key={n}>{l.map((v, i) => { const c = saida.cabecas[i]; return <td key={c.id} data-rotulo={c.nome} className={c.tipo === 'numero' ? 'usr-num' : ehData(c) ? 'usr-curta' : ''}>{mostrar(v, c.tipo, c.nomes) || (saida.corpo.resumo ? 'Não informado' : '')}</td>; })}</tr>)}
+                    {saida.linhas.map((l, n) => <tr key={n}>{l.map((v, i) => { const c = saida.cabecas[i]; const t = mostrar(v, c.tipo, c.nomes); return <td key={c.id} data-rotulo={c.nome} className={c.tipo === 'numero' ? 'usr-num' : t.length > TEXTO_LONGO ? 'rel-longo' : ''}>{t || (saida.corpo.resumo ? 'Não informado' : '')}</td>; })}</tr>)}
                   </tbody>
                 </table>
               </section>

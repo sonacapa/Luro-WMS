@@ -1,6 +1,6 @@
 // Moldura do sistema: menu lateral no computador e no tablet (fixo ou recolhido) e barra embaixo no celular.
 import { useEffect, useRef, useState } from 'react';
-import { barraDo, gruposDo } from '../navegacao.js';
+import { abasDe, barraDo, gruposDo } from '../navegacao.js';
 import { useNivelAberto } from '../utils/voltar.js';
 import { Icone } from './Icone.jsx';
 import '../styles/casca.css';
@@ -37,11 +37,21 @@ function useMenuAberto(tela) {
   return [aberto, alternar];
 }
 
-function ItemDoMenu({ tela, nome, atual, onAbrir }) {
+function ItemDoMenu({ tela, nome, icone = tela, atual, onAbrir }) {
   return (
     <button type="button" className="menu__item" title={nome} aria-label={nome} aria-current={atual ? 'page' : undefined} onClick={() => onAbrir(tela)}>
-      <Icone nome={tela} /><span>{nome}</span>
+      <Icone nome={icone} /><span>{nome}</span>
     </button>
+  );
+}
+
+function Abas({ papel, tela, onAbrir }) {
+  const abas = abasDe(papel, tela);
+  if (abas.length === 0) return null;
+  return (
+    <nav className="abas" aria-label="Telas deste item do menu">
+      {abas.map(([t, nome]) => <button key={t} type="button" aria-current={t === tela ? 'page' : undefined} onClick={() => onAbrir(t)}>{nome}</button>)}
+    </nav>
   );
 }
 
@@ -55,7 +65,7 @@ function MenuDoCelular({ usuario, papel, tela, onAbrir, onSair, onFechar }) {
       {gruposDo(papel.codigo).map(([grupo, itens]) => (
         <section key={grupo} aria-label={grupo}>
           <h2>{grupo}</h2>
-          {itens.map(([t, nome]) => <ItemDoMenu key={t} tela={t} nome={nome} atual={t === tela} onAbrir={abrir} />)}
+          {itens.map(([t, nome, icone, telas]) => <ItemDoMenu key={t} tela={t} nome={nome} icone={icone} atual={telas.includes(tela)} onAbrir={abrir} />)}
         </section>
       ))}
       <section aria-label="Conta">
@@ -73,25 +83,33 @@ export function Casca({ session, papel, tela, onAbrir, onSair, children }) {
   // Com algo aberto dentro da tela (um contêiner, uma tarefa), a barra do celular dá lugar ao trabalho.
   const dentro = useNivelAberto();
   const barra = barraDo(papel.codigo);
+  // Tela baixa: o item aberto fica à vista mesmo quando o menu precisa rolar.
+  const lista = useRef(null);
+  useEffect(() => { lista.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); }, [tela, aberto]);
+  const alternou = useRef(false);
+  const botaoMenu = (
+    <button type="button" className="menu__item menu__alternar" aria-expanded={aberto} title={aberto ? 'Recolher menu' : 'Abrir menu'} aria-label={aberto ? 'Recolher menu' : 'Abrir menu'} autoFocus={alternou.current} onClick={() => { alternou.current = true; alternar(); }}>
+      <Icone nome={aberto ? 'recolher' : 'abrir'} />
+    </button>
+  );
   const operacao = dentro && TELAS_DE_OPERACAO.includes(tela);
   return (
     <div className={`casca${aberto ? '' : ' casca--recolhida'}${dentro ? ' casca--dentro' : ''}${operacao ? ' casca--operacao' : ''}`}>
       <nav className="menu" aria-label="Menu principal">
         <div className="menu__marca">
           {aberto ? <img src="/brand/luro-logo.png" alt="LuRo WMS" width={120} height={55} /> : <img src="/brand/luro-icone.png" alt="LuRo WMS" width={30} height={35} />}
+          {aberto && botaoMenu}
         </div>
-        <div className="menu__lista">
+        <div className="menu__lista" ref={lista}>
           {gruposDo(papel.codigo).map(([grupo, itens]) => (
             <section key={grupo} aria-label={grupo}>
               <h2>{grupo}</h2>
-              {itens.map(([t, nome]) => <ItemDoMenu key={t} tela={t} nome={nome} atual={t === tela} onAbrir={onAbrir} />)}
+              {itens.map(([t, nome, icone, telas]) => <ItemDoMenu key={t} tela={t} nome={nome} icone={icone} atual={telas.includes(tela)} onAbrir={onAbrir} />)}
             </section>
           ))}
         </div>
         <div className="menu__fim">
-          <button type="button" className="menu__item" aria-expanded={aberto} title={aberto ? 'Recolher menu' : 'Abrir menu'} aria-label={aberto ? 'Recolher menu' : 'Abrir menu'} onClick={alternar}>
-            <Icone nome={aberto ? 'recolher' : 'abrir'} /><span>Recolher menu</span>
-          </button>
+          {!aberto && botaoMenu}
           <button type="button" className="menu__item menu__pessoa" title={`${session.user.fullName}, trocar senha`} aria-label={`${session.user.fullName}, ${papel.nome}. Trocar senha`} aria-current={tela === 'senha' ? 'page' : undefined} onClick={() => onAbrir('senha')}>
             <Icone nome="senha" /><span>{session.user.fullName}<small>{papel.nome}</small></span>
           </button>
@@ -100,6 +118,7 @@ export function Casca({ session, papel, tela, onAbrir, onSair, children }) {
       </nav>
       <div className="casca__tela">
         <header className="topo"><img src="/brand/luro-logo.png" alt="LuRo WMS" width={92} height={42} /><button type="button" onClick={() => onAbrir('senha')}>Minha conta</button></header>
+        {!dentro && <Abas papel={papel.codigo} tela={tela} onAbrir={onAbrir} />}
         {children}
       </div>
       <nav className="barra" aria-label="Atalhos">

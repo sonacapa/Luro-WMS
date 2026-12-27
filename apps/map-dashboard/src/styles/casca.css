@@ -4,7 +4,15 @@
 .menu { position: sticky; top: 0; z-index: 6; flex: none; display: flex; flex-direction: column; width: 256px; height: 100vh; height: 100dvh; box-sizing: border-box; padding: 14px; background: #fff; border-right: 1px solid var(--border); }
 .menu__marca { flex: none; display: flex; align-items: center; height: 58px; padding-left: 8px; }
 .menu__marca img { display: block; height: auto; }
-.menu__lista { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.menu .menu__alternar { width: 44px; margin-left: auto; justify-content: center; padding: 0; }
+.casca--recolhida .menu .menu__alternar { margin-left: 0; }
+/* Rolagem fina, na margem, sem tomar o lugar dos desenhos. Recolhido, rola sem barra. */
+.menu__lista { flex: 1; min-height: 0; margin-right: -10px; padding-right: 4px; overflow: hidden auto; scrollbar-gutter: stable; }
+.menu__lista::-webkit-scrollbar { width: 6px; }
+.menu__lista::-webkit-scrollbar-thumb { border-radius: 3px; background: #d5d1e2; }
+@supports not selector(::-webkit-scrollbar) { .menu__lista { scrollbar-width: thin; } }
+.casca--recolhida .menu__lista { margin-right: 0; padding-right: 0; scrollbar-gutter: auto; scrollbar-width: none; }
+.casca--recolhida .menu__lista::-webkit-scrollbar { display: none; }
 .menu h2, .folha h2 { margin: 0; padding: 12px 12px 4px; font-size: 0.78rem; font-weight: 500; letter-spacing: 0; color: var(--muted); }
 .menu__item { box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: inherit; font-size: 0.9rem; text-align: left; white-space: nowrap; cursor: pointer; }
 .menu__item .icone { width: 20px; height: 20px; }
@@ -19,6 +27,16 @@
 .casca--recolhida .menu section:first-child h2 { border-top-color: transparent; }
 .casca--recolhida .menu .menu__item span { display: none; }
 .barra, .topo { display: none; }
+/* Monitor baixo, com mouse: itens mais juntos, para o menu caber sem rolar. No toque continuam com 44 px. */
+@media (max-height: 840px) and (pointer: fine) { .menu__item { min-height: 38px; } }
+@media (max-height: 740px) and (pointer: fine) { .menu { padding-block: 8px; } .menu__item { min-height: 34px; } .menu h2 { padding-top: 6px; padding-bottom: 2px; } .menu__marca { height: 50px; } }
+
+/* Telas que dividem um item do menu */
+.abas { display: flex; gap: 4px; margin: 0 clamp(16px, 2.4vw, 32px); padding-top: 14px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.abas button { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font: inherit; font-size: 0.94rem; cursor: pointer; }
+.abas button:hover { color: var(--ink); }
+.abas button[aria-current='page'] { border-bottom-color: var(--focus); color: var(--blue); font-weight: 600; }
+@media print { .abas { display: none; } }
 @media (max-width: 1099px) { .casca--operacao .menu { display: none; } }
 
 @media (max-width: 699px) {
