@@ -2,45 +2,52 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GRUPOS, abasDe, barraDo, gruposDo, podeAbrir } from '../src/navegacao.js';
-import { blocosDoDia, docasLivres, faixaDeHoras, linhasDeDoca } from '../src/utils/docas.js';
+import { blocosDoDia, faixaDeHoras, liberavel, linhasDeDoca, nomeDaDoca, porEtapa, textoDaDoca } from '../src/utils/docas.js';
 import { PARTES, parteAtual, relogio } from '../src/utils/video.js';
 
-const carga = (extra) => ({ agendamento: 'A', placa: 'ABC1D23', doca: 'D1', status: 'AGENDADO', agendadoPara: '2026-12-26T12:30:00Z', coletadas: 0, etiquetas: 3, ...extra });
 const DIA = '2026-12-26';
+const desova = (extra) => ({ id: 'd', conteiner: 'TSTU1', doca: 'D1', previsto: '2026-12-26T12:30:00Z', status: 'AGUARDANDO_LACRE', lotes: 1, ...extra });
 
 test('bloco usa o horário de Brasília e o dia certo perto da meia-noite', () => {
-  const [b] = blocosDoDia([carga()], [], DIA);
-  assert.equal(b.inicio, 9.5);
-  assert.equal(blocosDoDia([carga({ agendadoPara: '2026-12-27T01:00:00Z' })], [], DIA)[0].inicio, 22);
-  assert.equal(blocosDoDia([carga({ agendadoPara: '2026-12-27T04:00:00Z' })], [], DIA).length, 0);
-});
-
-test('quem não compareceu sai do quadro e a desova entra com o contêiner', () => {
-  const desova = { id: 'd', conteiner: 'TSTU1', doca: 'D2', previsto: '2026-12-26T13:00:00Z', status: 'LACRE_DIVERGENTE', lotes: 1 };
-  const blocos = blocosDoDia([carga({ status: 'NO_SHOW' })], [desova], DIA);
-  assert.deepEqual(blocos.map((b) => [b.titulo, b.tom, b.texto]), [['TSTU1', 'erro', 'Lacre não confere, 1 BL']]);
+  assert.equal(blocosDoDia([desova()], DIA)[0].inicio, 9.5);
+  assert.equal(blocosDoDia([desova({ previsto: '2026-12-27T01:00:00Z' })], DIA)[0].inicio, 22);
+  assert.equal(blocosDoDia([desova({ previsto: '2026-12-27T04:00:00Z' }), desova({ previsto: null })], DIA).length, 0);
+  assert.deepEqual(blocosDoDia([desova({ status: 'LACRE_DIVERGENTE' })], DIA).map((b) => [b.titulo, b.tom, b.texto]), [['TSTU1', 'erro', 'Lacre não confere, 1 BL']]);
 });
 
 test('blocos que se cruzam vão para trilhas diferentes; o seguinte reaproveita a trilha livre', () => {
-  const as = (h, id) => carga({ agendamento: id, agendadoPara: `2026-12-26T${h}:00Z` });
-  const [linha] = linhasDeDoca(blocosDoDia([as('12:00', '1'), as('12:30', '2'), as('13:00', '3')], [], DIA), ['D1']);
+  const as = (h, id) => desova({ id, previsto: `2026-12-26T${h}:00Z` });
+  const [linha] = linhasDeDoca(blocosDoDia([as('12:00', '1'), as('12:30', '2'), as('14:00', '3')], DIA), ['D1']);
   assert.deepEqual(linha.itens.map((i) => i.trilha), [0, 1, 0]);
   assert.equal(linha.trilhas, 2);
 });
 
 test('docas em ordem natural, vazias aparecem e "Sem doca" fica no fim', () => {
-  const linhas = linhasDeDoca(blocosDoDia([carga({ doca: null })], [], DIA), ['DOCA-10', 'DOCA-2']);
+  const linhas = linhasDeDoca(blocosDoDia([desova({ doca: null })], DIA), ['DOCA-10', 'DOCA-2']);
   assert.deepEqual(linhas.map((l) => l.doca), ['DOCA-2', 'DOCA-10', 'Sem doca']);
+});
+
+test('etapas: hoje mostra o que ficou aberto de antes, outro dia só o que é dele, e cada veículo aparece uma vez', () => {
+  const a = (agendamento, status, dia, extra) => ({ agendamento, status, agendadoPara: `${dia}T15:00:00Z`, ...extra });
+  const lista = [a('velho', 'AGENDADO', '2026-12-20'), a('hoje', 'AGENDADO', DIA), a('amanha', 'AGENDADO', '2026-12-27'), a('adiantado', 'NO_PATIO', '2026-12-27'), a('retido', 'RETIDO_BLOQUEIO', '2026-12-20'),
+    a('saiu', 'FINALIZADO', '2026-12-20', { fim: `${DIA}T18:00:00Z` }), a('faltou', 'NO_SHOW', '2026-12-20')];
+  const nomes = (dia) => porEtapa(lista, dia, DIA).map((e) => e.itens.map((x) => x.agendamento));
+  assert.deepEqual(nomes(DIA), [['velho', 'hoje'], ['adiantado'], ['retido'], ['saiu']]);
+  assert.deepEqual(nomes('2026-12-27'), [['amanha'], ['adiantado'], [], []]);
+  assert.deepEqual(nomes('2026-12-20'), [['velho'], [], ['retido'], ['faltou']]);
+});
+
+test('doca: com veículo não é oferecida, com contêiner avisa, e antes da liberação ainda não existe', () => {
+  assert.equal(liberavel({ agendamento: 'A' }), false);
+  assert.equal(textoDaDoca({ agendamento: 'A', placa: 'ABC1D23', status: 'EM_DOCA' }), 'ABC1D23, liberado');
+  assert.ok(liberavel({ desova: 'TSTU1' }) && textoDaDoca({ desova: 'TSTU1' }) === 'Desova do TSTU1');
+  assert.deepEqual([nomeDaDoca(null, 'NO_PATIO'), nomeDaDoca(null, 'EM_DOCA'), nomeDaDoca('D1', 'EM_DOCA')], ['Doca definida na liberação', 'Sem doca', 'D1']);
 });
 
 test('faixa de horas cresce para caber o que está fora do expediente', () => {
   assert.deepEqual([faixaDeHoras([]).inicio, faixaDeHoras([]).fim], [8, 18]);
   const f = faixaDeHoras([{ inicio: 5.5, horas: 1 }, { inicio: 23, horas: 2 }]);
   assert.deepEqual([f.inicio, f.fim], [5, 24]);
-});
-
-test('doca com veículo dentro não é oferecida', () => {
-  assert.deepEqual(docasLivres([carga({ status: 'EM_DOCA' }), carga({ status: 'AGENDADO', doca: 'D2' })], ['D1', 'D2']), ['D2']);
 });
 
 test('cada perfil abre só o que é dele, e a barra do celular tem no máximo 4 atalhos', () => {

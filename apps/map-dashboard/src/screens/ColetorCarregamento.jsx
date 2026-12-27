@@ -8,6 +8,7 @@ import {
 } from '../api/coletor.js';
 import { confirmar } from '../components/Dialogo.jsx';
 import { Destaque, Pares, Progresso } from '../components/Pecas.jsx';
+import { nomeDaDoca } from '../utils/docas.js';
 import { lugarEmLinha } from '../utils/mapa.js';
 import { horaDe, quandoCurto } from '../utils/quando.js';
 import { AvisoAvaria, TermoAvaria, lotesComAvaria } from './agendamentos/TermoAvaria.jsx';
@@ -18,7 +19,7 @@ import { BotaoCamera } from '../components/BotaoCamera.jsx';
 import { useVoltar } from '../utils/voltar.js';
 
 const STATUS_LABEL = {
-  AGENDADO: 'Agendado', NO_PATIO: 'No terminal', EM_DOCA: 'Em doca', CARREGANDO: 'Carregando',
+  AGENDADO: 'Agendado', NO_PATIO: 'No terminal', EM_DOCA: 'Liberado', CARREGANDO: 'Carregando',
   CONFERIDO: 'Conferido', FINALIZADO: 'Finalizado', RETIDO_BLOQUEIO: 'Retido', NO_SHOW: 'Não compareceu',
 };
 
@@ -38,7 +39,7 @@ export function mensagemDe(error) {
 }
 
 const TOM_VEICULO = { NO_PATIO: 'aviso', EM_DOCA: 'andamento', CARREGANDO: 'andamento', CONFERIDO: 'ok', RETIDO_BLOQUEIO: 'erro' };
-const SELO_VEICULO = { NO_PATIO: 'Sem doca', EM_DOCA: 'Em doca', CARREGANDO: 'Carregando', CONFERIDO: 'Conferido', RETIDO_BLOQUEIO: 'Retido' };
+const SELO_VEICULO = { NO_PATIO: 'Esperando liberação', EM_DOCA: 'Liberado', CARREGANDO: 'Carregando', CONFERIDO: 'Conferido', RETIDO_BLOQUEIO: 'Retido' };
 const empresa = (v) => [v.transportadora ?? 'Sem transportadora', v.doca].filter(Boolean).join(', ');
 
 // Detalhe do veículo: o que vai ser carregado, com separação e coleta, e tudo o que já aconteceu. Também abre pela tela de docas.
@@ -79,7 +80,7 @@ export function VisaoDetalhe({ token, codigo, onVoltar, onErro, onResultado, onT
     <section className="col-conteudo" aria-label="Detalhe do agendamento">
       {travadas.length > 0 && <p className="col-alerta">{travadas.length === 1 ? `A etiqueta ${travadas[0].etiqueta} tem trava ativa.` : `${travadas.length} etiquetas têm trava ativa.`} O veículo só sai sem travas e com tudo carregado.</p>}
       <AvisoAvaria lotes={lotesComAvaria(dados.etiquetas)} onVer={setTermo} />
-      <div className="col-carga"><Pares itens={[['Situação', STATUS_LABEL[dados.status] ?? dados.status], ['Doca', dados.doca ?? 'Sem doca'], ['Veículo', dados.veiculo], dados.chegada && ['Chegou', quandoCurto(dados.chegada)], dados.iniciadoPor && ['Carregamento iniciado por', dados.iniciadoPor]]} /></div>
+      <div className="col-carga"><Pares itens={[['Situação', STATUS_LABEL[dados.status] ?? dados.status], ['Doca', dados.doca ?? (['AGENDADO', 'NO_PATIO'].includes(dados.status) ? 'Definida na liberação' : 'Sem doca')], ['Veículo', dados.veiculo], dados.chegada && ['Chegou', quandoCurto(dados.chegada)], dados.iniciadoPor && ['Carregamento iniciado por', dados.iniciadoPor]]} /></div>
       <Progresso feito={separadas} total={total} texto={`${separadas} de ${total} etiquetas separadas`} />
       <Progresso feito={coletadas} total={total} texto={`${coletadas} de ${total} etiquetas no veículo`} />
       {dados.status === 'AGENDADO' && <button type="button" className="col-botao" onClick={chegou}>Registrar chegada</button>}
@@ -198,7 +199,7 @@ export function VisaoCarregar({ token, bloqueado, onResultado, onErro, onTitulo 
   useEffect(() => { if (!bloqueado) campo.current?.focus(); }, [bloqueado, detalhe?.status]);
 
   useEffect(() => {
-    if (escolhido && detalhe) onTitulo(`Carregar ${detalhe.placa}`, detalhe.doca ?? 'Sem doca'); else if (!escolhido) onTitulo('Carregar', 'Veículos no terminal');
+    if (escolhido && detalhe) onTitulo(`Carregar ${detalhe.placa}`, nomeDaDoca(detalhe.doca, detalhe.status)); else if (!escolhido) onTitulo('Carregar', 'Veículos no terminal');
   }, [escolhido, detalhe, onTitulo]);
 
   function voltar() {

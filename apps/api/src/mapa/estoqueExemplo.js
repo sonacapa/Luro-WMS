@@ -42,12 +42,12 @@ async function criarCargas(client) {
 // Três agendamentos de exemplo, cada um com dois lotes inteiros.
 async function criarAgendamentos(client) {
   await client.query(`
-    INSERT INTO load_appointments (appointment_code, client_id, plate, dock_code, status, scheduled_window_at, transportadora, veiculo)
-    SELECT v.codigo, (SELECT id FROM clients WHERE client_code = 'CLI-DEV'), v.placa, v.doca, 'AGENDADO',
+    INSERT INTO load_appointments (appointment_code, client_id, plate, status, scheduled_window_at, transportadora, veiculo)
+    SELECT v.codigo, (SELECT id FROM clients WHERE client_code = 'CLI-DEV'), v.placa, 'AGENDADO',
            NOW() + (v.horas || ' hours')::interval, v.transp, v.veiculo
-    FROM (VALUES ('AGD-10K-01', 'PLA1A01', 'DOCA-01', '1', 'Transportadora Rápida Ltda', 'Carreta'),
-                 ('AGD-10K-02', 'PLA2B02', 'DOCA-02', '2', 'Trans Norte Logística', 'Truck'),
-                 ('AGD-10K-03', 'PLA3C03', 'DOCA-03', '3', 'Log Sul Cargas', 'Bitrem')) AS v(codigo, placa, doca, horas, transp, veiculo)
+    FROM (VALUES ('AGD-10K-01', 'PLA1A01', '1', 'Transportadora Rápida Ltda', 'Carreta'),
+                 ('AGD-10K-02', 'PLA2B02', '2', 'Trans Norte Logística', 'Truck'),
+                 ('AGD-10K-03', 'PLA3C03', '3', 'Log Sul Cargas', 'Bitrem')) AS v(codigo, placa, horas, transp, veiculo)
     ON CONFLICT (appointment_code) DO NOTHING`);
   const { rowCount } = await client.query(`
     WITH lotes AS (

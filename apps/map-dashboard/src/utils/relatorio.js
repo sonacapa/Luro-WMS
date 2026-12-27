@@ -15,7 +15,7 @@ export const NOMES = {
   ocorrencia: { FALTA: 'Falta', SOBRA: 'Sobra', AVARIA: 'Avaria', DIVERGENCIA: 'Divergência' },
   avaria: { AMASSADA: 'Amassada', MOLHADA: 'Molhada', RASGADA: 'Rasgada ou rompida', CONTAMINADA: 'Contaminada', OUTRA: 'Outra' },
   onde: { DESOVA: 'Na desova', ARMAZEM: 'No armazém' },
-  agendamento: { AGENDADO: 'Agendado', NO_PATIO: 'No terminal', EM_DOCA: 'Em doca', CARREGANDO: 'Carregando', CONFERIDO: 'Concluído', FINALIZADO: 'Finalizado', RETIDO_BLOQUEIO: 'Retido', NO_SHOW: 'Não compareceu', CANCELADO: 'Cancelado' },
+  agendamento: { AGENDADO: 'Agendado', NO_PATIO: 'No terminal', EM_DOCA: 'Liberado', CARREGANDO: 'Carregando', CONFERIDO: 'Concluído', FINALIZADO: 'Finalizado', RETIDO_BLOQUEIO: 'Retido', NO_SHOW: 'Não compareceu', CANCELADO: 'Cancelado' },
   movimento: { DESOVA_ENDERECAMENTO: 'Endereçamento na desova', PUTAWAY: 'Endereçamento', TRANSFERENCIA: 'Transferência', PICK: 'Separação', CARGA: 'Carregamento', AJUSTE: 'Ajuste' },
 };
 export const REGRAS = {

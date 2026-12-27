@@ -34,7 +34,7 @@ export const GRUPOS = [
   ['Operação', [
     ['home', 'Início', 'Início', TODOS],
     ['coletor', 'Tarefas', 'Tarefas', OPERACAO],
-    ['agendamentos', 'Docas e carregamentos', 'Docas', PAINEL],
+    ['agendamentos', 'Carregamento e desova', 'Agenda', PAINEL],
     ['documentacao', 'Documentação', 'Documentos', ['DOCUMENTACAO', 'COORDENADOR', 'ADMIN']],
     ['desovas', 'Desova', 'Desova', OPERACAO],
   ]],
@@ -43,6 +43,7 @@ export const GRUPOS = [
     ['situacao', 'Situação da carga', 'Situação', ['DOCUMENTACAO', ...PAINEL]],
     ['travas', 'Travas', 'Travas', PAINEL],
     ['rastreio', 'Rastreio', 'Rastreio', PAINEL],
+    ['reimpressao', 'Reimprimir etiquetas', 'Reimprimir', ['OPERADOR', 'COORDENADOR', 'ADMIN']],
   ]],
   ['Gestão', [
     ['registro', 'Registro de ações', 'Registro', ['COORDENADOR', 'ADMIN', 'AUDITOR', 'GESTOR']],
@@ -63,6 +64,7 @@ const MAX_NA_BARRA = 4;
 export const podeAbrir = (papel, tela) => tela === 'senha' || TELAS.some(([t, , , perfis]) => t === tela && perfis.includes(papel));
 // Telas parecidas dividem um item do menu e viram abas. [nome no menu, desenho, [[tela, nome da aba]]]
 const JUNTAS = [
+  ['Etiquetas', 'rastreio', [['rastreio', 'Rastrear'], ['reimpressao', 'Reimprimir']]],
   ['Relatórios', 'relatorios', [['relatorios', 'Montar relatório'], ['registro', 'Registro de ações']]],
   ['Configurações', 'configuracoes', [['usuarios', 'Usuários'], ['terminal', 'Dados do terminal']]],
   ['Apresentação', 'apresentacao', [['apresentacao', 'Vídeo'], ['dossie', 'Dossiê do sistema'], ['tv', 'Modo TV']]],

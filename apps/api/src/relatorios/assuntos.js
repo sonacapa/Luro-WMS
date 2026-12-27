@@ -88,7 +88,7 @@ export const ASSUNTOS = {
       lotes: numero('Lotes', 'SELECT COUNT(DISTINCT x.lote_codigo) FROM appointment_items i JOIN inventory_units x ON x.id = i.unit_id WHERE i.appointment_id = a.id'),
       etiquetas: numero('Etiquetas', 'SELECT COUNT(*) FROM appointment_items i WHERE i.appointment_id = a.id'),
       volumes: numero('Volumes', 'SELECT COALESCE(SUM(x.volumes), 0) FROM appointment_items i JOIN inventory_units x ON x.id = i.unit_id WHERE i.appointment_id = a.id'),
-      agendado: quando('Agendado para', 'a.scheduled_window_at'), chegada: quando('Chegada', 'a.arrived_at'), chamada: quando('Chamado para doca', 'a.called_to_dock_at'), inicio: quando('Início do carregamento', 'a.loading_started_at'), fim: quando('Fim do carregamento', 'a.loading_finished_at'),
+      agendado: quando('Agendado para', 'a.scheduled_window_at'), chegada: quando('Chegada', 'a.arrived_at'), chamada: quando('Liberado em', 'a.called_to_dock_at'), inicio: quando('Início do carregamento', 'a.loading_started_at'), fim: quando('Fim do carregamento', 'a.loading_finished_at'),
       minutos: numero('Minutos carregando', 'ROUND(EXTRACT(EPOCH FROM a.loading_finished_at - a.loading_started_at) / 60)'), iniciadoPor: texto('Iniciado por', 'a.loading_started_by'),
     },
   },

@@ -57,7 +57,7 @@ test('no horário não é pendência; retido leva às travas; sem documento leva
   const carga = { agendamento: 'A', placa: 'ABC1D23', doca: null, status: 'NO_PATIO', agendadoPara: '2026-12-26T14:00:00Z', inicio: null };
   assert.equal(pendenciaDoCarregamento({ ...carga, agendadoPara: '2026-12-26T15:00:00Z' }, agora), null);
   assert.equal(pendenciaDoCarregamento({ ...carga, status: 'CARREGANDO' }, agora), null);
-  assert.equal(pendenciaDoCarregamento(carga, agora).titulo, 'ABC1D23 atrasado há 1 h, sem doca');
+  assert.equal(pendenciaDoCarregamento(carga, agora).titulo, 'ABC1D23 atrasado há 1 h');
   assert.equal(pendenciaDoCarregamento({ ...carga, status: 'RETIDO_BLOQUEIO' }, agora).tela, 'travas');
   const desova = { id: 'd', conteiner: 'TSTU1', doca: 'D1', status: 'AGUARDANDO_LACRE', previsto: '2026-12-26T14:30:00Z', lotes: 1, declarado: 2, semDocumento: true };
   assert.equal(pendenciaDaDesova(desova, agora).tela, 'documentacao');

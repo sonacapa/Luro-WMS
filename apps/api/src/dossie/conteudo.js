@@ -24,7 +24,7 @@ export const DOSSIE = {
         { texto: 'Coletor com leitor Bluetooth em modo teclado (o foco volta sozinho ao campo) e leitura pela câmera do tablet (botão Ler com a câmera).' },
         { texto: 'Editor de layout em tela cheia, no mesmo mapa 2D e 3D do armazém: monta corredores por perguntas (lados, vãos, níveis), repete, muda, exclui, exporta e importa. Corredor com carga não muda nem sai.' },
         { texto: 'Apresentação do sistema para outras empresas, em Gestão: vídeo narrado de 1 min 42 s e 14 slides com dados fictícios, tela cheia e notas para quem apresenta.' },
-        { texto: 'Agendamento: mudar, cancelar com motivo, sem data passada e com 60 minutos entre dois veículos na mesma doca. Lote de veículo que não compareceu volta a ficar livre.' },
+        { texto: 'Agendamento: mudar, cancelar com motivo, sem data passada. A doca só é definida na liberação do veículo: automática, escolhida ou sem doca. Lote de veículo que não compareceu volta a ficar livre.' },
         { texto: 'Sessão que continua ao recarregar a página e troca da senha vencida na própria tela de login.' },
         { texto: 'Cenário fictício completo para demonstração (contêineres em cada etapa, travas, avarias e agendamentos).' },
         { texto: 'Testes da API (189) e do painel (91) passando em 25/12/2026. Os testes de banco (pgTAP) não foram rodados nessa verificação.' },

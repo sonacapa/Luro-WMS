@@ -52,8 +52,8 @@ function EtiquetaVolume({ etiqueta, conteiner }) {
         <span>Volumes: <b>{etiqueta.aguardaConferencia ? '______' : etiqueta.volumes}</b></span>
         <span>BL: <b>{etiqueta.houseBl}</b></span>
         <span>Regime: <b>{etiqueta.regime}</b></span>
-        <span>Contêiner: <b>{conteiner}</b></span>
-        <span>{new Date(etiqueta.geradaEm).toLocaleString('pt-BR')}</span>
+        <span>Contêiner: <b>{etiqueta.conteiner ?? conteiner}</b></span>
+        <span>{etiqueta.via ? `${etiqueta.via}ª via, ${new Date().toLocaleString('pt-BR')}` : new Date(etiqueta.geradaEm).toLocaleString('pt-BR')}</span>
         <span className="etiqueta-impressao__cliente">{etiqueta.consignatario}</span>
       </div>
     </div>

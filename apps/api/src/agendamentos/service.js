@@ -1,4 +1,4 @@
-// Agendamentos (painel): criar, listar, chamar para doca, marcar não comparecimento e fechar (spec, seções 7 e R-04).
+// Agendamentos (painel): criar, listar, liberar com ou sem doca, marcar não comparecimento e fechar (spec, seções 7 e R-04).
 import { pool } from '../db.js';
 import { DomainError } from '../http/problem.js';
 import { inTransaction } from '../layout/service.js';
@@ -6,6 +6,7 @@ import { OCUPA_POSICAO_SQL, REGIMES_ALFANDEGADOS, auditar } from '../coletor/ser
 import { AGENDA_ATIVA_SQL } from '../coletor/agendaAtiva.js';
 import { lotePendente } from '../desova/pendencias.js';
 import { AVARIADA_SQL, TRAVADA_PARA_SAIR_SQL } from '../estoque/saidaAvariada.js';
+import { definirDoca } from './docas.js';
 import { LIBERADO_PELA_ADUANA_SQL, impedimentoAduaneiro } from '../aduana/service.js';
 
 const PLACA_PATTERN = /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/;
@@ -13,8 +14,6 @@ const MAX_TEXTO = 80;
 const MS_POR_MINUTO = 60_000;
 // Folga para relógio atrasado e para registrar o veículo que acabou de chegar.
 const TOLERANCIA_PASSADO_MIN = 10;
-// Dois veículos na mesma doca precisam de pelo menos este intervalo entre os horários.
-const INTERVALO_DOCA_MIN = 60;
 const EM_AGENDA_ATIVA_SQL = `EXISTS (SELECT 1 FROM appointment_items ai JOIN load_appointments la ON la.id = ai.appointment_id WHERE ai.unit_id = u.id AND ${AGENDA_ATIVA_SQL})`;
 // Livre para sair: disponível, ou separada sem agendamento (sobra de antes desta regra existir), sem trava que impeça a saída e fora de outra agenda. Avariada registrada pode ir: sai com o termo de avaria.
 const LIVRE_PARA_SAIR_SQL = `u.status IN ('DISPONIVEL', 'RESERVADA_CARGA') AND NOT ${TRAVADA_PARA_SAIR_SQL} AND NOT ${EM_AGENDA_ATIVA_SQL}`;
@@ -60,24 +59,8 @@ function recusarPassado(quando) {
   if (quando.getTime() < Date.now() - TOLERANCIA_PASSADO_MIN * MS_POR_MINUTO) throw invalido('A data e a hora já passaram. Escolha um horário a partir de agora.');
 }
 
-const horaDeBrasilia = (d) => new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
-
-// Trava a agenda das docas até o fim da transação: dois pedidos ao mesmo tempo não pegam o mesmo horário.
-async function recusarDocaOcupada(client, { doca, quando, exceto = null }) {
-  await client.query("SELECT pg_advisory_xact_lock(hashtext('agendamento-sequencia'))");
-  if (!doca) return;
-  const { rows } = await client.query(
-    `SELECT la.plate AS placa, la.scheduled_window_at AS horario FROM load_appointments la
-     WHERE la.dock_code = $1 AND la.status IN ('AGENDADO', 'NO_PATIO', 'EM_DOCA', 'CARREGANDO') AND ($3::uuid IS NULL OR la.id <> $3)
-       AND la.scheduled_window_at > $2::timestamptz - make_interval(mins => $4) AND la.scheduled_window_at < $2::timestamptz + make_interval(mins => $4)
-     ORDER BY la.scheduled_window_at LIMIT 1`,
-    [doca, quando, exceto, INTERVALO_DOCA_MIN],
-  );
-  if (rows.length > 0) {
-    throw new DomainError({ status: 409, code: 'DOCA_OCUPADA',
-      title: `A ${doca} já tem o veículo ${rows[0].placa} às ${horaDeBrasilia(rows[0].horario)}. Deixe ${INTERVALO_DOCA_MIN} minutos entre um e outro, ou escolha outra doca.` });
-  }
-}
+// Uma mudança na agenda por vez: não repete o número do agendamento nem dá a mesma doca a dois veículos.
+const travarAgenda = (client) => client.query("SELECT pg_advisory_xact_lock(hashtext('agendamento-sequencia'))");
 
 export function parseNovoAgendamento(body) {
   const placa = lerPlaca(body?.placa);
@@ -86,7 +69,7 @@ export function parseNovoAgendamento(body) {
   const lotes = Array.isArray(body?.lotes) ? body.lotes.map((l) => texto(l, 40)).filter(Boolean) : [];
   return {
     placa, quando,
-    transportadora: texto(body.transportadora), veiculo: texto(body.veiculo, 30), doca: texto(body.doca, 20)?.toUpperCase() ?? null,
+    transportadora: texto(body.transportadora), veiculo: texto(body.veiculo, 30),
     lotes,
   };
 }
@@ -96,7 +79,7 @@ export function criarAgendamento(dados, ator) {
   return inTransaction(ator, async (client) => {
     // Próximo número do ano: maior já usado + 1 (não repete mesmo que algum agendamento seja apagado).
     const ano = new Date().getFullYear();
-    await recusarDocaOcupada(client, dados);
+    await travarAgenda(client);
     const { rows: seq } = await client.query(
       `SELECT COALESCE(MAX(substring(appointment_code FROM '^AGD-[0-9]{4}-([0-9]+)$')::int), 0) + 1 AS n
        FROM load_appointments WHERE appointment_code LIKE $1`,
@@ -104,9 +87,9 @@ export function criarAgendamento(dados, ator) {
     );
     const codigo = `AGD-${ano}-${String(seq[0].n).padStart(5, '0')}`;
     const { rows } = await client.query(
-      `INSERT INTO load_appointments (appointment_code, plate, dock_code, status, scheduled_window_at, transportadora, veiculo)
-       VALUES ($1, $2, $3, 'AGENDADO', $4, $5, $6) RETURNING id`,
-      [codigo, dados.placa, dados.doca, dados.quando, dados.transportadora, dados.veiculo],
+      `INSERT INTO load_appointments (appointment_code, plate, status, scheduled_window_at, transportadora, veiculo)
+       VALUES ($1, $2, 'AGENDADO', $3, $4, $5) RETURNING id`,
+      [codigo, dados.placa, dados.quando, dados.transportadora, dados.veiculo],
     );
     let etiquetas = 0;
     for (const lote of dados.lotes) {
@@ -134,21 +117,18 @@ export function criarAgendamento(dados, ator) {
   });
 }
 
-// O que pode ser escolhido ao agendar: lotes que podem sair inteiros e docas já usadas.
+// O que pode ser escolhido ao agendar: lotes que podem sair inteiros.
 // Lote com só uma parte livre também vem, com o motivo, para a pessoa saber o que resolver.
 export async function opcoesDeAgendamento() {
-  const [lotes, docas] = await Promise.all([
-    pool.query(
+  const lotes = await pool.query(
       `SELECT u.lote_codigo AS lote, ${CONTAS_DO_LOTE_SQL}, (SELECT MIN(l.consignee_name) FROM devanning_lots l WHERE l.lote_codigo = u.lote_codigo) AS consignatario
        FROM inventory_units u
        WHERE u.lote_codigo IS NOT NULL AND ${NO_ARMAZEM_SQL} AND ${LIBERADO_PELA_ADUANA_SQL}
          AND NOT EXISTS (SELECT 1 FROM devanning_lots d WHERE d.lote_codigo = u.lote_codigo AND d.deconsolidated_at IS NOT NULL)
          AND NOT EXISTS (SELECT 1 FROM devanning_requests p JOIN devanning_lots d ON d.id = p.lot_id WHERE d.lote_codigo = u.lote_codigo AND p.status = 'ABERTA')
        GROUP BY u.lote_codigo HAVING COUNT(*) FILTER (WHERE ${LIVRE_PARA_SAIR_SQL}) > 0 ORDER BY u.lote_codigo`,
-    ),
-    pool.query('SELECT DISTINCT dock_code AS doca FROM load_appointments WHERE dock_code IS NOT NULL ORDER BY 1'),
-  ]);
-  return { lotes: lotes.rows.map(({ livres, emOutro, travadas, ...l }) => ({ ...l, impedimento: porQueNaoVaiInteiro({ ...l, livres, emOutro, travadas }) })), docas: docas.rows.map((d) => d.doca) };
+  );
+  return { lotes: lotes.rows.map(({ livres, emOutro, travadas, ...l }) => ({ ...l, impedimento: porQueNaoVaiInteiro({ ...l, livres, emOutro, travadas }) })) };
 }
 
 export async function listarAgendamentos() {
@@ -179,36 +159,26 @@ function statusErrado(atual, esperado) {
   return new DomainError({ status: 409, code: 'STATUS_INVALIDO', title: `O agendamento está ${atual}; esta ação exige ${esperado}.` });
 }
 
-export function chamarParaDoca(codigo, doca, ator) {
+// Liberar o veículo: é aqui, e só aqui, que a doca é definida. Quem já foi liberado e não começou a carregar pode trocar de doca.
+export function liberarVeiculo(codigo, pedido, ator) {
   return inTransaction(ator, async (client) => {
+    await travarAgenda(client);
     const a = await agenda(client, codigo);
-    if (a.status !== 'NO_PATIO') throw statusErrado(a.status, 'NO_PATIO');
-    await client.query("SELECT pg_advisory_xact_lock(hashtext('agendamento-sequencia'))");
-    const { rows: naDoca } = await client.query(
-      `SELECT plate AS placa FROM load_appointments
-       WHERE dock_code = $1 AND id <> $2 AND status IN ('EM_DOCA', 'CARREGANDO', 'CONFERIDO', 'RETIDO_BLOQUEIO') LIMIT 1`,
-      [doca ?? a.dock_code, a.id],
-    );
-    if (naDoca.length > 0) {
-      throw new DomainError({ status: 409, code: 'DOCA_OCUPADA', title: `O veículo ${naDoca[0].placa} ainda está na ${doca ?? a.dock_code}. Escolha outra doca ou espere ele sair.` });
-    }
-    await client.query(
-      "UPDATE load_appointments SET status = 'EM_DOCA', called_to_dock_at = NOW(), dock_code = COALESCE($2, dock_code), updated_at = NOW() WHERE id = $1",
-      [a.id, doca],
-    );
-    await auditar(client, 'load_appointments', codigo, 'CHAMADO_PARA_DOCA', ator, null, { doca });
-    return { agendamento: codigo, status: 'EM_DOCA' };
+    if (!['NO_PATIO', 'EM_DOCA'].includes(a.status)) throw statusErrado(a.status, 'NO_PATIO');
+    const doca = await definirDoca(client, pedido, codigo);
+    await client.query("UPDATE load_appointments SET status = 'EM_DOCA', called_to_dock_at = COALESCE(called_to_dock_at, NOW()), dock_code = $2, updated_at = NOW() WHERE id = $1", [a.id, doca]);
+    await auditar(client, 'load_appointments', codigo, a.status === 'EM_DOCA' ? 'DOCA_TROCADA' : 'CHAMADO_PARA_DOCA', ator, null, { doca, modo: pedido.modo, ...(a.status === 'EM_DOCA' && { docaAnterior: a.dock_code }) });
+    return { agendamento: codigo, status: 'EM_DOCA', doca, mensagem: doca ? `${a.plate} liberado para a ${doca}.` : `${a.plate} liberado sem doca.` };
   });
 }
 
-// Mudar data, doca, placa ou transportadora. Só antes de o veículo encostar na doca.
+// Mudar data, placa ou transportadora. Só antes de o veículo ser liberado.
 export function parseMudancas(body) {
   const m = {};
   if (body?.placa !== undefined) m.placa = lerPlaca(body.placa);
   if (body?.agendadoPara !== undefined) m.quando = lerHorario(body.agendadoPara);
   if (body?.transportadora !== undefined) m.transportadora = texto(body.transportadora);
   if (body?.veiculo !== undefined) m.veiculo = texto(body.veiculo, 30);
-  if (body?.doca !== undefined) m.doca = texto(body.doca, 20)?.toUpperCase() ?? null;
   if (Object.keys(m).length === 0) throw invalido('Nenhuma mudança informada.');
   return m;
 }
@@ -217,7 +187,7 @@ const PODE_MUDAR = ['AGENDADO', 'NO_PATIO'];
 export function editarAgendamento(codigo, mudancas, ator) {
   return inTransaction(ator, async (client) => {
     const { rows } = await client.query(
-      `SELECT id, status, plate AS placa, dock_code AS doca, scheduled_window_at AS quando, transportadora, veiculo
+      `SELECT id, status, plate AS placa, scheduled_window_at AS quando, transportadora, veiculo
        FROM load_appointments WHERE appointment_code = $1 FOR UPDATE`, [codigo]);
     if (rows.length === 0) throw naoEncontrado(codigo);
     const { id, status, ...antes } = rows[0];
@@ -225,10 +195,9 @@ export function editarAgendamento(codigo, mudancas, ator) {
     const depois = { ...antes, ...mudancas };
     const mudouHorario = depois.quando.getTime() !== antes.quando.getTime();
     if (mudouHorario) recusarPassado(depois.quando);
-    if (mudouHorario || depois.doca !== antes.doca) await recusarDocaOcupada(client, { ...depois, exceto: id });
     await client.query(
-      `UPDATE load_appointments SET plate = $2, dock_code = $3, scheduled_window_at = $4, transportadora = $5, veiculo = $6, updated_at = NOW() WHERE id = $1`,
-      [id, depois.placa, depois.doca, depois.quando, depois.transportadora, depois.veiculo]);
+      `UPDATE load_appointments SET plate = $2, scheduled_window_at = $3, transportadora = $4, veiculo = $5, updated_at = NOW() WHERE id = $1`,
+      [id, depois.placa, depois.quando, depois.transportadora, depois.veiculo]);
     await auditar(client, 'load_appointments', codigo, 'AGENDAMENTO_ALTERADO', ator, null, { antes, depois });
     return { agendamento: codigo, mensagem: `Agendamento ${codigo} alterado.` };
   });
@@ -370,7 +339,7 @@ export function reverterAgendamento(codigo, ator) {
         break;
       case 'EM_DOCA':
         para = 'NO_PATIO';
-        await client.query('UPDATE load_appointments SET called_to_dock_at = NULL WHERE id = $1', [a.id]);
+        await client.query('UPDATE load_appointments SET called_to_dock_at = NULL, dock_code = NULL WHERE id = $1', [a.id]);
         break;
       case 'NO_PATIO':
         para = 'AGENDADO';

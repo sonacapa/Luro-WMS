@@ -145,3 +145,9 @@ O nome, o CNPJ, o endereço e o logo no topo do termo vêm da tela **Dados do te
 O registro de ações abre em branco e só traz dados depois de informar a data de início e a de término. A planilha leva tudo o que o filtro alcança, até 10 mil ações.
 
 Em **Relatórios** a pessoa escolhe o assunto, as colunas, o período e os filtros, em lista ou em resumo com quantidade, soma e gráfico. As colunas possíveis ficam em `apps/api/src/relatorios/assuntos.js`: o SQL nunca vem da tela, a consulta é só de leitura, e senhas, sessões e fotos não entram. Acesso: coordenador, administrador, auditor e gestor.
+
+## Doca na liberação e reimpressão de etiqueta
+
+O agendamento não prende doca. Quando o veículo está no terminal, a coordenação libera de um destes jeitos: **automática** (primeira doca livre, sem veículo e sem contêiner em desova), **escolher doca** ou **sem doca**. Antes de começar a carregar dá para trocar. As docas do terminal ficam em Configurações, Dados do terminal; lá também se informa que o terminal não tem docas. Carregamento e desova ficam em abas separadas.
+
+Etiqueta perdida ou danificada se reimprime em Etiquetas, Reimprimir: uma, algumas ou todas do lote. O código não muda, a etiqueta sai com o número da via, e o motivo e a pessoa ficam na trilha.

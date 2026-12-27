@@ -11,12 +11,14 @@ export const ACOES = {
   ETIQUETA_GERADA_NA_TROCA: 'Gerada na troca', ETIQUETA_DIVIDIDA_NA_TROCA: 'Dividida na troca',
   AVARIA_NO_ARMAZEM: 'Avaria registrada no armazém', AVARIADOS_SEPARADOS: 'Volumes avariados separados', ETIQUETA_GERADA_PARA_AVARIA: 'Gerada para os avariados',
   ETIQUETA_SEPARADA: 'Separada (Heap)', ETIQUETA_COLETADA: 'Coletada no carregamento', ENDERECADA: 'Endereçada', POSICAO_COM_MAIS_DE_UMA_ETIQUETA: 'Guardada em posição que já tinha carga', TRANSFERIDA: 'Transferida', STATUS_CHANGED: 'Mudança de status',
-  TERMO_AVARIA_IMPRESSO: 'Termo de avaria impresso', DADOS_DO_TERMINAL: 'Dados do terminal alterados',
+  ETIQUETA_REIMPRESSA: 'Etiqueta reimpressa', TERMO_AVARIA_IMPRESSO: 'Termo de avaria impresso', DADOS_DO_TERMINAL: 'Dados do terminal alterados',
   SITUACAO_ADUANEIRA: 'Situação da carga informada',
   INSERT: 'Trava aplicada', UPDATE: 'Trava baixada',
   AGENDAMENTO_ALTERADO: 'Agendamento alterado', AGENDAMENTO_CANCELADO: 'Agendamento cancelado', LAYOUT_IMPORTADO: 'Layout salvo', CENARIO_EXEMPLO_CRIADO: 'Exemplo criado',
-  AGENDAMENTO_CRIADO: 'Agendamento criado', VEICULO_CHEGOU: 'Veículo chegou', CHAMADO_PARA_DOCA: 'Chamado para doca', NAO_COMPARECEU: 'Não compareceu', CARREGAMENTO_INICIADO: 'Carregamento iniciado',
+  AGENDAMENTO_CRIADO: 'Agendamento criado', VEICULO_CHEGOU: 'Veículo chegou', CHAMADO_PARA_DOCA: 'Veículo liberado', DOCA_TROCADA: 'Doca trocada', NAO_COMPARECEU: 'Não compareceu', CARREGAMENTO_INICIADO: 'Carregamento iniciado',
   CARREGAMENTO_CONCLUIDO: 'Carregamento concluído', RETIDO_POR_TRAVA: 'Retido por trava', AGENDAMENTO_FECHADO: 'Agendamento fechado e expedido', AGENDAMENTO_STATUS_REVERTIDO: 'Status do agendamento voltou',
   OPERACAO_NEGADA: 'Operação negada', ESTOQUE_EXEMPLO_GERADO: 'Estoque de exemplo gerado',
   MOVIMENTO_PUTAWAY: 'Movimento: endereçamento', MOVIMENTO_TRANSFERENCIA: 'Movimento: transferência', MOVIMENTO_CARGA: 'Movimento: carga',
 };
+
+export const MOTIVOS_REIMPRESSAO = { PERDIDA: 'Etiqueta perdida', DANIFICADA: 'Danificada ou ilegível', FALHA_IMPRESSAO: 'Falha na impressão', OUTRO: 'Outro motivo' };

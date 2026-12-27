@@ -34,7 +34,7 @@ before(async () => {
 after(async () => {
   await new Promise((resolve) => server.close(resolve));
   await pool.query('DELETE FROM terminal_profile');
-  for (const t of antes) await pool.query('INSERT INTO terminal_profile (nome, cnpj, endereco, logo, updated_by) VALUES ($1, $2, $3, $4, $5)', [t.nome, t.cnpj, t.endereco, t.logo, t.updated_by]);
+  for (const t of antes) await pool.query('INSERT INTO terminal_profile (nome, cnpj, endereco, logo, updated_by, docas) VALUES ($1, $2, $3, $4, $5, $6)', [t.nome, t.cnpj, t.endereco, t.logo, t.updated_by, t.docas]);
   await pool.query('DELETE FROM app_sessions WHERE user_id IN (SELECT id FROM app_users WHERE login = ANY($1))', [logins]);
   await pool.query('DELETE FROM app_users WHERE login = ANY($1)', [logins]);
   await pool.end();
@@ -47,7 +47,7 @@ describe('dados do terminal', () => {
   });
 
   test('começa vazio, só o ADM altera, e o logo fica até ser removido', async () => {
-    assert.deepEqual((await chamar(admin, 'GET')).body, { terminal: null });
+    assert.deepEqual((await chamar(admin, 'GET')).body, { terminal: null, docas: (await chamar(admin, 'GET')).body.docas });
     assert.equal((await chamar(coord, 'GET')).status, 403);
     assert.equal((await chamar(coord, 'PUT', { nome: 'X' })).status, 403);
     const r = await chamar(admin, 'PUT', { nome: '  Terminal   Exemplo ', cnpj: '11.222.333/0001-81', endereco: '', logo: PNG });
@@ -55,6 +55,13 @@ describe('dados do terminal', () => {
     assert.ok((await chamar(admin, 'PUT', { nome: 'Outro' })).body.terminal.logo);
     assert.equal((await dadosDoTerminal()).nome, 'Outro');
     assert.equal((await chamar(admin, 'PUT', { nome: '', logo: null })).body.terminal, null);
+  });
+
+  test('docas: guarda a lista sem repetir, aceita terminal sem docas e não muda se não vier', async () => {
+    assert.deepEqual((await chamar(admin, 'PUT', { docas: [' doca-1', 'DOCA-1', 'Box 2', ''] })).body.docas, ['DOCA-1', 'BOX 2']);
+    assert.deepEqual((await chamar(admin, 'PUT', { nome: 'A' })).body.docas, ['DOCA-1', 'BOX 2']);
+    assert.deepEqual((await chamar(admin, 'PUT', { docas: [] })).body.docas, []);
+    assert.equal((await chamar(admin, 'PUT', { docas: ['x'.repeat(21)] })).status, 400);
   });
 
   test('recusa CNPJ errado, texto longo e arquivo que não é imagem', async () => {

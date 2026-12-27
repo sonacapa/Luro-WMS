@@ -6,7 +6,7 @@ import { prazosPerto } from '../aduana/service.js';
 const MIN_MS = 60_000;
 const HORA_MIN = 60;
 const NAO_COMECOU = ['AGENDADO', 'NO_PATIO', 'EM_DOCA'];
-const LUGAR = { AGENDADO: 'O veículo ainda não chegou.', NO_PATIO: 'O veículo está no terminal, esperando doca.', EM_DOCA: 'O veículo está na doca e o carregamento não começou.' };
+const LUGAR = { AGENDADO: 'O veículo ainda não chegou.', NO_PATIO: 'O veículo está no terminal, esperando liberação.', EM_DOCA: 'O veículo foi liberado e o carregamento não começou.' };
 
 function ha(desde, agora) {
   const min = Math.max(1, Math.floor((agora - new Date(desde)) / MIN_MS));
@@ -20,12 +20,12 @@ const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
 export function pendenciaDoCarregamento(l, agora) {
   const base = { id: l.agendamento, tela: 'agendamentos' };
-  const doca = l.doca ?? 'sem doca';
-  if (l.status === 'RETIDO_BLOQUEIO') return { ...base, ordem: 0, tipo: 'Bloqueado', titulo: `${l.placa} retido, ${doca}`, texto: 'Há etiqueta com trava ativa. Baixe a trava para o veículo sair.', tela: 'travas', acao: 'Ver travas' };
+  const doca = l.doca ? `, ${l.doca}` : '';
+  if (l.status === 'RETIDO_BLOQUEIO') return { ...base, ordem: 0, tipo: 'Bloqueado', titulo: `${l.placa} retido${doca}`, texto: 'Há etiqueta com trava ativa. Baixe a trava para o veículo sair.', tela: 'travas', acao: 'Ver travas' };
   if (l.status === 'NO_SHOW') return { ...base, ordem: 3, tipo: 'Não veio', titulo: `${l.placa} não compareceu`, texto: 'A carga está livre para outro agendamento.', acao: 'Ver agenda' };
   const passou = NAO_COMECOU.includes(l.status) && !l.inicio && agora - new Date(l.agendadoPara) >= MIN_MS;
   if (!passou) return null;
-  return { ...base, ordem: 1, tipo: 'Atrasado', titulo: `${l.placa} atrasado há ${ha(l.agendadoPara, agora)}, ${doca}`, texto: LUGAR[l.status], acao: l.status === 'NO_PATIO' ? 'Escolher doca' : 'Ver agenda' };
+  return { ...base, ordem: 1, tipo: 'Atrasado', titulo: `${l.placa} atrasado há ${ha(l.agendadoPara, agora)}${doca}`, texto: LUGAR[l.status], acao: l.status === 'NO_PATIO' ? 'Liberar veículo' : 'Ver agenda' };
 }
 
 export function pendenciaDaDesova(d, agora) {

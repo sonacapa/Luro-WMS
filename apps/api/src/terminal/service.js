@@ -46,7 +46,18 @@ export async function dadosDoTerminal(client = pool) {
   return { ...t, logo: t.logo ? `data:${tipoDaImagem(t.logo)};base64,${t.logo.toString('base64')}` : null };
 }
 
-// `logo` ausente mantém o atual; nulo remove.
+const MAX_DOCAS = 100;
+// Nulo: não informado. Lista vazia: o terminal não tem docas.
+function lerDocas(valor) {
+  if (valor === null) return null;
+  if (!Array.isArray(valor) || valor.some((d) => typeof d !== 'string')) throw invalido('Docas inválidas.');
+  const docas = [...new Set(valor.map((d) => d.replace(/\s+/g, ' ').trim().toUpperCase()).filter(Boolean))];
+  if (docas.length > MAX_DOCAS) throw invalido(`Informe até ${MAX_DOCAS} docas.`);
+  if (docas.some((d) => d.length > 20)) throw invalido('O nome de cada doca pode ter até 20 caracteres.');
+  return docas;
+}
+
+// `logo` e `docas` ausentes mantêm os atuais; logo nulo remove.
 export function salvarDadosDoTerminal(corpo, ator) {
   const nome = texto(corpo?.nome, 'Nome', 120);
   const endereco = texto(corpo?.endereco, 'Endereço', 200);
@@ -54,12 +65,14 @@ export function salvarDadosDoTerminal(corpo, ator) {
   if (cnpj && !cnpjValido(cnpj)) throw invalido('CNPJ inválido. Confira os números.');
   const mudaLogo = corpo?.logo !== undefined;
   const logo = mudaLogo ? lerLogo(corpo.logo) : null;
+  const mudaDocas = corpo?.docas !== undefined;
+  const docas = mudaDocas ? lerDocas(corpo.docas) : null;
   return inTransaction(ator, async (client) => {
     await client.query(
-      `INSERT INTO terminal_profile (nome, cnpj, endereco, logo, updated_by) VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (id) DO UPDATE SET nome = $1, cnpj = $2, endereco = $3, logo = CASE WHEN $6 THEN $4 ELSE terminal_profile.logo END, updated_by = $5, updated_at = NOW()`,
-      [nome, cnpj, endereco, logo, ator.login, mudaLogo]);
-    await auditar(client, 'terminal_profile', 'terminal', 'DADOS_DO_TERMINAL', ator, null, { nome, cnpj, endereco, ...(mudaLogo && { logo: logo ? 'trocado' : 'removido' }) });
+      `INSERT INTO terminal_profile (nome, cnpj, endereco, logo, updated_by, docas) VALUES ($1, $2, $3, $4, $5, $7)
+       ON CONFLICT (id) DO UPDATE SET nome = $1, cnpj = $2, endereco = $3, logo = CASE WHEN $6 THEN $4 ELSE terminal_profile.logo END, docas = CASE WHEN $8 THEN $7 ELSE terminal_profile.docas END, updated_by = $5, updated_at = NOW()`,
+      [nome, cnpj, endereco, logo, ator.login, mudaLogo, docas, mudaDocas]);
+    await auditar(client, 'terminal_profile', 'terminal', 'DADOS_DO_TERMINAL', ator, null, { nome, cnpj, endereco, ...(mudaLogo && { logo: logo ? 'trocado' : 'removido' }), ...(mudaDocas && { docas: docas?.join(', ') || 'terminal sem docas' }) });
     return dadosDoTerminal(client);
   });
 }

@@ -5,7 +5,8 @@ import { Pares } from '../components/Pecas.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../api/client.js';
 import { trilhaDaEtiqueta } from '../api/rastreio.js';
-import { ACOES } from '../utils/acoes.js';
+import { podeAbrir } from '../navegacao.js';
+import { ACOES, MOTIVOS_REIMPRESSAO } from '../utils/acoes.js';
 import { STATUS_CARGA, totalDoLote } from '../utils/carga.js';
 import { NOME_REGIME, lugarEmLinha } from '../utils/mapa.js';
 import { quandoCurto } from '../utils/quando.js';
@@ -13,7 +14,7 @@ import { TIPOS_TRAVA } from '../utils/travas.js';
 import '../styles/usuarios.css';
 
 const situacao = (s) => STATUS_CARGA[s] ?? s;
-const CARREGAMENTO = { AGENDADO: 'agendado', NO_PATIO: 'no terminal', EM_DOCA: 'em doca', CARREGANDO: 'carregando', CONFERIDO: 'conferido', RETIDO_BLOQUEIO: 'retido', FINALIZADO: 'finalizado', NO_SHOW: 'não compareceu' };
+const CARREGAMENTO = { AGENDADO: 'agendado', NO_PATIO: 'no terminal', EM_DOCA: 'liberado', CARREGANDO: 'carregando', CONFERIDO: 'conferido', RETIDO_BLOQUEIO: 'retido', FINALIZADO: 'finalizado', NO_SHOW: 'não compareceu' };
 
 const NOME_TRAVA = Object.fromEntries(TIPOS_TRAVA);
 
@@ -25,6 +26,7 @@ function detalhe(e) {
   if (e.acao.startsWith('MOVIMENTO_')) return d.de ? `De ${lugarEmLinha(d.de)} para ${lugarEmLinha(d.para)}` : lugarEmLinha(d.para);
   if (e.acao === 'INSERT' || e.acao === 'UPDATE') return NOME_TRAVA[d.lock_type] ?? d.lock_type ?? '';
   if (e.acao === 'AVARIA_NO_ARMAZEM') return `${d.volumes} volume(s), ${d.peso} kg: ${d.motivo}`;
+  if (e.acao === 'ETIQUETA_REIMPRESSA') return [`${d.via}ª via`, MOTIVOS_REIMPRESSAO[d.motivo], d.observacao].filter(Boolean).join(', ');
   if (d.destino) return `Destino ${d.destino}`;
   if (d.agendamento) return `Agendamento ${d.agendamento} (${d.coletado}/${d.total})`;
   return '';
@@ -33,7 +35,7 @@ function detalhe(e) {
 const TOM = { DISPONIVEL: 'ok', RESERVADA_CARGA: 'andamento', CARREGADA: 'andamento', AVARIADA: 'erro' };
 const EM_ABERTO = (c) => !['FINALIZADO', 'NO_SHOW', 'CANCELADO'].includes(c.status);
 
-export function RastreioScreen({ session, alvo, onSessionExpired }) {
+export function RastreioScreen({ session, alvo, onAbrir, onSessionExpired }) {
   const [lpn, setLpn] = useState(alvo ?? '');
   const [dados, setDados] = useState(null);
   const [erro, setErro] = useState('');
@@ -63,7 +65,8 @@ export function RastreioScreen({ session, alvo, onSessionExpired }) {
   return (
     <>
       <Cabecalho titulo="Rastreio" subtitulo="Tudo o que aconteceu com a etiqueta, do contêiner ao caminhão"
-        acoes={dados && <button type="button" className="ras-imprimir" onClick={() => window.print()}>Baixar em PDF</button>} />
+        acoes={dados && [podeAbrir(session.user.role, 'reimpressao') && !['EXPEDIDA', 'CANCELADA'].includes(dados.status) && dados.lote && <button key="r" type="button" onClick={() => onAbrir('reimpressao', dados.lpn)}>Reimprimir etiqueta</button>,
+          <button key="p" type="button" className="ras-imprimir" onClick={() => window.print()}>Baixar em PDF</button>]} />
       <main className="usr-page">
         <form className="usr-filtros ras-busca" onSubmit={(e) => { e.preventDefault(); buscar(lpn); }}>
           <label className="usr-field usr-field--busca">Etiqueta<input ref={campo} className="usr-input" type="search" autoFocus autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="Bipe ou digite a etiqueta" value={lpn} onChange={(e) => setLpn(e.target.value)} required /></label>

@@ -193,27 +193,52 @@ describe('horário e doca', () => {
     assert.equal((await novo(null, { agendadoPara: daqui(-120) })).status, 400);
   });
 
-  test('dois veículos na mesma doca precisam de 60 minutos entre eles', async () => {
-    const doca = `D-${RUN}`;
-    const a = await novo(null, { doca, agendadoPara: daqui(300) });
-    assert.equal(a.status, 201);
-    assert.equal((await novo(null, { doca, agendadoPara: daqui(330) })).body.code, 'DOCA_OCUPADA');
-    const b = await novo(null, { doca, agendadoPara: daqui(361) });
-    assert.equal(b.status, 201);
-    assert.equal((await chamar(coord, 'PATCH', `/appointments/${b.body.agendamento}`, { agendadoPara: daqui(320) })).body.code, 'DOCA_OCUPADA');
-    assert.equal((await chamar(coord, 'PATCH', `/appointments/${b.body.agendamento}`, { doca: `E-${RUN}`, agendadoPara: daqui(320), placa: 'xyz-9k88' })).status, 200);
-    const { body: lista } = await chamar(coord, 'GET', '/appointments');
-    const mudado = lista.find((x) => x.agendamento === b.body.agendamento);
-    assert.deepEqual([mudado.doca, mudado.placa], [`E-${RUN}`, 'XYZ9K88']);
+  const chegar = async (x) => { await chamar(operador, 'POST', '/collector/chegada', { agendamento: x.body.agendamento }, randomUUID()); return x.body.agendamento; };
+  const liberar = (codigo, corpo) => chamar(coord, 'POST', `/appointments/${codigo}/call-to-dock`, corpo);
+  const naLista = async (codigo) => (await chamar(coord, 'GET', '/appointments')).body.find((x) => x.agendamento === codigo);
+  const docasDoTerminal = (docas) => pool.query("INSERT INTO terminal_profile (docas, updated_by) VALUES ($1, 'teste') ON CONFLICT (id) DO UPDATE SET docas = $1", [docas]);
+
+  test('agendar e mudar não prendem doca, e dois veículos podem ter o mesmo horário', async () => {
+    const [a, b] = [await novo(null, { doca: 'D1', agendadoPara: daqui(300) }), await novo(null, { doca: 'D1', agendadoPara: daqui(300) })];
+    assert.deepEqual([a.status, b.status], [201, 201]);
+    assert.equal((await chamar(coord, 'PATCH', `/appointments/${b.body.agendamento}`, { doca: 'D1', agendadoPara: daqui(320), placa: 'xyz-9k88' })).status, 200);
+    const mudado = await naLista(b.body.agendamento);
+    assert.deepEqual([mudado.doca, mudado.placa], [null, 'XYZ9K88']);
   });
 
-  test('não chama para uma doca que ainda tem veículo', async () => {
-    const doca = `F-${RUN}`;
-    const [a, b] = [await novo(null, { doca, agendadoPara: daqui(0) }), await novo(null, { doca, agendadoPara: daqui(70) })];
-    for (const x of [a, b]) await chamar(operador, 'POST', '/collector/chegada', { agendamento: x.body.agendamento }, randomUUID());
-    assert.equal((await chamar(coord, 'POST', `/appointments/${a.body.agendamento}/call-to-dock`, {})).status, 200);
-    assert.equal((await chamar(coord, 'POST', `/appointments/${b.body.agendamento}/call-to-dock`, {})).body.code, 'DOCA_OCUPADA');
-    assert.equal((await chamar(coord, 'PATCH', `/appointments/${a.body.agendamento}`, { doca: 'X' })).status, 409, 'já está na doca');
+  test('liberação automática pega doca livre, pula a que tem veículo ou contêiner, e avisa quando acaba', async () => {
+    const [v, c, l] = ['V', 'C', 'L'].map((x) => `${x}-${RUN}`);
+    const { rows: [sessao] } = await pool.query("INSERT INTO devanning_sessions (container_no, master_bl, dock_code, opened_by, status) VALUES ($1, 'MBLTESTE', $2, 'teste', 'EM_ANDAMENTO') RETURNING id", [`TSTU${Date.now() % 1e7}`, c]);
+    const { rows: [antes] } = await pool.query('SELECT docas FROM terminal_profile');
+    try {
+      await docasDoTerminal([v, c, l]);
+      const [a, b, d] = [await chegar(await novo()), await chegar(await novo()), await chegar(await novo())];
+      assert.equal((await liberar(a, { modo: 'ESCOLHIDA', doca: v })).body.doca, v);
+      assert.equal((await liberar(b, { modo: 'ESCOLHIDA', doca: v })).body.code, 'DOCA_OCUPADA');
+      assert.equal((await liberar(b, { modo: 'ESCOLHIDA', doca: 'FORA' })).status, 400);
+      const juntos = await Promise.all([liberar(b, { modo: 'AUTOMATICA' }), liberar(d, { modo: 'AUTOMATICA' })]);
+      assert.deepEqual(juntos.map((r) => r.status).sort(), [200, 409], 'só uma pega a última doca');
+      assert.equal(juntos.find((r) => r.status === 200).body.doca, l);
+      const sobrou = juntos[0].status === 200 ? d : b;
+      const { body } = await chamar(coord, 'GET', '/appointments/docas');
+      assert.ok(body.temDocas && body.docas.find((x) => x.doca === c).desova && body.docas.find((x) => x.doca === v).agendamento === a);
+      assert.equal((await liberar(sobrou, { modo: 'SEM_DOCA' })).body.doca, null);
+      assert.equal((await naLista(sobrou)).status, 'EM_DOCA');
+      assert.equal((await liberar(sobrou, { modo: 'ESCOLHIDA', doca: c })).body.doca, c, 'troca depois de liberado; com contêiner só avisa na tela');
+      assert.equal((await chamar(coord, 'PATCH', `/appointments/${a}`, { placa: 'ABC1D23' })).status, 409, 'já foi liberado');
+      await chamar(admin, 'POST', `/appointments/${a}/revert`);
+      assert.deepEqual([(await naLista(a)).status, (await naLista(a)).doca], ['NO_PATIO', null], 'voltar solta a doca');
+      await docasDoTerminal([]);
+      assert.equal((await chamar(coord, 'GET', '/appointments/docas')).body.temDocas, false);
+    } finally {
+      await pool.query('DELETE FROM devanning_sessions WHERE id = $1', [sessao.id]);
+      if (antes) await docasDoTerminal(antes.docas); else await pool.query('DELETE FROM terminal_profile');
+    }
+  });
+
+  test('liberar sem dizer como é recusado', async () => {
+    const a = await chegar(await novo());
+    for (const corpo of [{}, { modo: 'ESCOLHIDA' }, { modo: 'X' }]) assert.equal((await liberar(a, corpo)).status, 400);
   });
 });
 

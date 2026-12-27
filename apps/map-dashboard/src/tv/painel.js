@@ -8,7 +8,7 @@ const HORA_MIN = 60;
 const DIA_MIN = 1440;
 
 const SITUACAO = {
-  AGENDADO: 'Agendado', NO_PATIO: 'No terminal', EM_DOCA: 'Em doca', CARREGANDO: 'Carregando', CONFERIDO: 'Concluído', FINALIZADO: 'Finalizado',
+  AGENDADO: 'Agendado', NO_PATIO: 'No terminal', EM_DOCA: 'Liberado', CARREGANDO: 'Carregando', CONFERIDO: 'Concluído', FINALIZADO: 'Finalizado',
   RETIDO_BLOQUEIO: 'Retido', NO_SHOW: 'Não compareceu',
   AGUARDANDO_LACRE: 'Aguardando lacre', EM_ANDAMENTO: 'Em andamento', LACRE_DIVERGENTE: 'Lacre divergente', FECHADA: 'Fechada hoje',
 };

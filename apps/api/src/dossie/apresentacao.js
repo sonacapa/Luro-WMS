@@ -76,11 +76,11 @@ export const APRESENTACAO = {
     },
     {
       id: 'docas',
-      titulo: 'O dia das docas fica em uma tela: quem está em cada uma, quem espera e o que impede a saída',
-      itens: ['Carregamentos e desovas na mesma linha do tempo', 'Dois veículos não pegam a mesma doca no mesmo horário', 'Mudar, cancelar ou chamar para a doca ali mesmo'],
+      titulo: 'O dia dos carregamentos fica em uma tela: quem vem, quem espera, quem carrega e o que impede a saída',
+      itens: ['Carregamentos em uma aba, desovas em outra', 'A doca é definida na liberação: automática, escolhida ou sem doca', 'Duas liberações não pegam a mesma doca'],
       imagem: tela('docas'),
       alt: 'Quadro das docas do dia, com veículos e contêineres por horário e a lista de quem espera no terminal',
-      nota: 'O tamanho do bloco é uma previsão. O sistema guarda o horário marcado e exige 60 minutos entre dois veículos na mesma doca.',
+      nota: 'O agendamento não prende doca. Terminal sem doca libera o veículo direto.',
     },
     {
       id: 'separacao',

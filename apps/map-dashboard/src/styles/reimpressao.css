@@ -1,0 +1,33 @@
+/* Reimprimir etiquetas (screens/ReimpressaoScreen.jsx) */
+.rei { display: grid; gap: 16px; }
+.rei__topo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 12px; }
+.usr-page .rei__topo h2 { margin: 0 0 2px; }
+.rei__acoes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.rei__acoes .usr-input { flex: 0 1 300px; }
+.rei input[type='checkbox'] { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--focus); }
+.rei__todas { display: flex; align-items: center; gap: 14px; min-height: 44px; padding-left: 16px; font-weight: 600; cursor: pointer; }
+.rei__lista { max-height: 26rem; overflow-y: auto; border: 1px solid var(--border); border-radius: 12px; }
+.rei__lista label { display: grid; grid-template-columns: 22px minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.6fr) 110px; align-items: center; gap: 14px; min-height: 48px; padding: 4px 16px; cursor: pointer; }
+.rei__lista label + label { border-top: 1px solid var(--border-soft); }
+.rei__lista label:has(:checked) { background: var(--suave); }
+.rei__lista b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.rei__lista small { color: var(--muted); font-size: 0.875rem; text-align: right; }
+.rei__lista .usr-nota { padding: 14px 16px; }
+.rei__fim { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.rei__obs { flex: 1 1 240px; }
+.usr-card.rei-lotes { padding: 6px 0; }
+.rei-lotes button { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 6px 20px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.rei-lotes button + button { border-top: 1px solid var(--border-soft); }
+.rei-lotes button:hover { background: var(--bg); }
+.rei-lotes b { font-weight: 600; }
+.rei-lotes span, .rei-lotes small { color: var(--muted); font-size: 0.94rem; }
+.rei-lotes .usr-nota { padding: 10px 20px; }
+@media (max-width: 699px) {
+  .rei__lista label { grid-template-columns: 22px minmax(0, 1fr) auto; gap: 2px 12px; padding: 9px 14px; }
+  .rei__lista label > input { grid-row: 1 / span 2; }
+  .rei__lista label > span:nth-of-type(2) { grid-column: 2; }
+  .rei__acoes .usr-input, .rei__fim > * { flex: 1 1 100%; }
+  .rei__fim .usr-btn { min-height: 48px; }
+  .rei-lotes button { grid-template-columns: minmax(0, 1fr) auto; }
+  .rei-lotes button span { grid-column: 1 / -1; grid-row: 2; }
+}
