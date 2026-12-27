@@ -10,6 +10,7 @@ import { quandoCurto } from '../../utils/quando.js';
 import { CartaoCarga } from './CartaoCarga.jsx';
 import { FluxoBipagem } from './FluxoBipagem.jsx';
 import { useVoltar } from '../../utils/voltar.js';
+import { AvisoAvaria, TermoAvaria } from '../agendamentos/TermoAvaria.jsx';
 import { DepoisDesta, EscolherVeiculo, ProximoEndereco, agruparPorVeiculo } from './ListaSeparar.jsx';
 
 const Cartao = ({ dados }) => <CartaoCarga carga={dados.carga} />;
@@ -158,6 +159,7 @@ export function VisaoMovimento({ tipo, token, bloqueado, onErro, onTitulo }) {
 export function VisaoSeparar({ token, bloqueado, onErro, onTitulo }) {
   const [itens, setItens] = useState(null);
   const [aberto, setAberto] = useState(null); // Guarda o veículo inteiro: quando a última etiqueta sai, ele some da lista.
+  const [termo, setTermo] = useState(null);
   const carregar = useCallback(() => listaDeSeparacao(token).then(setItens).catch(() => setItens((atual) => atual ?? [])), [token]);
   useEffect(() => { carregar(); }, [carregar]);
   const veiculos = useMemo(() => agruparPorVeiculo(itens ?? []), [itens]);
@@ -174,10 +176,12 @@ export function VisaoSeparar({ token, bloqueado, onErro, onTitulo }) {
     return `Esta etiqueta não falta para o veículo ${veiculo.placa}. Confira a lista.`;
   }), [token, veiculo]);
   if (!veiculo) return <EscolherVeiculo veiculos={itens === null ? null : veiculos} onEscolher={(codigo) => setAberto(veiculos.find((v) => v.agendamento === codigo))} />;
+  if (termo) return <section className="col-conteudo"><TermoAvaria token={token} codigo={veiculo.agendamento} lote={termo} onVoltar={() => setTermo(null)} onErro={onErro} /></section>;
+  const avisos = <AvisoAvaria lotes={veiculo.lotesAvariados} onVer={setTermo} />;
   const progresso = <Progresso feito={veiculo.separadas} total={veiculo.total} texto={`${veiculo.separadas} de ${veiculo.total} etiquetas separadas`} />;
-  if (veiculo.etiquetas.length === 0) return <section className="col-conteudo">{progresso}<p className="col-feito" role="status">Tudo separado para {veiculo.placa}.</p><button type="button" className="col-botao" onClick={() => setAberto(null)}>Escolher outro carregamento</button></section>;
+  if (veiculo.etiquetas.length === 0) return <section className="col-conteudo">{progresso}<p className="col-feito" role="status">Tudo separado para {veiculo.placa}.</p>{avisos}<button type="button" className="col-botao" onClick={() => setAberto(null)}>Escolher outro carregamento</button></section>;
   return (
     <FluxoBipagem {...fluxo} Cartao={Cartao} bloqueado={bloqueado} onErro={onErro} onFeito={carregar}
-      antes={(passo) => <>{progresso}{passo === 0 && <ProximoEndereco veiculo={veiculo} />}</>} depois={(passo) => passo === 0 && <DepoisDesta veiculo={veiculo} />} />
+      antes={(passo) => <>{progresso}{passo === 0 && <ProximoEndereco veiculo={veiculo} />}</>} depois={(passo) => passo === 0 && <>{avisos}<DepoisDesta veiculo={veiculo} /></>} />
   );
 }

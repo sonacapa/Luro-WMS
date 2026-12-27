@@ -55,7 +55,6 @@ after(async () => {
   await new Promise((resolve) => server.close(resolve));
   const ids = (await pool.query('SELECT id FROM inventory_units WHERE lpn = ANY($1)', [lpns])).rows.map((r) => r.id);
   for (const tabela of ['unit_damages', 'unit_locks', 'unit_movements', 'appointment_items']) await pool.query(`DELETE FROM ${tabela} WHERE unit_id = ANY($1)`, [ids]);
-  await pool.query('DELETE FROM damage_terms WHERE appointment_id = ANY($1)', [agendas]);
   await pool.query('DELETE FROM load_appointments WHERE id = ANY($1)', [agendas]);
   await pool.query('DELETE FROM inventory_units WHERE id = ANY($1)', [ids]);
   await pool.query('DELETE FROM app_sessions WHERE user_id IN (SELECT id FROM app_users WHERE login = ANY($1))', [logins]);
@@ -119,7 +118,7 @@ describe('avaria no armazém', () => {
     assert.equal((await mover()).body.resultado, 'ALLOW');
   });
 
-  test('avariada sai com o lote, e o carregamento só fecha depois de o terminal entregar o termo ao motorista', async () => {
+  test('avariada sai com o lote; o termo é por lote, aparece desde a separação e não trava o carregamento', async () => {
     const lote = `T${RUN}T`.slice(0, 20);
     const lpn = await unidade('T');
     const boa = await unidade('T2');
@@ -134,21 +133,18 @@ describe('avaria no armazém', () => {
     assert.equal(a.etiquetas, 2);
     agendas.push((await pool.query('SELECT id FROM load_appointments WHERE appointment_code = $1', [a.agendamento])).rows[0].id);
     const caminho = `/appointments/${a.agendamento}`;
-    const termo = async () => (await chamar(auditor, 'GET', `${caminho}/termo-avaria`)).body;
+    const termo = async (q = '') => (await chamar(auditor, 'GET', `${caminho}/termo-avaria${q}`)).body;
     const t = await termo();
-    assert.deepEqual([t.itens.length, t.itens[0].etiqueta, t.itens[0].avarias[0].motivo, t.itens[0].semTermo], [1, lpn, 'bateu na empilhadeira', true]);
-    const entregar = (corpo, quem = coletor) => chamar(quem, 'POST', `${caminho}/termo-avaria`, corpo);
-    assert.equal((await entregar({ motorista: 'João Lima', etiquetas: [lpn] })).status, 409, 'só com o veículo no terminal');
+    assert.deepEqual([t.lotes.length, t.lotes[0].lote, t.lotes[0].itens[0].etiqueta, t.lotes[0].itens[0].avarias[0].motivo], [1, lote, lpn, 'bateu na empilhadeira']);
+    assert.equal('doca' in t, false);
+    assert.equal((await termo('?lote=OUTRO')).lotes.length, 0, 'um cliente não vê a carga do outro');
+    const daLista = (await chamar(coletor, 'GET', '/collector/separacao')).body.find((x) => x.agendamento === a.agendamento);
+    assert.deepEqual(daLista.lotesAvariados, [{ lote, etiquetas: 1 }]);
+    assert.equal((await chamar(coletor, 'POST', `${caminho}/termo-avaria/impressao`, { lote })).status, 201);
+    assert.equal((await chamar(coletor, 'POST', `${caminho}/termo-avaria/impressao`, { lote: 'OUTRO' })).status, 404);
     await pool.query("UPDATE load_appointments SET status = 'CARREGANDO' WHERE appointment_code = $1", [a.agendamento]);
     for (const e of [lpn, boa]) assert.equal((await chamar(coletor, 'POST', '/collector/coleta', { agendamento: a.agendamento, lpn: e })).body.resultado, 'ALLOW');
-    const fechar = async () => (await chamar(coord, 'POST', `${caminho}/close`)).body;
-    assert.equal((await fechar()).motivo, 'TERMO_DE_AVARIA_PENDENTE');
-    assert.equal((await entregar({ motorista: ' ', etiquetas: [lpn] })).status, 400);
-    assert.equal((await entregar({ motorista: 'João Lima', etiquetas: [] })).body.code, 'TERMO_DESATUALIZADO');
-    assert.equal((await entregar({ motorista: 'João Lima', etiquetas: [lpn] }, auditor)).status, 403);
-    assert.equal((await entregar({ motorista: 'João Lima', etiquetas: [lpn] })).status, 201);
-    assert.equal((await termo()).entregas[0].motorista, 'João Lima');
-    assert.equal((await fechar()).resultado, 'ALLOW');
+    assert.equal((await chamar(coord, 'POST', `${caminho}/close`)).body.resultado, 'ALLOW');
     assert.equal((await ler(lpn)).status, 'EXPEDIDA');
   });
 

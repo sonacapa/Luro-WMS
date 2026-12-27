@@ -1,13 +1,13 @@
 /* Termo de avaria: folha A4 que o motorista assina */
 .termo { display: grid; gap: 16px; }
 .termo__acoes { display: flex; flex-wrap: wrap; gap: 10px; }
-.termo__ok { margin: 0; padding: 14px 18px; border-radius: 12px; background: #e6f4ec; color: #1d5637; font-weight: 600; }
-.termo__entrega { display: grid; gap: 12px; justify-items: start; }
-.termo__entrega h2, .termo__entrega p { margin: 0; }
-.termo__entrega .usr-field { width: min(100%, 420px); }
 .termo__folha { display: grid; gap: 18px; width: 100%; max-width: 820px; padding: 28px; border: 1px solid var(--border); border-radius: 14px; background: #fff; }
 .termo__folha header { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
-.termo__folha header img { height: 40px; }
+.termo__folha header { justify-content: space-between; }
+.termo__folha header > span { display: grid; align-items: end; justify-items: center; width: 240px; height: 84px; padding: 8px; border: 1px dashed #a9a4ba; border-radius: 8px; color: var(--muted); font-size: 0.75rem; }
+.termo__aviso { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: 12px; background: #fcf2d8; color: #5a350a; }
+.termo__aviso p { flex: 1 1 200px; margin: 0; }
+.termo__aviso .usr-btn { min-height: 48px; }
 .termo__folha h1 { margin: 0; font-size: 1.35rem; font-weight: 600; }
 .termo__folha p { margin: 0; overflow-wrap: anywhere; }
 .termo__folha header p, .termo__folha dt { color: var(--muted); font-size: 0.875rem; }
@@ -20,13 +20,17 @@
 .termo__assinaturas { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 32px; padding-top: 18px; border-top: 1px solid var(--border); }
 .termo__assinaturas div { display: grid; gap: 14px; }
 .termo__assinaturas span { margin-top: 44px; padding-top: 6px; border-top: 1px solid #26233f; font-size: 0.875rem; }
+/* Margem da página zero: o navegador não escreve o endereço do sistema no papel. A folha traz a margem dela. */
+@page termo { size: A4; margin: 0; }
 @media print {
-  .cab, .termo__acoes, .termo__entrega, .termo__ok { display: none !important; }
-  .termo__folha { max-width: none; padding: 0; border: 0; font-size: 11pt; }
+  .cab, .termo__acoes, .col-topo { display: none !important; }
+  .termo { display: block; }
+  .termo__folha { page: termo; max-width: none; padding: 1.4cm; border: 0; border-radius: 0; font-size: 11pt; box-decoration-break: clone; break-after: page; }
+  .termo__folha:last-child { break-after: auto; }
   .termo__carga, .termo__avaria, .termo__assinaturas { break-inside: avoid; }
 }
 .termo__declaracao { display: grid; gap: 6px; }
 .termo__folha h2 { margin: 0; font-size: 1.05rem; font-weight: 600; }
 @media print { .termo__declaracao { break-after: avoid; } }
-@media print { html, body { background: #fff !important; } .usr-page:has(.termo) { padding: 0; background: #fff; } }
+@media print { html, body { background: #fff !important; } .usr-page:has(.termo), .col-conteudo:has(.termo) { max-width: none; margin: 0; padding: 0; background: #fff; } }
 @media (max-width: 640px) { .termo__folha { padding: 18px; } .termo__folha dl { grid-template-columns: 1fr 1fr; } }

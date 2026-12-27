@@ -5,7 +5,7 @@ import { inTransaction } from '../layout/service.js';
 import { OCUPA_POSICAO_SQL, REGIMES_ALFANDEGADOS, auditar } from '../coletor/service.js';
 import { AGENDA_ATIVA_SQL } from '../coletor/agendaAtiva.js';
 import { lotePendente } from '../desova/pendencias.js';
-import { AVARIADA_SQL, SEM_TERMO_SQL, TRAVADA_PARA_SAIR_SQL, avariadasSemTermo } from '../estoque/saidaAvariada.js';
+import { AVARIADA_SQL, TRAVADA_PARA_SAIR_SQL } from '../estoque/saidaAvariada.js';
 import { LIBERADO_PELA_ADUANA_SQL, impedimentoAduaneiro } from '../aduana/service.js';
 
 const PLACA_PATTERN = /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/;
@@ -158,8 +158,7 @@ export async function listarAgendamentos() {
             la.arrived_at AS chegada, la.loading_started_at AS inicio, la.loading_finished_at AS fim,
             COUNT(ai.id)::int AS etiquetas, SUM(u.volumes)::float AS volumes, COUNT(DISTINCT u.lote_codigo)::int AS lotes,
             COUNT(ai.id) FILTER (WHERE ai.picked_qty >= ai.expected_qty)::int AS coletadas,
-            COUNT(ai.id) FILTER (WHERE ${TRAVADA_PARA_SAIR_SQL})::int AS travadas, COUNT(ai.id) FILTER (WHERE ${AVARIADA_SQL})::int AS avariadas,
-            COUNT(ai.id) FILTER (WHERE ${AVARIADA_SQL} AND ${SEM_TERMO_SQL})::int AS "semTermo"
+            COUNT(ai.id) FILTER (WHERE ${TRAVADA_PARA_SAIR_SQL})::int AS travadas, COUNT(ai.id) FILTER (WHERE ${AVARIADA_SQL})::int AS avariadas
      FROM load_appointments la
      LEFT JOIN appointment_items ai ON ai.appointment_id = la.id
      LEFT JOIN inventory_units u ON u.id = ai.unit_id
@@ -292,10 +291,6 @@ export function fecharAgendamento(codigo, ator) {
     }
     if (pendentes > 0) {
       return { agendamento: codigo, resultado: 'DENY', motivo: 'ETIQUETAS_PENDENTES', mensagem: `Faltam ${pendentes} etiqueta(s) para carregar.` };
-    }
-    const semTermo = await avariadasSemTermo(client, a.id);
-    if (semTermo.length > 0) {
-      return { agendamento: codigo, resultado: 'DENY', motivo: 'TERMO_DE_AVARIA_PENDENTE', mensagem: `Falta entregar o termo de avaria ao motorista. Carga avariada: ${semTermo.join(', ')}.` };
     }
     await client.query(
       "UPDATE load_appointments SET status = 'FINALIZADO', loading_finished_at = COALESCE(loading_finished_at, NOW()), updated_at = NOW() WHERE id = $1",

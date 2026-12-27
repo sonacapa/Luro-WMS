@@ -11,8 +11,8 @@ const HORA_MS = 3_600_000;
 
 export function agruparPorVeiculo(itens) {
   const veiculos = new Map();
-  for (const { agendamento, placa, doca, agendadoPara, transportadora, total, ...etiqueta } of itens) {
-    if (!veiculos.has(agendamento)) veiculos.set(agendamento, { agendamento, placa, doca, agendadoPara, transportadora, total, etiquetas: [] });
+  for (const { agendamento, placa, doca, agendadoPara, transportadora, total, lotesAvariados = [], ...etiqueta } of itens) {
+    if (!veiculos.has(agendamento)) veiculos.set(agendamento, { agendamento, placa, doca, agendadoPara, transportadora, total, lotesAvariados, etiquetas: [] });
     veiculos.get(agendamento).etiquetas.push(etiqueta);
   }
   return [...veiculos.values()].map((v) => ({ ...v, separadas: Math.max(v.total - v.etiquetas.length, 0) }));

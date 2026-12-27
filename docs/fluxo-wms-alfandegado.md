@@ -134,6 +134,6 @@ Regime, documento, situação e trava são coisas separadas.
 
 O cliente agenda o lote inteiro. Se uma etiqueta do lote está travada, sem conferência ou em outro carregamento, o lote não pode ser escolhido e a tela diz quantas e por quê. O que já saiu não conta. O total de volumes do lote aparece no mapa, no coletor, no rastreio, na situação da carga e no agendamento.
 
-## Carga avariada sai com o termo de avaria de origem (V044)
+## Carga avariada sai com o termo de avaria de origem
 
-O terminal entrega o termo ao motorista para o cliente saber que a avaria veio no contêiner e foi identificada na desova, não na armazenagem nem no transporte. A avariada com registro completo (tipo, motivo, peso, medidas e foto) sai junto com o lote. O carregamento só fecha depois de o terminal registrar a entrega. Avaria identificada no armazém não é de origem: aparece numa parte separada do termo, com essa informação. Avaria nova depois da entrega pede outro termo.
+Quem emite é o terminal: o termo não leva o nome do sistema. Ele vai com o motorista para o cliente saber que a avaria veio no contêiner e foi identificada na desova, não na armazenagem nem no transporte. A avariada com registro completo sai junto com o lote. Na separação e no carregamento aparece só um alerta no lote, com a opção de ver e imprimir; nada é impedido. É uma folha por lote, porque cada cliente recebe só o que é dele. Avaria identificada no armazém não é de origem e aparece numa parte separada do termo.

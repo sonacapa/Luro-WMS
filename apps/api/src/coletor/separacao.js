@@ -45,7 +45,12 @@ export async function listaDeSeparacao() {
      LIMIT $1`,
     [LIMITE_LISTA],
   );
-  return rows;
+  // Lotes com avaria de cada carregamento, mesmo que a etiqueta avariada já esteja separada: é quando se imprime o termo.
+  const { rows: avarias } = await pool.query(
+    `SELECT la.appointment_code AS agendamento, u.lote_codigo AS lote, COUNT(*)::int AS etiquetas
+     FROM load_appointments la JOIN appointment_items ai ON ai.appointment_id = la.id JOIN inventory_units u ON u.id = ai.unit_id
+     WHERE la.appointment_code = ANY($1) AND ${AVARIADA_SQL} GROUP BY 1, 2 ORDER BY 2`, [[...new Set(rows.map((x) => x.agendamento))]]);
+  return rows.map((x) => ({ ...x, lotesAvariados: avarias.filter((a) => a.agendamento === x.agendamento).map(({ lote, etiquetas }) => ({ lote, etiquetas })) }));
 }
 
 async function temAgendamentoAtivo(client, unidadeId) {
