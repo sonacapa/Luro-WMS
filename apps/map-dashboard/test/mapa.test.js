@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { lugarEmLinha, montarCorredores, nomeDaRua, procurar, resumoDoMapa, situacaoDaColuna, situacaoDe, slotDaColuna } from '../src/utils/mapa.js';
+import { lugarEmLinha, mesmoLote, montarCorredores, nomeDaRua, procurar, resumoDoMapa, situacaoDaColuna, situacaoDe, slotDaColuna } from '../src/utils/mapa.js';
 
 const slot = (rua, rack, nivel, posicao, extra = {}) => ({ zona: 'Z', rua, rack, nivel, posicao, endereco: `${rua}-${rack}-N0${nivel}-P0${posicao}`, codigoCurto: `${rack}-0${posicao}0${nivel}`, lpn: null, regime: null, agendamento: null, bloqueada: false, lote: null, placa: null, ...extra });
 const DADOS = [
@@ -32,3 +32,13 @@ test('procura: código exato vem antes de quem só começa igual', () => {
   assert.equal(procurar(DADOS, 'L').length, 0);
 });
 test('ocupação', () => assert.deepEqual(resumoDoMapa(DADOS), { total: 6, ocupadas: 5, porcento: 83 }));
+
+test('avariada aparece antes de retida', () => {
+  assert.equal(situacaoDe({ lpn: 'L1', bloqueada: true, avariada: true }), 'avariada');
+});
+test('acha as outras posições do mesmo lote, inclusive em posição com mais de uma etiqueta', () => {
+  const s = [{ endereco: 'B1', lpn: 'L1', lote: 'X' }, { endereco: 'B3', lpn: 'L2', lote: 'Y', cargas: [{ lote: 'Y' }, { lote: 'X' }] }, { endereco: 'B4', lpn: 'L3', lote: 'Z' }, { endereco: 'B5', lpn: null, lote: null }, { endereco: 'B6', lpn: 'L6', lote: null }];
+  assert.deepEqual(mesmoLote(s, s[0]).map((x) => x.endereco), ['B3']);
+  assert.deepEqual(mesmoLote(s, s[4]), []);
+  assert.deepEqual(mesmoLote(s, null), []);
+});

@@ -71,7 +71,7 @@ const LOTES_SQL = `
   LEFT JOIN devanning_lots l ON l.id = u.devanning_lot_id
   LEFT JOIN devanning_sessions s ON s.id = l.session_id
   LEFT JOIN lot_customs c ON c.lote_codigo = u.lote_codigo
-  WHERE u.lote_codigo IS NOT NULL AND u.status NOT IN ('EXPEDIDA', 'CANCELADA') AND ($1::text IS NULL OR u.lote_codigo = $1)
+  WHERE u.lote_codigo IS NOT NULL AND u.status NOT IN ('EXPEDIDA', 'CANCELADA') AND ($1::text[] IS NULL OR u.lote_codigo = ANY($1))
     AND (u.customs_regime <> 'NACIONAL' OR c.lote_codigo IS NOT NULL)
   GROUP BY u.lote_codigo, c.lote_codigo`;
 
@@ -89,6 +89,13 @@ export async function listarSituacoes(agora = new Date()) {
   return rows.map((l) => comCalculo(l, agora)).sort((a, b) => (a.prazo?.dias === b.prazo?.dias ? a.lote.localeCompare(b.lote) : porPrazo(a, b)));
 }
 
+// Só os lotes pedidos. Carga nacional sem situação informada não vem.
+export async function situacoesDosLotes(lotes, agora = new Date()) {
+  if (lotes.length === 0) return [];
+  const { rows } = await pool.query(LOTES_SQL, [lotes]);
+  return rows.map((l) => comCalculo(l, agora));
+}
+
 export async function salvarSituacao(lote, d, ator) {
   await inTransaction(ator, async (client) => {
     const { rowCount } = await client.query("SELECT 1 FROM inventory_units WHERE lote_codigo = $1 AND status NOT IN ('EXPEDIDA', 'CANCELADA') LIMIT 1", [lote]);
@@ -103,7 +110,7 @@ export async function salvarSituacao(lote, d, ator) {
     );
     await auditar(client, 'lot_customs', lote, 'SITUACAO_ADUANEIRA', ator, null, { lote, antes: antes ?? null, ...d });
   });
-  const { rows } = await pool.query(LOTES_SQL, [lote]);
+  const { rows } = await pool.query(LOTES_SQL, [[lote]]);
   return comCalculo(rows[0], new Date());
 }
 

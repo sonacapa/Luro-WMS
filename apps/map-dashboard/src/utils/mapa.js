@@ -1,7 +1,8 @@
 // Mapa do armazém em corredores: transforma as posições do banco no desenho em 2D e 3D. Funções puras.
 
-// Situação que a cor mostra. A ordem é a de importância: retida impede a saída, agendada já tem veículo.
+// Situação que a cor mostra. A ordem é a de importância: avariada também está travada, retida impede a saída, agendada já tem veículo.
 export const SITUACOES = {
+  avariada: { nome: 'Avariada', plural: 'Avariadas', cor: '#5c5870', texto: '#ffffff', topo: '#8a869c', lado: '#454156', tom: 'erro' },
   retida: { nome: 'Retida', plural: 'Retidas', cor: '#c4685c', topo: '#dd968d', lado: '#a34d42', tom: 'erro' },
   agendada: { nome: 'Agendada', plural: 'Agendadas', cor: '#8fb1dd', topo: '#bcd2ee', lado: '#7194c4', tom: 'andamento' },
   dta: { nome: 'DTA', plural: 'DTA', cor: '#e6bd62', topo: '#f3d899', lado: '#c79c40', tom: 'aviso' },
@@ -10,10 +11,11 @@ export const SITUACOES = {
 };
 const ORDEM = Object.keys(SITUACOES);
 export const NOME_REGIME = { DTA: 'DTA', IMPORTACAO: 'Importação', NACIONAL: 'Nacional', ENTREPOSTO: 'Entreposto', TRANSBORDO: 'Transbordo' };
-export const FILTROS = ['agendada', 'dta', 'retida'];
+export const FILTROS = ['agendada', 'dta', 'retida', 'avariada'];
 
 export function situacaoDe(slot) {
   if (!slot || slot.lpn === null) return 'livre';
+  if (slot.avariada) return 'avariada';
   if (slot.bloqueada || slot.statusAgendamento === 'RETIDO_BLOQUEIO') return 'retida';
   if (slot.agendamento) return 'agendada';
   return slot.regime === 'DTA' ? 'dta' : 'ocupada';
@@ -85,6 +87,13 @@ export function procurar(slots, termo) {
   const campos = (s) => [s.lpn, s.lote, s.placa, s.endereco, s.codigoCurto, ...(s.cargas ?? []).flatMap((c) => [c.lpn, c.lote])].map(limpar);
   const exatos = slots.filter((s) => campos(s).includes(t));
   return exatos.length > 0 ? exatos : slots.filter((s) => campos(s).some((c) => c.startsWith(t)));
+}
+
+// Outras posições do mapa com carga dos mesmos lotes da posição escolhida.
+export function mesmoLote(slots, slot) {
+  const lotesDe = (s) => (s.cargas ?? [s]).map((c) => c.lote).filter(Boolean);
+  const lotes = new Set(slot ? lotesDe(slot) : []);
+  return lotes.size === 0 ? [] : slots.filter((s) => s.endereco !== slot.endereco && s.lpn !== null && lotesDe(s).some((l) => lotes.has(l)));
 }
 
 export function resumoDoMapa(slots) {

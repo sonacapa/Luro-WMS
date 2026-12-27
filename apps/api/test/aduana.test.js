@@ -183,3 +183,28 @@ describe('travas do terminal', () => {
     assert.equal((await chamar('ADMIN', 'POST', `/lotes/${lote}/locks/BLOQ_AVARIA/release`, { motivo: 'x', evidencia: 'y' })).status, 400);
   });
 });
+
+describe('ficha da posição no mapa', () => {
+  test('mostra situação, trava, avaria e onde está o resto do lote', async () => {
+    const lote = await novoLote('P', 3);
+    const { rows: livres } = await pool.query(`SELECT s.id, s.slot_code AS c FROM warehouse_slots s WHERE s.slot_type = 'RACK' AND s.is_active AND NOT EXISTS (SELECT 1 FROM inventory_units u WHERE u.current_slot_id = s.id) ORDER BY 2 LIMIT 2`);
+    assert.equal(livres.length, 2);
+    const { rows: u } = await pool.query('SELECT id, lpn FROM inventory_units WHERE lote_codigo = $1 ORDER BY lpn', [lote]);
+    await pool.query('UPDATE inventory_units SET current_slot_id = $2 WHERE id = $1', [u[0].id, livres[0].id]);
+    await pool.query('UPDATE inventory_units SET current_slot_id = $2 WHERE id = $1', [u[1].id, livres[1].id]);
+    await pool.query("INSERT INTO unit_damages (unit_id, slot_id, damage_type, qty, notes, weight_kg, length_cm, width_cm, height_cm, photo_jpeg, reported_by) VALUES ($1, $2, 'MOLHADA', 1, 'Caixa molhada', 10, 1, 2, 3, '\\xffd8', 'x')", [u[0].id, livres[0].id]);
+    await pool.query("INSERT INTO unit_locks (unit_id, lock_type, reason, applied_by) VALUES ($1, 'BLOQ_AVARIA', 'x', 'x')", [u[0].id]);
+    await chamar('DOCUMENTACAO', 'PUT', `/situacao-aduaneira/${lote}`, { situacao: 'EM_DESPACHO', documento: 'DI', numero: '7' });
+    const r = await chamar('OPERADOR', 'GET', `/warehouse/map/${encodeURIComponent(livres[0].c)}`);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.cargas[0].avarias[0].tipo, 'MOLHADA');
+    assert.equal(r.body.lotes[0].situacao.situacao, 'EM_DESPACHO');
+    assert.deepEqual(r.body.lotes[0].partes.map((p) => [p.endereco, p.aqui, p.onde]), [[livres[0].c, true, 'GUARDADA'], [livres[1].c, false, 'GUARDADA'], [null, false, 'SEM_POSICAO']]);
+    const mapa = (await chamar('OPERADOR', 'GET', '/warehouse/map')).body.slots;
+    assert.equal(mapa.find((s) => s.endereco === livres[0].c).avariada, true);
+    assert.equal(mapa.find((s) => s.endereco === livres[1].c).avariada, undefined);
+    assert.equal((await chamar('OPERADOR', 'GET', '/warehouse/map/NAO-EXISTE')).status, 404);
+    assert.equal((await chamar('DOCUMENTACAO', 'GET', `/warehouse/map/${encodeURIComponent(livres[0].c)}`)).status, 403);
+    await pool.query('DELETE FROM unit_damages WHERE unit_id = $1', [u[0].id]);
+  });
+});

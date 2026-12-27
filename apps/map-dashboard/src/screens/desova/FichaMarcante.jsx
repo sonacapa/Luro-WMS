@@ -11,7 +11,7 @@ export const EMBALAGENS = [
 export const NOME_EMBALAGEM = Object.fromEntries(EMBALAGENS);
 const PLURAL = { CAIXA: 'caixas', PALETE: 'paletes', CAIXA_MADEIRA: 'caixas de madeira', PALETE_MADEIRA: 'paletes de madeira', TAMBOR: 'tambores', SACO: 'sacos', FARDO: 'fardos', ENGRADADO: 'engradados', BOBINA: 'bobinas', ROLO: 'rolos' };
 export const contarEmbalagem = (n, especie) => `${n} ${n === 1 ? (NOME_EMBALAGEM[especie] ?? especie).toLowerCase() : PLURAL[especie] ?? 'volumes'}`;
-const AVARIAS = [['AMASSADA', 'Amassada'], ['MOLHADA', 'Molhada'], ['RASGADA', 'Rasgada ou rompida'], ['CONTAMINADA', 'Contaminada'], ['OUTRA', 'Outra']];
+export const AVARIAS = [['AMASSADA', 'Amassada'], ['MOLHADA', 'Molhada'], ['RASGADA', 'Rasgada ou rompida'], ['CONTAMINADA', 'Contaminada'], ['OUTRA', 'Outra']];
 const SITUACOES = [['NORMAL', 'Normal'], ['FALTA', 'Falta'], ['AVARIA', 'Avaria'], ['SOBRA', 'Sobra'], ['DIVERGENCIA', 'Divergência']];
 export const PEDIDOS = [['DESPACHANTE', 'Solicitar despachante'], ['PACKING_LIST_BL', 'Solicitar packing list ou BL']];
 export const NOME_PEDIDO = { DESPACHANTE: 'Despachante', PACKING_LIST_BL: 'Packing list ou BL' };

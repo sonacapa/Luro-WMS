@@ -3,9 +3,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, request } from '../api/client.js';
 import { Cabecalho } from '../components/Cabecalho.jsx';
 import { AvisoCentral } from '../components/Dialogo.jsx';
-import { FILTROS, NOME_REGIME, SITUACOES, celula, lugarEmLinha, lugarEmPalavras, montarCorredores, procurar, resumoDoMapa, situacaoDe } from '../utils/mapa.js';
+import { FILTROS, NOME_REGIME, SITUACOES, celula, lugarEmLinha, lugarEmPalavras, mesmoLote, montarCorredores, procurar, resumoDoMapa, situacaoDe } from '../utils/mapa.js';
 import { baixarPlanilha } from '../utils/planilha.js';
 import { EditorLayout } from './EditorLayout.jsx';
+import { CargaDaPosicao } from './mapa/CargaDaPosicao.jsx';
 import { Mapa2D } from './mapa/Mapa2D.jsx';
 import { Mapa3D } from './mapa/Mapa3D.jsx';
 import '../styles/usuarios.css';
@@ -22,7 +23,7 @@ const saida = (iso) => {
   return dia === new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) ? hora : `${dia} ${hora}`;
 };
 
-function Detalhe({ slot, corredor, lado, achados, onEscolher, onHistorico, onFechar }) {
+function Detalhe({ token, slots, doLote, slot, corredor, lado, achados, onEscolher, onHistorico, onFechar }) {
   const lugar = (s) => (corredor?.codigo === s.rua ? `${corredor.nome}, ${lugarEmPalavras(s.endereco)[1]}` : lugarEmLinha(s.endereco));
   const situacao = SITUACOES[situacaoDe(slot)];
   const dados = slot.lpn === null ? [] : [
@@ -34,28 +35,23 @@ function Detalhe({ slot, corredor, lado, achados, onEscolher, onHistorico, onFec
       <header><h2>{lugar(slot)}</h2><button type="button" onClick={onFechar}>Fechar</button></header>
       <div className="mp__selos"><span className={`selo selo--${situacao.tom}`}>{situacao.nome}</span><small>Código {slot.codigoCurto}</small></div>
       {dados.length > 0 && <dl>{dados.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
-      {slot.cargas && (
-        <div className="mp__achados"><small>O que está nesta posição</small>
-          {slot.cargas.map((c) => <button key={c.lpn} type="button" onClick={() => onHistorico(c.lpn)}>{c.lpn}, {c.lote ? `lote ${c.lote}` : 'sem lote'}{c.volumes ? `, ${numero(c.volumes)} ${c.volumes === 1 ? 'volume' : 'volumes'}` : ''}</button>)}
-        </div>
-      )}
+      {slot.lpn !== null && <CargaDaPosicao key={slot.endereco} token={token} endereco={slot.endereco} slots={slots} lugar={lugar} onEscolher={onEscolher} onHistorico={onHistorico} />}
       {lado?.niveis > 1 && (
         <div className="mp__niveis" role="group" aria-label="Outros níveis desta posição">
           <small>Níveis desta posição</small>
           <div>
             {Array.from({ length: lado.niveis }, (_, i) => {
               const s = celula(lado, i + 1, slot.posicao);
-              return s && <button key={i} type="button" aria-pressed={s.nivel === slot.nivel} aria-label={`Nível ${s.nivel}, ${SITUACOES[situacaoDe(s)].nome}`} style={{ '--cor': SITUACOES[situacaoDe(s)].cor }} onClick={() => onEscolher(s)}>{s.nivel}</button>;
+              return s && <button key={i} type="button" aria-pressed={s.nivel === slot.nivel} aria-label={`Nível ${s.nivel}, ${SITUACOES[situacaoDe(s)].nome}`} style={{ '--cor': SITUACOES[situacaoDe(s)].cor, color: SITUACOES[situacaoDe(s)].texto }} onClick={() => onEscolher(s)}>{s.nivel}</button>;
             })}
           </div>
         </div>
       )}
-      {achados.length > 1 && (
+      {achados.length > 1 && achados.some((s) => s !== slot && !doLote.includes(s)) && (
         <div className="mp__achados"><small>{achados.length} posições encontradas</small>
           {achados.slice(0, MAX_ACHADOS).map((s) => <button key={s.endereco} type="button" aria-pressed={s.endereco === slot.endereco} onClick={() => onEscolher(s)}>{lugar(s)}</button>)}
         </div>
       )}
-      {slot.lpn && !slot.cargas && <button type="button" className="usr-btn usr-btn--secundario" onClick={() => onHistorico(slot.lpn)}>Ver histórico</button>}
     </section>
   );
 }
@@ -93,6 +89,8 @@ export function MapaScreen({ session, onAbrir, onSessionExpired }) {
   const todos = useMemo(() => montarCorredores(slots ?? [], nomes), [slots, nomes]);
   const corredores = useMemo(() => (rua ? todos.filter((c) => c.codigo === rua) : todos), [todos, rua]);
   const niveis = Math.max(0, ...todos.flatMap((c) => c.lados.map((l) => l.niveis)));
+  const doLote = useMemo(() => mesmoLote(slots ?? [], escolhido), [slots, escolhido]);
+  const marcados = useMemo(() => [...achados, ...doLote], [achados, doLote]);
   const r = resumoDoMapa(slots ?? []);
   const noNivel = nivel ? Number(nivel) : null;
   const corredorDele = todos.find((c) => c.codigo === (escolhido?.rua ?? escolhido?.zona));
@@ -157,17 +155,17 @@ export function MapaScreen({ session, onAbrir, onSessionExpired }) {
             {slots === null && falhou && <p className="mp__aviso">Não foi possível carregar o mapa. <button type="button" className="usr-btn usr-btn--secundario" onClick={carregar}>Tentar de novo</button></p>}
             {slots !== null && todos.length === 0 && <p className="mp__aviso">O armazém ainda não tem prateleiras. O administrador monta em Editar layout.</p>}
             {todos.length > 0 && (em3d
-              ? <Mapa3D corredores={corredores} nivel={noNivel} filtro={filtro} atual={rua || (escolhido?.rua ?? '')} escolhido={escolhido} foco={foco} onEscolher={escolher} />
-              : <Mapa2D corredores={corredores} nivel={noNivel} filtro={filtro} escolhido={escolhido} foco={foco} achados={achados} onEscolher={escolher} />)}
+              ? <Mapa3D corredores={corredores} nivel={noNivel} filtro={filtro} atual={rua || (escolhido?.rua ?? '')} escolhido={escolhido} doLote={doLote} foco={foco} onEscolher={escolher} />
+              : <Mapa2D corredores={corredores} nivel={noNivel} filtro={filtro} escolhido={escolhido} foco={foco} achados={marcados} onEscolher={escolher} />)}
             {todos.length > 0 && (
               <div className="mp__legenda">
-                {['livre', 'ocupada', 'agendada', 'dta', 'retida'].map((s) => <span key={s}><i style={{ background: SITUACOES[s].cor }} aria-hidden="true" />{SITUACOES[s].nome}</span>)}
+                {['livre', 'ocupada', 'agendada', 'dta', 'retida', 'avariada'].map((s) => <span key={s}><i style={{ background: SITUACOES[s].cor }} aria-hidden="true" />{SITUACOES[s].nome}</span>)}
                 {em3d ? <small>Arraste para girar.</small> : <small>{nivel ? 'Toque numa posição para ver a carga.' : 'Cada quadro junta os níveis. Toque para ver a carga.'}</small>}
                 <button type="button" className="mp__sair" onClick={() => document.exitFullscreen()}>Sair da tela cheia</button>
               </div>
             )}
           </section>
-          {escolhido && <Detalhe slot={escolhido} corredor={corredorDele} lado={lado} achados={achados} onEscolher={escolher} onFechar={() => setEscolhido(null)} onHistorico={(lpn) => onAbrir('rastreio', lpn)} />}
+          {escolhido && <Detalhe token={session.token} doLote={doLote} slots={slots ?? []} slot={escolhido} corredor={corredorDele} lado={lado} achados={achados} onEscolher={escolher} onFechar={() => setEscolhido(null)} onHistorico={(lpn) => onAbrir('rastreio', lpn)} />}
         </div>
       </main>
       <AvisoCentral texto={erro} onFechar={() => setErro('')} />

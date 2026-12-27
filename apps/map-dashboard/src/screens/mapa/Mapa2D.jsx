@@ -203,7 +203,7 @@ export function Mapa2D({ corredores, nivel = null, filtro = null, escolhido = nu
                     const situacao = situacaoDaColuna(i.lado, n + 1, nivel);
                     return <rect key={n} data-l={l} data-p={n + 1} x={esquerda(n + 1)} y={i.y * fatorY} width={larguraCelula} height={alturaCelula} rx={passo > 12 ? 2 : 1.2} fill={SITUACOES[situacao].cor} opacity={filtro && filtro !== situacao ? 0.16 : 1} />;
                   })}
-                  {passo >= PASSO_NUMERO && Array.from({ length: i.lado.posicoes }, (_, n) => <text key={n} className="mp2__numero" x={esquerda(n + 1) + larguraCelula / 2} y={i.y * fatorY + alturaCelula / 2 + 4} textAnchor="middle" aria-hidden="true">{String(n + 1).padStart(2, '0')}</text>)}
+                  {passo >= PASSO_NUMERO && Array.from({ length: i.lado.posicoes }, (_, n) => <text key={n} className="mp2__numero" x={esquerda(n + 1) + larguraCelula / 2} y={i.y * fatorY + alturaCelula / 2 + 4} textAnchor="middle" aria-hidden="true" style={{ fill: SITUACOES[situacaoDaColuna(i.lado, n + 1, nivel)].texto }}>{String(n + 1).padStart(2, '0')}</text>)}
                 </g>
               )))}
             {itens.map((i, l) => i.tipo === 'lado' && [...i.lado.celulas.values()].filter((s) => marcados.has(s.endereco)).map((s) => contorno(`${l}-${s.endereco}`, 'mp2__achado', s.posicao, i.y * fatorY, 1)))}

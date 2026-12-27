@@ -2,7 +2,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SITUACOES, situacaoDe } from '../../utils/mapa.js';
 
-export function Mapa3D({ corredores, nivel = null, filtro = null, atual = '', escolhido = null, foco = 0, onEscolher, onCorredor }) {
+const NENHUM = [];
+export function Mapa3D({ corredores, nivel = null, filtro = null, atual = '', escolhido = null, doLote = NENHUM, foco = 0, onEscolher, onCorredor }) {
   const caixa = useRef(null);
   const cena = useRef(null);
   const escolher = useRef(onEscolher);
@@ -34,6 +35,8 @@ export function Mapa3D({ corredores, nivel = null, filtro = null, atual = '', es
     cena.current.marcar(escolhido?.endereco, pedido.current !== agora);
     pedido.current = agora;
   }, [pronta, corredores, nivel, String(atual), escolhido?.endereco, foco]);
+
+  useEffect(() => { if (pronta) cena.current.marcarLote(doLote.map((s) => s.endereco)); }, [pronta, corredores, nivel, String(atual), doLote]);
 
   if (falhou === 'arquivo') return <p className="mp__aviso">O 3D não abriu. A internet falhou ou o sistema foi atualizado. <button type="button" className="usr-btn usr-btn--secundario" onClick={() => window.location.reload()}>Recarregar a página</button></p>;
   if (falhou) return <p className="mp__aviso">Este aparelho não consegue mostrar o mapa em 3D. Use o mapa em 2D, com as mesmas informações.</p>;

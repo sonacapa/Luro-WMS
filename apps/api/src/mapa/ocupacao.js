@@ -27,7 +27,8 @@ const OCUPACAO_SQL = `
          u.total_volumes AS volumes,
          COALESCE(u.etiquetas, 0) AS etiquetas,
          la.status AS status_agendamento,
-         COALESCE(u.alguma_bloqueada, FALSE) AS bloqueada
+         COALESCE(u.alguma_bloqueada, FALSE) AS bloqueada,
+         EXISTS (SELECT 1 FROM unit_locks k WHERE k.unit_id = ANY(u.ids) AND k.is_active AND k.lock_type = 'BLOQ_AVARIA') AS avariada
   FROM warehouse_slots s
   JOIN warehouse_zones z ON z.id = s.zone_id
   LEFT JOIN warehouse_racks r ON r.id = s.rack_id
@@ -80,6 +81,7 @@ export async function listarOcupacao() {
       volumes: row.volumes === null ? null : Number(row.volumes),
       statusAgendamento: row.status_agendamento,
       bloqueada: row.bloqueada,
+      ...(row.avariada ? { avariada: true } : {}),
     })),
   };
 }

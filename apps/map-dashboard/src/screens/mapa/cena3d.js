@@ -151,7 +151,7 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
     conteudo = new Group(); cargas = []; rotulos = []; lugares = new Map(); blocos = []; marca = null;
     const maior = Math.max(1, ...corredores.flatMap((c) => c.lados.map((l) => l.posicoes)));
     const vao = Math.min(VAO_MAX, COMPRIMENTO / maior);
-    const porSituacao = { retida: [], agendada: [], dta: [], ocupada: [] };
+    const porSituacao = { avariada: [], retida: [], agendada: [], dta: [], ocupada: [] };
     const frente = []; const fundo = []; const ruas = [];
     let z = 0; let topo = 0;
     corredores.forEach((c) => {
@@ -216,6 +216,24 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
     pedir();
   }
 
+  // Moldura com largura própria: linha simples some de longe.
+  function moldura({ centro: c, medida: m }, cor, e) {
+    const [x0, x1, y0, y1, zf] = [c.x - m.x / 2 - 0.04, c.x + m.x / 2 + 0.04, c.y - m.y / 2 - 0.04, c.y + m.y / 2 + 0.06, c.z + m.z / 2 + 0.12];
+    const faces = [[x0 - e, x1 + e, y1, y1 + e], [x0 - e, x1 + e, y0 - e, y0], [x0 - e, x0, y0, y1], [x1, x1 + e, y0, y1]];
+    const pontos = faces.flatMap(([a, b, d, f]) => [a, d, zf, b, d, zf, b, f, zf, a, d, zf, b, f, zf, a, f, zf]);
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(pontos), 3));
+    return { malha: new Mesh(g, new MeshBasicMaterial({ color: cor, side: DoubleSide })), ponta: new Vector3(c.x, y1 + e, zf) };
+  }
+  // As outras posições do mesmo lote, com a moldura lilás do mapa em 2D.
+  let doLote = [];
+  function marcarLote(enderecos) {
+    for (const m of doLote) { conteudo.remove(m); m.geometry.dispose(); m.material.dispose(); }
+    doLote = enderecos.map((e) => lugares.get(e)).filter(Boolean).map((l) => moldura(l, '#5b4f94', 0.13).malha);
+    if (doLote.length > 0) conteudo.add(...doLote);
+    pedir();
+  }
+
   let contorno = null;
   // `levar`: a câmera vai até a posição, se ela estiver fora da vista.
   function marcar(endereco, levar) {
@@ -223,18 +241,11 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
     const lugar = lugares.get(endereco);
     marca = null;
     if (lugar) {
-      const { centro: c, medida: m } = lugar;
-      const [x0, x1, y0, y1, zf] = [c.x - m.x / 2 - 0.04, c.x + m.x / 2 + 0.04, c.y - m.y / 2 - 0.04, c.y + m.y / 2 + 0.06, c.z + m.z / 2 + 0.12];
-      // Moldura com largura própria: linha simples some de longe.
-      const e = 0.07;
-      contorno = new Group();
-      const faces = [[x0 - e, x1 + e, y1, y1 + e], [x0 - e, x1 + e, y0 - e, y0], [x0 - e, x0, y0, y1], [x1, x1 + e, y0, y1]];
-      const pontos = faces.flatMap(([a, b, d, f]) => [a, d, zf, b, d, zf, b, f, zf, a, d, zf, b, f, zf, a, f, zf]);
-      const g = new BufferGeometry();
-      g.setAttribute('position', new BufferAttribute(new Float32Array(pontos), 3));
-      contorno = new Mesh(g, new MeshBasicMaterial({ color: '#26233f', side: DoubleSide }));
+      const { centro: c } = lugar;
+      const feita = moldura(lugar, '#26233f', 0.07);
+      contorno = feita.malha;
       conteudo.add(contorno);
-      marca = new Vector3(c.x, y1 + e, zf);
+      marca = feita.ponta;
       // Fora da vista (a pessoa deu zoom em outro lugar): a câmera vai até ela, na mesma direção e distância.
       const p = marca.clone().project(camera);
       if (levar && mexeu && (Math.abs(p.x) > 0.94 || Math.abs(p.y) > 0.94)) {
@@ -267,7 +278,7 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
   renderer.domElement.addEventListener('pointerup', soltou);
 
   return {
-    montar, filtrar, marcar, enquadrar: () => { mexeu = false; enquadrar(); },
+    montar, filtrar, marcar, marcarLote, enquadrar: () => { mexeu = false; enquadrar(); },
     descartar() {
       cancelAnimationFrame(quadro);
       caixaDom.removeEventListener('pointerdown', doDedo, true);
