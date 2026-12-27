@@ -39,6 +39,28 @@ ABC1D23 · 3. Concluído · 120 de 120 · volumes carregados · Espera · 35 min
 
 Quando a equipe desfaz uma etapa no LuRo, a tela do motorista também volta. Se ele já tinha sido chamado, recebe um aviso para aguardar.
 
+### Como o motorista fica ligado ao agendamento, sem conta
+
+O celular do motorista faz o papel da conta. O agendamento já tem a placa; a equipe informa o celular, e o link enviado para esse número liga os três.
+
+1. A equipe cria o agendamento com a placa e o celular do motorista.
+2. O LuRo gera um link único daquele agendamento, e a equipe envia para esse número.
+3. O motorista abre o link e digita a placa. Se for a mesma do agendamento, aquele aparelho fica ligado a ele.
+4. Os avisos daquele agendamento vão só para esse aparelho.
+5. Na próxima viagem com o mesmo celular, o agendamento novo aparece sozinho, sem outro link.
+
+**Se o motorista chegar sem o link**, um cartaz com QR Code na portaria abre a página. Ele digita a placa e o celular, e a equipe confirma no LuRo antes de liberar o acesso.
+
+| Situação | O que acontece |
+| --- | --- |
+| Trocou o caminhão | A equipe muda a placa no LuRo. O motorista continua ligado e vê a placa nova |
+| Trocou o motorista | A equipe muda o celular. O aparelho antigo perde o acesso e o novo recebe o link |
+| Trocou de aparelho | A equipe envia o link de novo, e só o último aparelho fica valendo |
+| Mesma placa com dois agendamentos | Cada um tem o próprio link. Se o celular for o mesmo, ele vê os dois |
+| Alguém repassou o link | Sem a placa certa não abre, e depois de 5 erros o link trava |
+
+A placa sozinha não basta, porque qualquer pessoa lê a placa no caminhão.
+
 ## O que o motorista vê e o que não vê
 
 Ele vê só o que precisa para carregar e ir embora: horário, doca, volumes, avaria e tempos.
@@ -130,7 +152,7 @@ Sugestão: começar pela página instalada e passar para o aplicativo completo s
 
 O motorista só consulta o agendamento dele e responde “Estou indo”. Ele não altera nada da operação.
 
-- **Link:** código longo e aleatório, um por agendamento. Vence 24 horas depois do fim e para de valer se a placa mudar ou o agendamento for cancelado.
+- **Link:** código longo e aleatório, um por agendamento. Vence 24 horas depois do fim e para de valer se o celular do motorista mudar ou o agendamento for cancelado.
 - **Separação:** o endereço do motorista tem consultas próprias e limite de tentativas. Não usa o login do LuRo WMS.
 - **Dados pessoais:** guardar só nome e celular, com prazo para apagar. Não pedir CPF, CNH, foto nem localização na primeira versão. O jurídico precisa validar o prazo e o texto de privacidade.
 - **Nome do terminal:** vem do cadastro “Dados do terminal”, sem empresa fixa no código.
