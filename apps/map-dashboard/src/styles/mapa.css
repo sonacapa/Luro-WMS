@@ -116,3 +116,8 @@
 /* No 3D fica por cima: o mapa não sai do lugar no meio do clique */
 .mp__palco { position: relative; }
 .mp__solote--sobre { position: absolute; z-index: 2; top: 10px; left: 10px; max-width: calc(100% - 20px); border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+.mp__legenda .mp__cheia { border-color: #a81c13; background: #d3261b; }
+.mp__legenda .mp__vazada { border: 2px solid #d3261b; background: #fff; }
+.mp3__marca p { max-width: 232px; }
+.mp3__marca b { overflow: hidden; text-overflow: ellipsis; }
+.mp3__marca p { width: max-content; }

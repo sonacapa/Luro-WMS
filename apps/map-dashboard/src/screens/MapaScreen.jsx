@@ -95,6 +95,7 @@ export function MapaScreen({ session, onAbrir, onSessionExpired }) {
   // Lote em mais de um lugar: as outras cargas somem do desenho, e corredor, nível e destaque não valem, para o lote aparecer inteiro.
   const soLote = Boolean(escolhido) && doLote.length > 0 && !verTudo;
   const desenho = useMemo(() => (soLote ? soEstas(todos, [escolhido, ...doLote]) : corredores), [soLote, todos, corredores, escolhido, doLote]);
+  const doDesenho = soLote ? [escolhido, ...doLote] : [];
   const lotes = escolhido ? [...new Set((escolhido.cargas ?? [escolhido]).map((c) => c.lote).filter(Boolean))] : [];
   const r = resumoDoMapa(slots ?? []);
   const noNivel = nivel ? Number(nivel) : null;
@@ -166,7 +167,7 @@ export function MapaScreen({ session, onAbrir, onSessionExpired }) {
         </div>
         <div className={`mp__quadro${escolhido ? ' mp__quadro--aberto' : ''}`} ref={quadro}>
           <section className="mp__palco">
-            {soLote && <div className={`mp__solote${em3d ? ' mp__solote--sobre' : ''}`} role="status"><p>Só {lotes.length === 1 ? `o lote ${lotes[0]}` : `os lotes ${lotes.join(', ')}`}: {doLote.length + 1} posições</p><button type="button" className="usr-btn usr-btn--secundario" onClick={() => setVerTudo(true)}>Mostrar tudo</button></div>}
+            {soLote && <div className={`mp__solote${em3d ? ' mp__solote--sobre' : ''}`} role="status"><p>Só {lotes.length === 1 ? `o lote ${lotes[0]}` : `os lotes ${lotes.join(', ')}`}: {[`${doLote.length + 1} posições`, ...FILTROS.map((f) => [f, doDesenho.filter((x) => situacaoDe(x) === f).length]).filter(([, n]) => n > 0).map(([f, n]) => `${n} ${(n === 1 ? SITUACOES[f].nome : SITUACOES[f].plural).toLowerCase()}`)].join(', ')}</p><button type="button" className="usr-btn usr-btn--secundario" onClick={() => setVerTudo(true)}>Mostrar tudo</button></div>}
             {slots === null && falhou && <p className="mp__aviso">Não foi possível carregar o mapa. <button type="button" className="usr-btn usr-btn--secundario" onClick={carregar}>Tentar de novo</button></p>}
             {slots !== null && todos.length === 0 && <p className="mp__aviso">O armazém ainda não tem prateleiras. O administrador monta em Editar layout.</p>}
             {todos.length > 0 && (em3d
@@ -174,7 +175,8 @@ export function MapaScreen({ session, onAbrir, onSessionExpired }) {
               : <Mapa2D corredores={desenho} nivel={soLote ? null : noNivel} filtro={soLote ? null : filtro} escolhido={escolhido} foco={foco} achados={soLote ? doLote : marcados} onEscolher={tocarNoMapa} />)}
             {todos.length > 0 && (
               <div className="mp__legenda">
-                {[...(soLote ? [] : ['livre']), 'ocupada', 'agendada', 'dta', 'retida', 'avariada'].map((s) => <span key={s}><i style={{ background: SITUACOES[s].cor }} aria-hidden="true" />{SITUACOES[s].nome}</span>)}
+                {soLote && <><span><i className="mp__cheia" aria-hidden="true" />Escolhida</span><span><i className="mp__vazada" aria-hidden="true" />Mesmo lote</span>{em3d && <span><i style={{ background: '#e3e0ec' }} aria-hidden="true" />Outras cargas</span>}</>}
+                {['livre', 'ocupada', 'agendada', 'dta', 'retida', 'avariada'].filter((s) => !soLote || doDesenho.some((x) => situacaoDe(x) === s)).map((s) => <span key={s}><i style={{ background: SITUACOES[s].cor }} aria-hidden="true" />{SITUACOES[s].nome}</span>)}
                 {em3d ? <small>Arraste para girar.</small> : <small>{nivel ? 'Toque numa posição para ver a carga.' : 'Cada quadro junta os níveis. Toque para ver a carga.'}</small>}
                 <button type="button" className="mp__sair" onClick={() => document.exitFullscreen()}>Sair da tela cheia</button>
               </div>

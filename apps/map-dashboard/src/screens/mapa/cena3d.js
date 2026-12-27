@@ -1,7 +1,7 @@
 // Cena 3D do armazém: prateleiras em corredores, com a carga como blocos na cor da situação.
 // As medidas são de desenho, não de escala real: o corredor é encurtado para caber inteiro e dar para ler.
 import {
-  Box3, BufferAttribute, BufferGeometry, BoxGeometry, Color, DoubleSide, Group, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial,
+  Box3, BufferAttribute, BufferGeometry, BoxGeometry, Color, DoubleSide, GreaterDepth, Group, InstancedMesh, LineBasicMaterial, LineSegments, LessEqualDepth, Matrix4, Mesh, MeshBasicMaterial,
   PerspectiveCamera, PlaneGeometry, Raycaster, Scene, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -21,6 +21,11 @@ const DIRECAO = new Vector3(-0.36, 0.78, 0.72).normalize();
 const MARGEM = 0.95;
 
 const MARCA = '#d3261b'; // Carga escolhida (grossa) e o resto do lote dela (fina).
+// Só o lote escolhido em cores: o resto do armazém vira uma maquete clara, atrás dele.
+const MAQUETE = { cor: '#e3e0ec', topo: '#f3f1f8', lado: '#d3cfdf' };
+const LINHA_MAQUETE = '#cbc7d8';
+const ESCOLHIDA = { cor: '#d3261b', topo: '#e8493e', lado: '#a81c13' };
+const ENCOBERTA = 0.82; // Carga do lote atrás de outra prateleira: aparece, mas mais fraca.
 const PISO = '#f1f0f5';
 const RUA_COR = '#e7e6ed';
 const RUA_ATUAL = '#e0daf0';
@@ -28,9 +33,8 @@ const FRENTE = '#8f89a8';
 const FUNDO = '#c6c2d4';
 
 // Caixa com três tons fixos (frente, topo e lado): dá volume sem depender de luz.
-function caixa(situacao) {
+function caixa({ cor, topo, lado }) {
   const g = new BoxGeometry(1, 1, 1);
-  const { cor, topo, lado } = SITUACOES[situacao];
   const cores = [lado, lado, topo, lado, cor, lado].map((c) => new Color(c)); // +x −x +y −y +z −z
   const dados = new Float32Array(24 * 3);
   cores.forEach((c, face) => { for (let v = 0; v < 4; v += 1) c.toArray(dados, (face * 4 + v) * 3); });
@@ -63,6 +67,9 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
   controles.maxDistance = 160;
   controles.zoomToCursor = true;
   let conteudo = new Group();
+  // Só o lote escolhido em destaque: ele é pintado numa segunda camada, por cima da maquete, e aparece mesmo atrás de outra prateleira.
+  const cenaDoLote = new Scene();
+  let daFrente = conteudo;
   let cargas = [];
   let limites = null;
   let rotulos = [];
@@ -73,9 +80,50 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
   let mexeu = false;
   let sobre = null; // Carga embaixo do mouse: { slot, malha, ponta }.
 
+  // Do contorno, só as arestas de faces viradas para a câmera: as de trás apareceriam como riscos soltos nos vãos.
+  const daAresta = new Matrix4();
+  function arestasAVista(malha) {
+    const { centro, meio, arestas } = malha.userData;
+    const olho = camera.position.toArray();
+    const virada = (k, lado) => (olho[k] - centro[k]) * lado > meio[k];
+    // Espessura em pixels: o contorno é o mesmo de perto e de longe.
+    const longe = Math.hypot(...olho.map((v, k) => v - centro[k]));
+    const e = (malha.userData.pixels * 2 * longe * Math.tan((FOV * Math.PI) / 360)) / Math.max(1, caixaDom.clientHeight);
+    let n = 0;
+    for (const { a, sa, b, sb } of arestas) {
+      if (!virada(a, sa) && !virada(b, sb)) continue;
+      const tamanho = [e, e, e];
+      const lugar = [...centro];
+      const eixo = 3 - a - b;
+      tamanho[eixo] = meio[eixo] * 2 + e;
+      lugar[a] += sa * meio[a];
+      lugar[b] += sb * meio[b];
+      malha.setMatrixAt(n, daAresta.makeScale(...tamanho).setPosition(...lugar));
+      n += 1;
+    }
+    malha.count = n;
+    malha.instanceMatrix.needsUpdate = true;
+  }
+
   function desenhar() {
     quadro = 0;
+    for (const m of daFrente.children) if (m.userData.arestas) arestasAVista(m);
     renderer.render(cena, camera);
+    if (daFrente !== conteudo) {
+      // Duas passadas: primeiro o que está encoberto, mais fraco, e depois o que está à vista.
+      const passada = (encoberta) => {
+        for (const m of daFrente.children) {
+          m.material.depthFunc = encoberta ? GreaterDepth : LessEqualDepth;
+          m.material.depthWrite = !encoberta;
+          m.material.opacity = encoberta && !m.userData.arestas ? ENCOBERTA : 1;
+        }
+        renderer.render(cenaDoLote, camera);
+      };
+      renderer.autoClear = false;
+      passada(true);
+      passada(false);
+      renderer.autoClear = true;
+    }
     const { width, height } = renderer.domElement.getBoundingClientRect();
     const naTela = (v) => { const p = v.clone().project(camera); return { x: ((p.x + 1) / 2) * width, y: ((1 - p.y) / 2) * height }; };
     // Com muitos corredores em tela pequena, os nomes que cairiam um em cima do outro não aparecem. O destacado sempre aparece.
@@ -143,7 +191,8 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
 
   function limpar() {
     cena.remove(conteudo);
-    conteudo.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+    cenaDoLote.remove(daFrente);
+    for (const g of new Set([conteudo, daFrente])) g.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); if (o.isInstancedMesh) o.dispose(); });
   }
 
   // `nivel` nulo mostra todos os andares. `atual` é o corredor em destaque, ou a lista deles.
@@ -153,7 +202,8 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
     conteudo = new Group(); cargas = []; rotulos = []; lugares = new Map(); blocos = []; marca = null; sobre = null;
     const maior = Math.max(1, ...corredores.flatMap((c) => c.lados.map((l) => l.posicoes)));
     const vao = Math.min(VAO_MAX, COMPRIMENTO / maior);
-    const porSituacao = { avariada: [], retida: [], agendada: [], dta: [], ocupada: [] };
+    const soLote = corredores.some((c) => c.lados.some((l) => [...l.celulas.values()].some((s) => s.foraDoLote)));
+    const porSituacao = { fundo: [], avariada: [], retida: [], agendada: [], dta: [], ocupada: [] };
     const frente = []; const fundo = []; const ruas = [];
     let z = 0; let topo = 0;
     corredores.forEach((c) => {
@@ -173,8 +223,8 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
           const desvio = (s.posicao % POSICOES_POR_VAO === 1 ? 1 : -1) * folga * 0.5;
           const centro = new Vector3((s.posicao - 0.5) * vao + desvio, (s.nivel - 1) * NIVEL + 0.04 + (NIVEL * CARGA_ALTURA) / 2, (perto + longe) / 2);
           const medida = new Vector3(vao - folga * 2, NIVEL * CARGA_ALTURA, PROFUNDIDADE - 0.16);
-          lugares.set(s.endereco, { centro, medida });
-          const situacao = situacaoDe(s);
+          if (!nivel || s.nivel === nivel) lugares.set(s.endereco, { centro, medida, slot: s });
+          const situacao = s.temCarga ? 'fundo' : situacaoDe(s);
           if (situacao !== 'livre' && (!nivel || s.nivel === nivel)) porSituacao[situacao].push({ slot: s, centro, medida });
         }
         z += PROFUNDIDADE;
@@ -189,18 +239,22 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
     const antes = JSON.stringify(limites);
     const largura = maior * vao;
     limites = { x0: -1.4, x1: largura + 0.4, z0: -z, z1: 0.4, topo: topo + 1 };
-    conteudo.add(plano(-1.4, largura + 1.4, -z - 0.8, 1.4, 0, PISO), ...ruas, linhas(fundo, FUNDO), linhas(frente, FRENTE));
+    conteudo.add(plano(-1.4, largura + 1.4, -z - 0.8, 1.4, 0, PISO), ...ruas, linhas(fundo, soLote ? LINHA_MAQUETE : FUNDO), linhas(frente, soLote ? LINHA_MAQUETE : FRENTE));
+    daFrente = soLote ? new Group() : conteudo;
     const matriz = new Matrix4();
     for (const [situacao, itens] of Object.entries(porSituacao)) {
       if (itens.length === 0) continue;
-      const malha = new InstancedMesh(caixa(situacao), new MeshBasicMaterial({ vertexColors: true }), itens.length);
+      const malha = new InstancedMesh(caixa(situacao === 'fundo' ? MAQUETE : SITUACOES[situacao]), new MeshBasicMaterial({ vertexColors: true }), itens.length);
       itens.forEach(({ centro, medida }, i) => malha.setMatrixAt(i, matriz.makeScale(medida.x, medida.y, medida.z).setPosition(centro)));
       malha.userData = { situacao, itens };
       malha.computeBoundingSphere();
+      if (situacao === 'fundo') { conteudo.add(malha); continue; }
+      malha.material.transparent = soLote;
       cargas.push(malha);
-      conteudo.add(malha);
+      daFrente.add(malha);
     }
     cena.add(conteudo);
+    if (soLote) cenaDoLote.add(daFrente);
     // Só o destaque mudou: a câmera fica onde a pessoa deixou.
     if (mexeu && antes === JSON.stringify(limites)) { pedir(); return; }
     mexeu = false;
@@ -210,7 +264,8 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
   function filtrar(filtro) {
     for (const m of cargas) {
       const apagar = Boolean(filtro) && m.userData.situacao !== filtro;
-      m.material.transparent = apagar;
+      m.userData.apagada = apagar;
+      m.material.transparent = apagar || daFrente !== conteudo;
       m.material.opacity = apagar ? APAGADA : 1;
       m.material.depthWrite = !apagar;
       m.material.needsUpdate = true;
@@ -219,50 +274,63 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
   }
 
   // Contorno nas 12 arestas da carga, um pouco para fora: aparece de qualquer lado que a pessoa olhe. Linha simples some de longe.
-  function moldura({ centro: c, medida: m }, cor, e) {
+  function moldura({ centro: c, medida: m }, cor, pixels) {
     const meio = [m.x / 2 + 0.04, m.y / 2 + 0.05, m.z / 2 + 0.12];
     const malha = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: cor }), 12);
-    const matriz = new Matrix4();
-    let n = 0;
-    for (let eixo = 0; eixo < 3; eixo += 1) {
-      const [a, b] = [0, 1, 2].filter((k) => k !== eixo);
-      for (const sa of [-1, 1]) for (const sb of [-1, 1]) {
-        const tamanho = [e, e, e];
-        const lugar = [0, 0, 0];
-        tamanho[eixo] = meio[eixo] * 2 + e;
-        lugar[a] = sa * meio[a];
-        lugar[b] = sb * meio[b];
-        malha.setMatrixAt(n, matriz.makeScale(...tamanho).setPosition(c.x + lugar[0], c.y + lugar[1], c.z + lugar[2]));
-        n += 1;
-      }
-    }
-    malha.computeBoundingSphere();
-    return { malha, ponta: new Vector3(c.x, c.y + meio[1] + e / 2, c.z) };
+    const arestas = [];
+    for (const [a, b] of [[1, 2], [0, 2], [0, 1]]) for (const sa of [-1, 1]) for (const sb of [-1, 1]) arestas.push({ a, sa, b, sb });
+    malha.userData = { arestas, meio, pixels, centro: c.toArray() };
+    malha.frustumCulled = false; // As arestas mudam a cada quadro.
+    malha.renderOrder = 1;
+    malha.material.transparent = daFrente !== conteudo;
+    return { malha, ponta: new Vector3(c.x, c.y + meio[1], c.z) };
   }
-  const tirar = (m) => { conteudo.remove(m); m.geometry.dispose(); m.material.dispose(); m.dispose(); };
+  const tirar = (m) => { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.dispose?.(); };
+  // Cargas vizinhas no mesmo andar viram um trecho só, com um contorno em volta: menos riscos na tela.
+  function trechos(lista) {
+    const ordem = [...lista].sort((a, b) => (`${a.slot.rack}|${a.slot.rua}`).localeCompare(`${b.slot.rack}|${b.slot.rua}`) || a.slot.nivel - b.slot.nivel || a.slot.posicao - b.slot.posicao);
+    const saida = [];
+    let anterior = null;
+    for (const l of ordem) {
+      const caixaDela = new Box3().setFromCenterAndSize(l.centro, l.medida);
+      const junto = anterior && anterior.rack === l.slot.rack && anterior.rua === l.slot.rua && anterior.nivel === l.slot.nivel && anterior.posicao + 1 === l.slot.posicao;
+      if (junto) saida.at(-1).union(caixaDela); else saida.push(caixaDela);
+      anterior = l.slot;
+    }
+    return saida.map((c) => ({ centro: c.getCenter(new Vector3()), medida: c.getSize(new Vector3()) }));
+  }
   // As outras posições do mesmo lote, com a mesma cor da escolhida, mais fina.
   let doLote = [];
   function marcarLote(enderecos) {
     doLote.forEach(tirar);
-    doLote = enderecos.map((e) => lugares.get(e)).filter(Boolean).map((l) => moldura(l, MARCA, 0.035).malha);
-    if (doLote.length > 0) conteudo.add(...doLote);
+    doLote = trechos(enderecos.map((e) => lugares.get(e)).filter(Boolean)).map((l) => moldura(l, MARCA, 2).malha);
+    if (doLote.length > 0) daFrente.add(...doLote);
     pedir();
   }
 
   let contorno = null;
+  let pintada = null; // Bloco vermelho em cima da carga escolhida. A situação dela está na ficha e no nome.
   let fixa; // Endereço da posição escolhida.
   // `levar`: a câmera vai até a posição, se ela estiver fora da vista.
   function marcar(endereco, levar) {
     if (contorno) { tirar(contorno); contorno = null; }
+    if (pintada) { tirar(pintada); pintada = null; }
     fixa = endereco;
     if (sobre?.slot.endereco === endereco) limparSobre();
     const lugar = lugares.get(endereco);
     marca = null;
     if (lugar) {
       const { centro: c } = lugar;
-      const feita = moldura(lugar, MARCA, 0.1);
+      const feita = moldura(lugar, MARCA, 3);
       contorno = feita.malha;
-      conteudo.add(contorno);
+      daFrente.add(contorno);
+      if (lugar.slot.lpn !== null) {
+        pintada = new Mesh(caixa(ESCOLHIDA), new MeshBasicMaterial({ vertexColors: true, transparent: daFrente !== conteudo }));
+        pintada.position.copy(c);
+        pintada.scale.copy(lugar.medida).addScalar(0.02);
+        pintada.renderOrder = 0.5;
+        daFrente.add(pintada);
+      }
       marca = feita.ponta;
       // Fora da vista (a pessoa deu zoom em outro lugar): a câmera vai até ela, na mesma direção e distância.
       const p = marca.clone().project(camera);
@@ -279,7 +347,7 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
   function naMira(x, y) {
     const r = renderer.domElement.getBoundingClientRect();
     raio.setFromCamera(new Vector2(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2), camera);
-    const [achou] = raio.intersectObjects(cargas.filter((m) => !m.material.transparent), false);
+    const [achou] = raio.intersectObjects(cargas.filter((m) => !m.userData.apagada), false);
     return achou ? achou.object.userData.itens[achou.instanceId] : null;
   }
 
@@ -299,8 +367,8 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
     if (!item || item.slot.endereco === fixa) { limparSobre(); renderer.domElement.style.cursor = item ? 'pointer' : ''; return; }
     if (sobre?.slot.endereco === item.slot.endereco) return;
     limparSobre();
-    sobre = { slot: item.slot, ...moldura(item, '#6f64a0', 0.05) };
-    conteudo.add(sobre.malha);
+    sobre = { slot: item.slot, ...moldura(item, '#6f64a0', 1.6) };
+    daFrente.add(sobre.malha);
     renderer.domElement.style.cursor = 'pointer';
     pedir();
   }

@@ -99,7 +99,7 @@ export function mesmoLote(slots, slot) {
 // Os mesmos corredores só com as cargas de `slots`: as outras posições ficam vazias no desenho.
 export function soEstas(corredores, slots) {
   const ficam = new Set(slots.map((s) => s.endereco));
-  const vazia = (s) => ({ endereco: s.endereco, rua: s.rua, zona: s.zona, rack: s.rack, nivel: s.nivel, posicao: s.posicao, lpn: null, foraDoLote: true });
+  const vazia = (s) => ({ endereco: s.endereco, rua: s.rua, zona: s.zona, rack: s.rack, nivel: s.nivel, posicao: s.posicao, lpn: null, foraDoLote: true, temCarga: s.lpn !== null });
   return corredores.map((c) => ({ ...c, lados: c.lados.map((l) => ({ ...l, celulas: new Map([...l.celulas].map(([k, s]) => [k, ficam.has(s.endereco) ? s : vazia(s)])) })) }));
 }
 
