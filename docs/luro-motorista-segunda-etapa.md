@@ -9,7 +9,7 @@ O LuRo Motorista é uma página de celular em que o motorista acompanha só o ag
 A recomendação é construir assim:
 
 - **Um sistema separado na tela, ligado ao mesmo banco.** O motorista tem endereço próprio e nunca entra no LuRo WMS. O que a equipe registra no LuRo aparece para ele na hora.
-- **Aviso gratuito no celular primeiro, WhatsApp automático depois.** O aviso do navegador não tem custo por mensagem. O WhatsApp oficial entra como opção paga.
+- **Aviso gratuito no próprio celular.** O motorista instala a página como aplicativo e recebe as notificações sem custo por mensagem.
 - **A equipe vê se o aviso chegou.** Se o motorista não responder, a tela mostra o telefone para ligar.
 
 O LuRo já guarda quase tudo que o motorista precisa ver. Faltam o nome e o celular dele, a página de entrada e o envio dos avisos.
@@ -24,20 +24,37 @@ ABC1D23 · 1. Pendente para carregar · Hoje, 14:00 · No horário · Volumes ·
 ABC1D23 · 2. Liberado · Vá para a Doca 3 · Liberado às 14:20 · Volumes · 120 · Avaria · 2 volumes · Espera · 35 min · Estou indo\
 ABC1D23 · 3. Concluído · 120 de 120 · volumes carregados · Espera · 35 min · Carregamento · 1 h 10 min · Avaria · 2 volumes · Ver resumo
 
-| O que a equipe faz no LuRo | O que o motorista vê | Aviso no celular |
+| O que acontece no LuRo | O que o motorista vê | Aviso no celular |
 | --- | --- | --- |
-| Cria o agendamento | “Pendente para carregar”, com dia, hora, placa, volumes e endereço do terminal | Novo agendamento, se ele já usa o aplicativo |
+| Recebe o agendamento | “Pendente para carregar”, com dia, hora, placa, volumes e endereço do terminal | Novo agendamento, se ele já usa o aplicativo |
 | Muda a data ou a hora | Novo horário, com o antigo riscado | Horário mudou |
 | Registra a chegada | “Você está no terminal. Aguarde ser chamado.” e o tempo de espera | Não precisa |
 | Libera com doca | “Liberado. Vá para a Doca 3.” | Toca e vibra, com botão “Estou indo” |
 | Libera sem doca | “Liberado. Siga a orientação da equipe.” | Toca e vibra, com botão “Estou indo” |
 | Troca a doca | “A doca mudou para a Doca 5.” | Toca e vibra |
 | Inicia o carregamento | Quantos volumes já foram carregados | Não precisa |
-| Registra avaria na carga | Quantos volumes têm avaria e o aviso de que há termo para assinar | Carga com avaria |
+| Registra avaria na carga | Quantos volumes têm avaria e o botão para ler o termo | Carga com avaria |
 | Fecha o carregamento | Resumo final, com volumes e tempos | Carregamento concluído |
 | Retém ou cancela | “Procure a equipe do terminal.” | Atenção no carregamento |
 
 Quando a equipe desfaz uma etapa no LuRo, a tela do motorista também volta. Se ele já tinha sido chamado, recebe um aviso para aguardar.
+
+### De onde vem o agendamento
+
+Quem agenda é a transportadora, no sistema da empresa que usar o LuRo. O LuRo só recebe os dados; não terá tela para a transportadora.
+
+Enquanto não houver integração, a equipe cadastra no LuRo como hoje. Esse cadastro continua existindo para testes e para quando a integração parar.
+
+| O que a empresa envia | Para que serve |
+| --- | --- |
+| Número do agendamento no sistema dela | Achar o mesmo agendamento nos dois sistemas |
+| Data e hora | Horário do motorista e cálculo do atraso |
+| Placa e celular do motorista | Entrada do motorista na página |
+| Nome do motorista, transportadora e tipo de veículo | Identificação |
+| Lotes que serão carregados | Volumes, avaria e reserva da carga |
+| Mudança ou cancelamento | Atualizar a tela e avisar o motorista |
+
+O LuRo confere antes de aceitar, com as regras que já existem: lote inteiro, liberado pela aduana e sem trava. Se algo não passar, devolve o motivo para o sistema da empresa.
 
 ### Como o motorista fica ligado ao agendamento, sem conta
 
@@ -67,18 +84,20 @@ A placa sozinha não basta, porque qualquer pessoa lê a placa no caminhão. Por
 
 Ele vê só o que precisa para carregar e ir embora: horário, doca, volumes, avaria e tempos.
 
-**Atraso com o motivo certo.** Hoje o LuRo marca atraso quando a hora passou e o carregamento não começou, sem dizer de quem. Para o motorista, são dois casos:
+**Atraso com o motivo certo.** Conta como atraso depois de 20 minutos do horário marcado. Hoje o LuRo marca logo que a hora passa e não diz de quem é o atraso. Para o motorista, são dois casos:
 
-- **Motorista atrasado:** a hora passou e a chegada não foi registrada.
-- **Terminal atrasado:** ele já chegou, a hora passou e ainda não foi liberado.
+- **Motorista atrasado:** passaram 20 minutos e a chegada não foi registrada.
+- **Terminal atrasado:** ele já chegou, passaram 20 minutos do horário e ainda não foi liberado.
 
-**Tempos mostrados.** Os três saem de horários que o LuRo já grava:
+**Tempos mostrados.** Aparecem sempre, só do terminal em que ele tem o agendamento. Os três saem de horários que o LuRo já grava:
 
 - **Espera:** da chegada até a liberação.
 - **Carregamento:** do início até o fim.
 - **Total no terminal:** da chegada até o fim do carregamento. A saída pela portaria ainda não é registrada.
 
-**O que fica de fora.** Cliente dono da carga, número do BL, situação na aduana, posição no armazém, outros veículos e nome de quem operou. Se outra pessoa conseguir entrar, nada disso aparece.
+**Termo de avaria.** Quando houver avaria, o motorista abre o termo inteiro, só para ciência: não assina nem altera nada no celular. O termo em papel continua sendo entregue e assinado como hoje.
+
+**O que fica de fora.** Situação na aduana, posição no armazém e outros veículos. Cliente, BL, contêiner e mercadoria aparecem só dentro do termo de avaria.
 
 ## O que o LuRo já tem e o que falta
 
@@ -90,8 +109,8 @@ A maior parte dos dados já existe no banco. O trabalho novo está no acesso do 
 | Quantidade de volumes e quanto já foi carregado | Já existe | Nada |
 | Doca, ou liberação sem doca | Já existe | Nada |
 | Chegada, liberação, início e fim | Já existe | Nada |
-| Avaria e termo de avaria | Já existe | Versão curta para o celular |
-| Atraso | Existe em parte | Separar motorista atrasado de terminal atrasado |
+| Avaria e termo de avaria | Já existe | Abrir o termo no celular, só leitura |
+| Atraso | Existe em parte | Tolerância de 20 minutos e separar motorista atrasado de terminal atrasado |
 | Nome e celular do motorista | Não existe | Campos novos no agendamento |
 | Página de entrada, com placa e celular | Não existe | Conferir os dados e ligar o aparelho ao agendamento |
 | Avisos enviados, recebidos e respondidos | Não existe | Tabela nova e tela para a equipe |
@@ -128,29 +147,29 @@ Não encontrei licença de uso no Pátio Push, no Docka nem no AgendaDoca. Serve
 
 ## Avisos no celular
 
-O aviso gratuito do navegador é a base, e a tela da equipe mostra quando ele não funcionou.
+O aviso do navegador é o canal do projeto. Se ele falhar, a equipe liga para o motorista. O WhatsApp automático fica guardado como ideia e não será feito nesta etapa.
 
 | Canal | Custo por mensagem | Vantagem | Limite |
 | --- | --- | --- | --- |
 | Aviso do navegador | Sem custo | Toca com o celular bloqueado | No iPhone, só funciona se ele colocar a página na [tela de início](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/) (iOS 16.4 ou mais novo) |
 | WhatsApp enviado pela equipe | Sem custo | Funciona em qualquer celular | A equipe toca em enviar a cada vez |
-| WhatsApp automático, pela API oficial | [R$ 0,035](https://www.socialhub.pro/blog/preco-whatsapp-api-2026-brasil/) | Chega sem instalar nada | Exige conta aprovada; a plataforma pode cobrar à parte |
+| WhatsApp automático, pela API oficial (só ideia) | [R$ 0,035](https://www.socialhub.pro/blog/preco-whatsapp-api-2026-brasil/) | Chega sem instalar nada | Exige conta aprovada; a plataforma pode cobrar à parte |
 | Ligação da equipe | Tarifa comum | Resolve quando o resto falha | Depende de alguém ligar |
 
 Com 1.000 carregamentos no mês e 4 avisos em cada um, o WhatsApp automático custaria cerca de R$ 140 por mês, sem contar a plataforma.
 
 Sem internet no celular, nenhum aviso chega. Por isso a agenda mostra três sinais para a equipe: **enviado**, **chegou no celular** e **respondeu**. Se não houver resposta em pouco mais de um minuto, aparece o botão de ligar.
 
-### Opção: link para baixar o aplicativo
+### A página instalada como aplicativo
 
-Se o link levar o motorista a baixar o aplicativo, o próprio aplicativo envia a notificação para o aparelho, sem custo por mensagem e sem depender do WhatsApp. O motorista só precisa permitir as notificações na primeira vez.
+O projeto começa pela página instalada. Assim, o próprio aplicativo envia a notificação para o aparelho, sem custo por mensagem e sem depender do WhatsApp. O motorista só precisa permitir as notificações na primeira vez.
 
-Há dois jeitos de fazer:
+Os dois jeitos avaliados:
 
 - **Instalar a própria página como aplicativo.** O link abre a página e um botão “Instalar” coloca o ícone no celular. Não passa por loja, atualiza sozinho e aproveita tudo o que já está neste plano.
 - **Aplicativo completo para baixar.** No Android, dá para baixar direto pelo link, mas o Google passou a cobrar [identificação de quem publica](https://bitcritiq.com/android-sideloading-developer-verification/), e a regra ainda está mudando. No iPhone, o caminho é a loja de aplicativos.
 
-Sugestão: começar pela página instalada e passar para o aplicativo completo se os avisos falharem nos testes com celulares de verdade. O link sem instalar continua valendo para quem não quiser baixar nada.
+O aplicativo completo só entra se os avisos falharem nos testes com celulares de verdade. Quem não quiser instalar continua usando a página pelo link, mas pode não receber o aviso.
 
 ## Segurança, dados pessoais e a lei das 5 horas
 
@@ -161,30 +180,39 @@ O motorista só consulta o agendamento dele e responde “Estou indo”. Ele nã
 - **Dados pessoais:** guardar só nome e celular, com prazo para apagar. Não pedir CPF, CNH, foto nem localização na primeira versão. O jurídico precisa validar o prazo e o texto de privacidade.
 - **Nome do terminal:** vem do cadastro “Dados do terminal”, sem empresa fixa no código.
 
+**O termo de avaria mostra dados do cliente.** Quem souber a placa e o celular do motorista consegue abrir o termo. Por isso ele só abre no aparelho já ligado ao agendamento e fecha junto com o acesso, 24 horas depois do fim.
+
 **A hora da chegada tem valor legal.** A [Lei 11.442, art. 11](https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2007/lei/l11442.htm) dá 5 horas para carga e descarga, contadas da chegada. Depois disso, o transportador tem direito a um valor por tonelada e por hora, hoje de [R$ 2,50](https://filazero.net/blog/como-calcular-estadia-de-caminhao/). Embarcador e destinatário também devem informar a hora de chegada, sob risco de multa de até 5% do valor da carga.
 
-Mostrar o tempo de espera ao motorista dá transparência, mas também vira prova. O comprador do sistema deve poder escolher se esse tempo aparece, e o jurídico deve dizer como a regra se aplica a um terminal alfandegado.
+O tempo de espera vai aparecer para o motorista. Isso dá transparência, mas também pode virar prova, então a chegada precisa ser registrada na hora certa. O jurídico deve dizer como a regra se aplica a um terminal alfandegado.
 
 ## Ordem de construção
 
 Cada fase já serve sozinha e só vai para produção depois de testada e aprovada.
 
-1. **Acompanhar.** Nome e celular no agendamento, link único com entrada por placa e celular, cartaz com QR Code e a página com horário, doca, volumes, avaria, atraso e tempos.
-2. **Avisar.** Aviso no celular quando liberar, trocar a doca, mudar o horário, houver avaria e concluir. Botão “Estou indo” e sinais na agenda da equipe.
-3. **Comprovar.** Resumo final em PDF e termo de avaria no celular, com confirmação de recebimento.
-4. **Automatizar.** WhatsApp oficial, QR Code para a portaria, posição na fila e aviso de chegada pelo próprio motorista.
+1. **Acompanhar.** Nome e celular no agendamento, link único com entrada por placa e celular, cartaz com QR Code e a página com horário, doca, volumes, tempos, termo de avaria e atraso com tolerância de 20 minutos.
+2. **Avisar.** Página instalada como aplicativo, com aviso quando liberar, trocar a doca, mudar o horário, houver avaria e concluir. Botão “Estou indo” e sinais na agenda da equipe.
+3. **Receber da empresa.** Entrada dos agendamentos vindos do sistema da empresa, com conferência e resposta de aceito ou recusado. Depende de saber qual sistema o comprador usa.
+4. **Completar.** Resumo final em PDF, posição na fila, QR Code para a portaria e aviso de chegada pelo próprio motorista.
 
 A fase 2 precisa de teste com celulares de verdade: Samsung, Motorola ou Xiaomi e iPhone, com a tela bloqueada e sem internet.
 
-## Decisões em aberto
+## Decisões
 
-Já decidido: um link só para todos, e a transportadora informa a placa e o celular. A fase 1 depende das três primeiras.
+Tudo o que a fase 1 precisa já está decidido.
 
-- [ ] A transportadora faz o agendamento numa tela própria, ou passa os dados e a equipe cadastra no LuRo? Hoje só a equipe cadastra.
-- [ ] Depois de quantos minutos conta como atraso? Hoje o LuRo não dá tolerância.
-- [ ] O tempo de espera aparece para o motorista em todos os terminais ou é opcional? Sugestão: opcional.
-- [ ] O motorista vê o termo de avaria inteiro ou só a quantidade avariada? Sugestão: só a quantidade na fase 1, porque o termo mostra dados do cliente.
-- [ ] O sistema atende só o carregamento ou também quem traz contêiner para desova? Sugestão: começar pelo carregamento.
-- [ ] O WhatsApp automático entra no preço de venda ou é cobrado à parte?
+| Assunto | Decisão |
+| --- | --- |
+| Link | Um só, igual para todos, com entrada por placa e celular |
+| Quem agenda | A transportadora, no sistema da empresa. O LuRo recebe os dados |
+| Atraso | Depois de 20 minutos |
+| Tempo de espera | Aparece sempre, do terminal do agendamento |
+| Termo de avaria | Inteiro, só para ciência |
+| Operação atendida | Só carregamento |
+| WhatsApp automático | Fica como ideia, não será feito |
+| Aplicativo | Começar pela página instalada |
 
-* [ ] O motorista instala a página como aplicativo ou baixa um aplicativo completo? Sugestão: começar pela página instalada.
+**Ainda em aberto, sem travar o começo:**
+
+- [ ] Os 20 minutos valem também para a TV e a tela inicial do LuRo? Sugestão: sim, para a equipe e o motorista verem o mesmo atraso.
+- [ ] Qual sistema a empresa compradora usa e como ele envia os dados? Só dá para fechar a fase 3 com essa resposta.
