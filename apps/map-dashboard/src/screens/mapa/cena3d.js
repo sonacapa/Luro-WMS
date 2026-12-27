@@ -20,6 +20,7 @@ const APAGADA = 0.1;
 const DIRECAO = new Vector3(-0.36, 0.78, 0.72).normalize();
 const MARGEM = 0.95;
 
+const MARCA = '#d3261b'; // Carga escolhida (grossa) e o resto do lote dela (fina).
 const PISO = '#f1f0f5';
 const RUA_COR = '#e7e6ed';
 const RUA_ATUAL = '#e0daf0';
@@ -239,11 +240,11 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
     return { malha, ponta: new Vector3(c.x, c.y + meio[1] + e / 2, c.z) };
   }
   const tirar = (m) => { conteudo.remove(m); m.geometry.dispose(); m.material.dispose(); m.dispose(); };
-  // As outras posições do mesmo lote, com a moldura lilás do mapa em 2D.
+  // As outras posições do mesmo lote, com a mesma cor da escolhida, mais fina.
   let doLote = [];
   function marcarLote(enderecos) {
     doLote.forEach(tirar);
-    doLote = enderecos.map((e) => lugares.get(e)).filter(Boolean).map((l) => moldura(l, '#8f83bd', 0.045).malha);
+    doLote = enderecos.map((e) => lugares.get(e)).filter(Boolean).map((l) => moldura(l, MARCA, 0.035).malha);
     if (doLote.length > 0) conteudo.add(...doLote);
     pedir();
   }
@@ -259,7 +260,7 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
     marca = null;
     if (lugar) {
       const { centro: c } = lugar;
-      const feita = moldura(lugar, '#26233f', 0.1);
+      const feita = moldura(lugar, MARCA, 0.1);
       contorno = feita.malha;
       conteudo.add(contorno);
       marca = feita.ponta;
@@ -325,7 +326,7 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
       if (perto) aoEscolherCorredor(perto.codigo);
       return;
     }
-    if (achou) aoEscolher(achou.slot);
+    aoEscolher(achou?.slot ?? null);
   }
   renderer.domElement.addEventListener('pointerdown', abaixou);
   renderer.domElement.addEventListener('pointerup', soltou);

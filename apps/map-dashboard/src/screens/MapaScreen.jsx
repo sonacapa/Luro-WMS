@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, request } from '../api/client.js';
 import { Cabecalho } from '../components/Cabecalho.jsx';
 import { AvisoCentral } from '../components/Dialogo.jsx';
-import { FILTROS, NOME_REGIME, SITUACOES, celula, lugarEmLinha, lugarEmPalavras, mesmoLote, montarCorredores, procurar, resumoDoMapa, situacaoDe } from '../utils/mapa.js';
+import { FILTROS, NOME_REGIME, SITUACOES, celula, lugarEmLinha, lugarEmPalavras, mesmoLote, montarCorredores, procurar, resumoDoMapa, situacaoDe, soEstas } from '../utils/mapa.js';
 import { baixarPlanilha } from '../utils/planilha.js';
 import { EditorLayout } from './EditorLayout.jsx';
 import { CargaDaPosicao } from './mapa/CargaDaPosicao.jsx';
@@ -70,6 +70,7 @@ export function MapaScreen({ session, onAbrir, onSessionExpired }) {
   const [nomes, setNomes] = useState({});
   const [falhou, setFalhou] = useState(false);
   const [foco, setFoco] = useState(0); // Cada busca pede de novo que a posição apareça, mesmo que seja a mesma.
+  const [verTudo, setVerTudo] = useState(false);
   const quadro = useRef(null);
 
   const carregar = useCallback(async () => {
@@ -91,12 +92,24 @@ export function MapaScreen({ session, onAbrir, onSessionExpired }) {
   const niveis = Math.max(0, ...todos.flatMap((c) => c.lados.map((l) => l.niveis)));
   const doLote = useMemo(() => mesmoLote(slots ?? [], escolhido), [slots, escolhido]);
   const marcados = useMemo(() => [...achados, ...doLote], [achados, doLote]);
+  // Lote em mais de um lugar: as outras cargas somem do desenho, e corredor, nível e destaque não valem, para o lote aparecer inteiro.
+  const soLote = Boolean(escolhido) && doLote.length > 0 && !verTudo;
+  const desenho = useMemo(() => (soLote ? soEstas(todos, [escolhido, ...doLote]) : corredores), [soLote, todos, corredores, escolhido, doLote]);
+  const lotes = escolhido ? [...new Set((escolhido.cargas ?? [escolhido]).map((c) => c.lote).filter(Boolean))] : [];
   const r = resumoDoMapa(slots ?? []);
   const noNivel = nivel ? Number(nivel) : null;
   const corredorDele = todos.find((c) => c.codigo === (escolhido?.rua ?? escolhido?.zona));
   const lado = corredorDele?.lados.find((l) => l.codigo === escolhido?.rack);
 
+  // No desenho: tocar fora do lote mostra tudo de novo. As setas do teclado (`andando`) seguem de posição em posição.
+  function tocarNoMapa(s, andando) {
+    if (soLote && !andando && (!s || s.foraDoLote)) { setEscolhido(null); return; }
+    if (s) escolher(s.foraDoLote ? slots.find((x) => x.endereco === s.endereco) : s);
+  }
+  // Mexer nos filtros é pedir para ver as outras cargas.
+  const filtrarPor = (mudar) => (v) => { setVerTudo(true); mudar(v); };
   function escolher(s) {
+    setVerTudo(false);
     setEscolhido(s);
     // O que foi escolhido precisa aparecer: se os filtros o escondem, eles se abrem.
     if (rua && (s.rua ?? s.zona) !== rua) setRua('');
@@ -117,8 +130,9 @@ export function MapaScreen({ session, onAbrir, onSessionExpired }) {
 
   // Em tela estreita a ficha fica por cima da parte de baixo: a página rola até a posição escolhida ficar acima dela.
   useEffect(() => {
-    if (!escolhido || em3d || document.fullscreenElement || !window.matchMedia('(max-width: 1099px)').matches) return undefined;
+    if (!escolhido || document.fullscreenElement || !window.matchMedia('(max-width: 1099px)').matches) return undefined;
     const quando = requestAnimationFrame(() => {
+      if (em3d) { quadro.current?.scrollIntoView({ block: 'start' }); return; }
       const alvo = quadro.current?.querySelector('.mp2__escolhido')?.getBoundingClientRect();
       const ficha = quadro.current?.querySelector('.mp__detalhe')?.getBoundingClientRect();
       if (alvo && ficha && (alvo.bottom > ficha.top - 12 || alvo.top < 12)) window.scrollBy({ top: alvo.top - Math.max(40, ficha.top / 2) });
@@ -143,23 +157,24 @@ export function MapaScreen({ session, onAbrir, onSessionExpired }) {
         ]} />
       <main className="mp">
         <div className="mp__filtros">
-          <label>Corredor<select value={rua} onChange={(e) => setRua(e.target.value)}><option value="">Todos</option>{todos.map((c) => <option key={c.codigo} value={c.codigo}>{c.nome}</option>)}</select></label>
-          <label>Nível<select value={nivel} onChange={(e) => setNivel(e.target.value)}><option value="">Todos os níveis</option>{Array.from({ length: niveis }, (_, i) => <option key={i} value={i + 1}>Nível {i + 1}</option>)}</select></label>
+          <label>Corredor<select value={rua} onChange={(e) => filtrarPor(setRua)(e.target.value)}><option value="">Todos</option>{todos.map((c) => <option key={c.codigo} value={c.codigo}>{c.nome}</option>)}</select></label>
+          <label>Nível<select value={nivel} onChange={(e) => filtrarPor(setNivel)(e.target.value)}><option value="">Todos os níveis</option>{Array.from({ length: niveis }, (_, i) => <option key={i} value={i + 1}>Nível {i + 1}</option>)}</select></label>
           <div role="group" aria-label="Destacar no mapa">
-            <button type="button" aria-pressed={filtro === null} onClick={() => setFiltro(null)}>Tudo</button>
-            {FILTROS.map((f) => <button key={f} type="button" aria-pressed={filtro === f} onClick={() => setFiltro(filtro === f ? null : f)}><i style={{ background: SITUACOES[f].cor }} aria-hidden="true" />{SITUACOES[f].plural}</button>)}
+            <button type="button" aria-pressed={filtro === null} onClick={() => filtrarPor(setFiltro)(null)}>Tudo</button>
+            {FILTROS.map((f) => <button key={f} type="button" aria-pressed={filtro === f} onClick={() => filtrarPor(setFiltro)(filtro === f ? null : f)}><i style={{ background: SITUACOES[f].cor }} aria-hidden="true" />{SITUACOES[f].plural}</button>)}
           </div>
         </div>
         <div className={`mp__quadro${escolhido ? ' mp__quadro--aberto' : ''}`} ref={quadro}>
           <section className="mp__palco">
+            {soLote && <div className={`mp__solote${em3d ? ' mp__solote--sobre' : ''}`} role="status"><p>Só {lotes.length === 1 ? `o lote ${lotes[0]}` : `os lotes ${lotes.join(', ')}`}: {doLote.length + 1} posições</p><button type="button" className="usr-btn usr-btn--secundario" onClick={() => setVerTudo(true)}>Mostrar tudo</button></div>}
             {slots === null && falhou && <p className="mp__aviso">Não foi possível carregar o mapa. <button type="button" className="usr-btn usr-btn--secundario" onClick={carregar}>Tentar de novo</button></p>}
             {slots !== null && todos.length === 0 && <p className="mp__aviso">O armazém ainda não tem prateleiras. O administrador monta em Editar layout.</p>}
             {todos.length > 0 && (em3d
-              ? <Mapa3D corredores={corredores} nivel={noNivel} filtro={filtro} atual={rua || (escolhido?.rua ?? '')} escolhido={escolhido} doLote={doLote} foco={foco} onEscolher={escolher} />
-              : <Mapa2D corredores={corredores} nivel={noNivel} filtro={filtro} escolhido={escolhido} foco={foco} achados={marcados} onEscolher={escolher} />)}
+              ? <Mapa3D corredores={desenho} nivel={soLote ? null : noNivel} filtro={soLote ? null : filtro} atual={soLote ? escolhido.rua : rua || (escolhido?.rua ?? '')} escolhido={escolhido} doLote={doLote} foco={foco} onEscolher={tocarNoMapa} />
+              : <Mapa2D corredores={desenho} nivel={soLote ? null : noNivel} filtro={soLote ? null : filtro} escolhido={escolhido} foco={foco} achados={soLote ? doLote : marcados} onEscolher={tocarNoMapa} />)}
             {todos.length > 0 && (
               <div className="mp__legenda">
-                {['livre', 'ocupada', 'agendada', 'dta', 'retida', 'avariada'].map((s) => <span key={s}><i style={{ background: SITUACOES[s].cor }} aria-hidden="true" />{SITUACOES[s].nome}</span>)}
+                {[...(soLote ? [] : ['livre']), 'ocupada', 'agendada', 'dta', 'retida', 'avariada'].map((s) => <span key={s}><i style={{ background: SITUACOES[s].cor }} aria-hidden="true" />{SITUACOES[s].nome}</span>)}
                 {em3d ? <small>Arraste para girar.</small> : <small>{nivel ? 'Toque numa posição para ver a carga.' : 'Cada quadro junta os níveis. Toque para ver a carga.'}</small>}
                 <button type="button" className="mp__sair" onClick={() => document.exitFullscreen()}>Sair da tela cheia</button>
               </div>

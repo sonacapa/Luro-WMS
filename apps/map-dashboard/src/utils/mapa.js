@@ -96,6 +96,13 @@ export function mesmoLote(slots, slot) {
   return lotes.size === 0 ? [] : slots.filter((s) => s.endereco !== slot.endereco && s.lpn !== null && lotesDe(s).some((l) => lotes.has(l)));
 }
 
+// Os mesmos corredores só com as cargas de `slots`: as outras posições ficam vazias no desenho.
+export function soEstas(corredores, slots) {
+  const ficam = new Set(slots.map((s) => s.endereco));
+  const vazia = (s) => ({ endereco: s.endereco, rua: s.rua, zona: s.zona, rack: s.rack, nivel: s.nivel, posicao: s.posicao, lpn: null, foraDoLote: true });
+  return corredores.map((c) => ({ ...c, lados: c.lados.map((l) => ({ ...l, celulas: new Map([...l.celulas].map(([k, s]) => [k, ficam.has(s.endereco) ? s : vazia(s)])) })) }));
+}
+
 export function resumoDoMapa(slots) {
   const ocupadas = slots.filter((s) => s.lpn !== null).length;
   return { total: slots.length, ocupadas, porcento: slots.length ? Math.round((ocupadas / slots.length) * 100) : 0 };

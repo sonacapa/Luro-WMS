@@ -39,7 +39,7 @@ function Lote({ l, slots, lugar, onEscolher }) {
             const chave = `${p.endereco}-${p.onde}`;
             return slot ? <button key={chave} type="button" onClick={() => onEscolher(slot)}>{texto}</button> : <p key={chave}>{texto}</p>;
           })}
-          {outras.length > MAX_PARTES && <small>E mais {outras.length - MAX_PARTES} lugares. No mapa, todos estão com contorno lilás.</small>}
+          {outras.length > MAX_PARTES && <small>E mais {outras.length - MAX_PARTES} lugares. No mapa, todos estão com contorno vermelho.</small>}
         </div>
       )}
     </div>

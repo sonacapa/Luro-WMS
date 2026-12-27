@@ -28,8 +28,8 @@
 .mp2 text { font-size: 14px; fill: var(--muted); }
 .mp2 .mp2__numero { font-size: 11px; fill: var(--ink); pointer-events: none; }
 .mp2 g rect { stroke: #a9a4ba; stroke-width: 0.6; cursor: pointer; }
-.mp2__escolhido, .mp2__achado { fill: none; stroke: #26233f; stroke-width: 2.4; pointer-events: none; }
-.mp2__achado { stroke: #8478b2; stroke-width: 2; }
+.mp2__escolhido, .mp2__achado { fill: none; stroke: #d3261b; stroke-width: 3; pointer-events: none; }
+.mp2__achado { stroke-width: 1.8; }
 .mp__legenda { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 14px 20px; font-size: 0.875rem; }
 .mp__legenda span { display: inline-flex; align-items: center; gap: 8px; }
 .mp__legenda i { width: 16px; height: 16px; border: 1px solid #a9a4ba; }
@@ -58,7 +58,7 @@
 .mp3__rua--toque { pointer-events: auto; cursor: pointer; padding-block: 2px; }
 .mp3__rua--atual { color: var(--ink); font-size: 0.875rem; font-weight: 600; }
 .mp3__marca { position: absolute; width: 0; height: 0; pointer-events: none; }
-.mp3__marca::before { content: ''; position: absolute; left: -1px; bottom: 0; width: 1.6px; height: var(--haste); background: #26233f; }
+.mp3__marca::before { content: ''; position: absolute; left: -1px; bottom: 0; width: 1.6px; height: var(--haste); background: #d3261b; }
 .mp3__marca p { position: absolute; bottom: var(--haste); display: grid; margin: 0; padding: 7px 16px; transform: translateX(-50%); border: 1px solid #8f89a8; border-radius: 10px; background: #fff; text-align: center; white-space: nowrap; }
 .mp3__marca b { font-size: 0.875rem; font-weight: 600; }
 .mp3__marca span { color: var(--muted); font-size: 0.8125rem; }
@@ -109,3 +109,10 @@
 /* Mouse por cima da carga no 3D: mostra o que será escolhido */
 .mp3__mira { position: absolute; margin: 0; padding: 3px 8px; transform: translate(-50%, calc(-100% - 6px)); border-radius: 6px; background: rgb(255 255 255 / 92%); box-shadow: 0 0 0 1px var(--border); color: #4b4568; font-size: 0.75rem; white-space: nowrap; pointer-events: none; }
 .mp__achados { grid-auto-rows: max-content; }
+/* Só o lote escolhido no desenho */
+.mp__solote { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px 8px 16px; border-bottom: 1px solid var(--border); }
+.mp__solote p { margin: 0; font-size: 0.875rem; font-weight: 600; overflow-wrap: anywhere; }
+.mp__solote button { flex-shrink: 0; }
+/* No 3D fica por cima: o mapa não sai do lugar no meio do clique */
+.mp__palco { position: relative; }
+.mp__solote--sobre { position: absolute; z-index: 2; top: 10px; left: 10px; max-width: calc(100% - 20px); border: 1px solid var(--border); border-radius: 12px; background: #fff; }

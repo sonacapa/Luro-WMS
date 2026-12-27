@@ -183,7 +183,7 @@ export function Mapa2D({ corredores, nivel = null, filtro = null, escolhido = nu
     const onde = Math.max(0, lados.indexOf(linhaEscolhida));
     const destino = lados[Math.min(lados.length - 1, Math.max(0, onde + passoY))].lado;
     const slot = slotDaColuna(destino, Math.min(destino.posicoes, Math.max(1, (escolhido?.posicao ?? 0) + passoX)), nivel);
-    if (slot) onEscolher(slot);
+    if (slot) onEscolher(slot, true);
   }
 
   // Com o mapa maior que a tela, o nome do corredor se repete para aparecer sempre.

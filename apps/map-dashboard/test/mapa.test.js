@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { lugarEmLinha, mesmoLote, montarCorredores, nomeDaRua, procurar, resumoDoMapa, situacaoDaColuna, situacaoDe, slotDaColuna } from '../src/utils/mapa.js';
+import { lugarEmLinha, mesmoLote, soEstas, montarCorredores, nomeDaRua, procurar, resumoDoMapa, situacaoDaColuna, situacaoDe, slotDaColuna } from '../src/utils/mapa.js';
 
 const slot = (rua, rack, nivel, posicao, extra = {}) => ({ zona: 'Z', rua, rack, nivel, posicao, endereco: `${rua}-${rack}-N0${nivel}-P0${posicao}`, codigoCurto: `${rack}-0${posicao}0${nivel}`, lpn: null, regime: null, agendamento: null, bloqueada: false, lote: null, placa: null, ...extra });
 const DADOS = [
@@ -41,4 +41,14 @@ test('acha as outras posições do mesmo lote, inclusive em posição com mais d
   assert.deepEqual(mesmoLote(s, s[0]).map((x) => x.endereco), ['B3']);
   assert.deepEqual(mesmoLote(s, s[4]), []);
   assert.deepEqual(mesmoLote(s, null), []);
+});
+
+test('só o lote: as outras posições ficam vazias no desenho, sem mexer nas originais', () => {
+  const s = (posicao, lpn) => ({ endereco: `B${posicao}`, posicao, nivel: 1, lpn, avariada: true, bloqueada: true });
+  const c = [{ codigo: 'C', lados: [{ codigo: 'A', celulas: new Map([['a', s(1, 'L1')], ['b', s(2, 'L2')]]) }] }];
+  const [um, dois] = [...soEstas(c, [{ endereco: 'B1' }])[0].lados[0].celulas.values()];
+  assert.equal(um.lpn, 'L1');
+  assert.equal(situacaoDe(dois), 'livre');
+  assert.equal(dois.foraDoLote, true);
+  assert.equal(c[0].lados[0].celulas.get('b').lpn, 'L2');
 });
