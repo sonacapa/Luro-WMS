@@ -106,3 +106,6 @@
 .mp__achados button { padding-block: 8px; }
 @media (min-width: 1100px) { .mp__detalhe dl { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); } }
 .mp__bloco dd { font-size: 0.875rem; }
+/* Mouse por cima da carga no 3D: mostra o que será escolhido */
+.mp3__mira { position: absolute; margin: 0; padding: 3px 8px; transform: translate(-50%, calc(-100% - 6px)); border-radius: 6px; background: rgb(255 255 255 / 92%); box-shadow: 0 0 0 1px var(--border); color: #4b4568; font-size: 0.75rem; white-space: nowrap; pointer-events: none; }
+.mp__achados { grid-auto-rows: max-content; }

@@ -70,6 +70,7 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
   let marca = null;
   let quadro = 0;
   let mexeu = false;
+  let sobre = null; // Carga embaixo do mouse: { slot, malha, ponta }.
 
   function desenhar() {
     quadro = 0;
@@ -81,7 +82,7 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
     for (const r of rotulos.map((x) => ({ ...x, ...naTela(x.ponto) })).sort((a, b) => b.atual - a.atual)) {
       if (visiveis.every((v) => Math.abs(v.y - r.y) >= 15)) visiveis.push(r);
     }
-    aoDesenhar({ rotulos: visiveis, marca: marca && naTela(marca), mexeu });
+    aoDesenhar({ rotulos: visiveis, marca: marca && naTela(marca), sobre: sobre && { ...naTela(sobre.ponta), slot: sobre.slot }, mexeu });
   }
   const pedir = () => { if (!quadro) quadro = requestAnimationFrame(desenhar); };
   // Só conta como mexer quando a câmera muda pela mão da pessoa. Um clique simples não conta.
@@ -148,7 +149,7 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
   function montar(corredores, { nivel, atual }) {
     const destacados = [atual].flat();
     limpar();
-    conteudo = new Group(); cargas = []; rotulos = []; lugares = new Map(); blocos = []; marca = null;
+    conteudo = new Group(); cargas = []; rotulos = []; lugares = new Map(); blocos = []; marca = null; sobre = null;
     const maior = Math.max(1, ...corredores.flatMap((c) => c.lados.map((l) => l.posicoes)));
     const vao = Math.min(VAO_MAX, COMPRIMENTO / maior);
     const porSituacao = { avariada: [], retida: [], agendada: [], dta: [], ocupada: [] };
@@ -216,33 +217,49 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
     pedir();
   }
 
-  // Moldura com largura própria: linha simples some de longe.
+  // Contorno nas 12 arestas da carga, um pouco para fora: aparece de qualquer lado que a pessoa olhe. Linha simples some de longe.
   function moldura({ centro: c, medida: m }, cor, e) {
-    const [x0, x1, y0, y1, zf] = [c.x - m.x / 2 - 0.04, c.x + m.x / 2 + 0.04, c.y - m.y / 2 - 0.04, c.y + m.y / 2 + 0.06, c.z + m.z / 2 + 0.12];
-    const faces = [[x0 - e, x1 + e, y1, y1 + e], [x0 - e, x1 + e, y0 - e, y0], [x0 - e, x0, y0, y1], [x1, x1 + e, y0, y1]];
-    const pontos = faces.flatMap(([a, b, d, f]) => [a, d, zf, b, d, zf, b, f, zf, a, d, zf, b, f, zf, a, f, zf]);
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(new Float32Array(pontos), 3));
-    return { malha: new Mesh(g, new MeshBasicMaterial({ color: cor, side: DoubleSide })), ponta: new Vector3(c.x, y1 + e, zf) };
+    const meio = [m.x / 2 + 0.04, m.y / 2 + 0.05, m.z / 2 + 0.12];
+    const malha = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: cor }), 12);
+    const matriz = new Matrix4();
+    let n = 0;
+    for (let eixo = 0; eixo < 3; eixo += 1) {
+      const [a, b] = [0, 1, 2].filter((k) => k !== eixo);
+      for (const sa of [-1, 1]) for (const sb of [-1, 1]) {
+        const tamanho = [e, e, e];
+        const lugar = [0, 0, 0];
+        tamanho[eixo] = meio[eixo] * 2 + e;
+        lugar[a] = sa * meio[a];
+        lugar[b] = sb * meio[b];
+        malha.setMatrixAt(n, matriz.makeScale(...tamanho).setPosition(c.x + lugar[0], c.y + lugar[1], c.z + lugar[2]));
+        n += 1;
+      }
+    }
+    malha.computeBoundingSphere();
+    return { malha, ponta: new Vector3(c.x, c.y + meio[1] + e / 2, c.z) };
   }
+  const tirar = (m) => { conteudo.remove(m); m.geometry.dispose(); m.material.dispose(); m.dispose(); };
   // As outras posições do mesmo lote, com a moldura lilás do mapa em 2D.
   let doLote = [];
   function marcarLote(enderecos) {
-    for (const m of doLote) { conteudo.remove(m); m.geometry.dispose(); m.material.dispose(); }
-    doLote = enderecos.map((e) => lugares.get(e)).filter(Boolean).map((l) => moldura(l, '#5b4f94', 0.13).malha);
+    doLote.forEach(tirar);
+    doLote = enderecos.map((e) => lugares.get(e)).filter(Boolean).map((l) => moldura(l, '#8f83bd', 0.045).malha);
     if (doLote.length > 0) conteudo.add(...doLote);
     pedir();
   }
 
   let contorno = null;
+  let fixa; // Endereço da posição escolhida.
   // `levar`: a câmera vai até a posição, se ela estiver fora da vista.
   function marcar(endereco, levar) {
-    if (contorno) { conteudo.remove(contorno); contorno.geometry.dispose(); contorno.material.dispose(); contorno = null; }
+    if (contorno) { tirar(contorno); contorno = null; }
+    fixa = endereco;
+    if (sobre?.slot.endereco === endereco) limparSobre();
     const lugar = lugares.get(endereco);
     marca = null;
     if (lugar) {
       const { centro: c } = lugar;
-      const feita = moldura(lugar, '#26233f', 0.07);
+      const feita = moldura(lugar, '#26233f', 0.1);
       contorno = feita.malha;
       conteudo.add(contorno);
       marca = feita.ponta;
@@ -256,31 +273,69 @@ export function criarCena(caixaDom, { aoEscolher, aoEscolherCorredor, aoDesenhar
     pedir();
   }
 
-  // Toque sem arrastar escolhe a carga.
   const raio = new Raycaster();
+  // A mesma conta serve para o mouse por cima e para o clique: o que aparece contornado é o que será escolhido.
+  function naMira(x, y) {
+    const r = renderer.domElement.getBoundingClientRect();
+    raio.setFromCamera(new Vector2(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2), camera);
+    const [achou] = raio.intersectObjects(cargas.filter((m) => !m.material.transparent), false);
+    return achou ? achou.object.userData.itens[achou.instanceId] : null;
+  }
+
+  // Mouse por cima: contorno fino e a etiqueta, bem discretos. No toque não existe.
+  let mouse = null;
+  let olhar = 0;
+  function limparSobre() {
+    if (!sobre) return;
+    tirar(sobre.malha);
+    sobre = null;
+    renderer.domElement.style.cursor = '';
+    pedir();
+  }
+  function olharMira() {
+    olhar = 0;
+    const item = mouse && naMira(...mouse);
+    if (!item || item.slot.endereco === fixa) { limparSobre(); renderer.domElement.style.cursor = item ? 'pointer' : ''; return; }
+    if (sobre?.slot.endereco === item.slot.endereco) return;
+    limparSobre();
+    sobre = { slot: item.slot, ...moldura(item, '#6f64a0', 0.05) };
+    conteudo.add(sobre.malha);
+    renderer.domElement.style.cursor = 'pointer';
+    pedir();
+  }
+  const pedirMira = () => { if (!olhar) olhar = requestAnimationFrame(olharMira); };
+  function passou(e) {
+    if (aoEscolherCorredor || e.pointerType !== 'mouse') return;
+    mouse = e.buttons ? null : [e.clientX, e.clientY]; // Girando o mapa, nada é destacado.
+    pedirMira();
+  }
+  function saiu() { mouse = null; pedirMira(); }
+  controles.addEventListener('change', () => { if (mouse) pedirMira(); }); // Com o zoom, muda o que está embaixo do mouse.
+
+  // Toque sem arrastar escolhe a carga.
   let desceu = null;
   function abaixou(e) { desceu = [e.clientX, e.clientY]; }
   function soltou(e) {
     if (!desceu || Math.hypot(e.clientX - desceu[0], e.clientY - desceu[1]) > 6) return;
-    const r = renderer.domElement.getBoundingClientRect();
-    raio.setFromCamera(new Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
-    const [achou] = raio.intersectObjects(cargas.filter((m) => !m.material.transparent), false);
+    const achou = naMira(e.clientX, e.clientY);
     if (aoEscolherCorredor) {
       // A carga que a pessoa vê vale mais que a caixa de um corredor vazio na frente dela.
-      if (achou) { aoEscolherCorredor(achou.object.userData.itens[achou.instanceId].slot.rua); return; }
+      if (achou) { aoEscolherCorredor(achou.slot.rua); return; }
       const perto = blocos.map((b) => ({ codigo: b.codigo, d: raio.ray.intersectBox(b.caixa, new Vector3())?.distanceTo(camera.position) })).filter((b) => b.d !== undefined).sort((a, b) => a.d - b.d)[0];
       if (perto) aoEscolherCorredor(perto.codigo);
       return;
     }
-    if (achou) aoEscolher(achou.object.userData.itens[achou.instanceId].slot);
+    if (achou) aoEscolher(achou.slot);
   }
   renderer.domElement.addEventListener('pointerdown', abaixou);
   renderer.domElement.addEventListener('pointerup', soltou);
+  renderer.domElement.addEventListener('pointermove', passou);
+  renderer.domElement.addEventListener('pointerleave', saiu);
 
   return {
     montar, filtrar, marcar, marcarLote, enquadrar: () => { mexeu = false; enquadrar(); },
     descartar() {
-      cancelAnimationFrame(quadro);
+      cancelAnimationFrame(quadro); cancelAnimationFrame(olhar);
       caixaDom.removeEventListener('pointerdown', doDedo, true);
       observador.disconnect(); limpar(); controles.dispose(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove();
     },

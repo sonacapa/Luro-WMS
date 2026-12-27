@@ -12,7 +12,7 @@ export function Mapa3D({ corredores, nivel = null, filtro = null, atual = '', es
   corredor.current = onCorredor;
   const [pronta, setPronta] = useState(false);
   const [falhou, setFalhou] = useState('');
-  const [sobre, setSobre] = useState({ rotulos: [], marca: null, mexeu: false });
+  const [sobre, setSobre] = useState({ rotulos: [], marca: null, sobre: null, mexeu: false });
 
   // useLayoutEffect: limpa antes de o quadro sair da página. Depois disso o navegador guardaria a memória de cada abertura.
   useLayoutEffect(() => {
@@ -40,12 +40,13 @@ export function Mapa3D({ corredores, nivel = null, filtro = null, atual = '', es
 
   if (falhou === 'arquivo') return <p className="mp__aviso">O 3D não abriu. A internet falhou ou o sistema foi atualizado. <button type="button" className="usr-btn usr-btn--secundario" onClick={() => window.location.reload()}>Recarregar a página</button></p>;
   if (falhou) return <p className="mp__aviso">Este aparelho não consegue mostrar o mapa em 3D. Use o mapa em 2D, com as mesmas informações.</p>;
-  const { marca, rotulos, mexeu } = sobre;
+  const { marca, rotulos, mexeu, sobre: mira } = sobre;
   return (
     <div className="mp__vista">
       <div className="mp3" ref={caixa} role="img" aria-label="Vista em 3D dos corredores, com a carga colorida pela situação">
         {!pronta && <p className="mp__aviso" role="status">Montando o 3D…</p>}
         {rotulos.map((r) => <span key={r.codigo} className={`mp3__rua${onCorredor ? ' mp3__rua--toque' : ''}${r.atual ? ' mp3__rua--atual' : ''}`} style={{ left: r.x, top: r.y }} onClick={onCorredor ? () => onCorredor(r.codigo) : undefined}>{r.nome}</span>)}
+        {mira && <p className="mp3__mira" aria-hidden="true" style={{ left: Math.min(Math.max(mira.x, 90), caixa.current.clientWidth - 90), top: Math.max(mira.y, 34) }}>N{mira.slot.nivel} P{String(mira.slot.posicao).padStart(2, '0')}, {mira.slot.lpn}</p>}
         {marca && escolhido && (
           <div className="mp3__marca" style={{ left: marca.x, top: marca.y, '--haste': `${Math.max(14, Math.min(84, marca.y - 62))}px` }}>
             <p style={{ left: Math.max(0, 100 - marca.x) + Math.min(0, caixa.current.clientWidth - 100 - marca.x) }}><b>Nível {escolhido.nivel}, P{String(escolhido.posicao).padStart(2, '0')}</b><span>{escolhido.lpn ? `${escolhido.lpn}, ` : ''}{SITUACOES[situacaoDe(escolhido)].nome.toLowerCase()}</span></p>
