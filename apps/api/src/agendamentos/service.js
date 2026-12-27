@@ -5,6 +5,7 @@ import { inTransaction } from '../layout/service.js';
 import { OCUPA_POSICAO_SQL, REGIMES_ALFANDEGADOS, auditar } from '../coletor/service.js';
 import { AGENDA_ATIVA_SQL } from '../coletor/agendaAtiva.js';
 import { lotePendente } from '../desova/pendencias.js';
+import { LIBERADO_PELA_ADUANA_SQL, impedimentoAduaneiro } from '../aduana/service.js';
 
 const PLACA_PATTERN = /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/;
 const MAX_TEXTO = 80;
@@ -105,6 +106,8 @@ export function criarAgendamento(dados, ator) {
       const { rowCount: desconsolidado } = await client.query('SELECT 1 FROM devanning_lots WHERE lote_codigo = $1 AND deconsolidated_at IS NOT NULL', [lote]);
       if (desconsolidado > 0) throw invalido(`O lote ${lote} foi desconsolidado. Agende pelos lotes dos BLs house.`);
       if (await lotePendente(client, lote)) throw invalido(`O lote ${lote} está pendente de regularização e não pode sair.`);
+      const aduana = await impedimentoAduaneiro(client, lote);
+      if (aduana) throw invalido(aduana);
       if (unidades.length === 0) throw invalido(`Lote ${lote} não tem etiquetas disponíveis.`);
       for (const u of unidades) {
         await client.query("UPDATE inventory_units SET status = 'RESERVADA_CARGA', updated_at = NOW() WHERE id = $1", [u.id]);
@@ -131,7 +134,7 @@ export async function opcoesDeAgendamento() {
     pool.query(
       `SELECT u.lote_codigo AS lote, COUNT(*)::int AS etiquetas, MIN(l.consignee_name) AS consignatario
        FROM inventory_units u LEFT JOIN devanning_lots l ON l.lote_codigo = u.lote_codigo
-       WHERE u.lote_codigo IS NOT NULL AND ${LIVRE_PARA_SAIR_SQL}
+       WHERE u.lote_codigo IS NOT NULL AND ${LIVRE_PARA_SAIR_SQL} AND ${LIBERADO_PELA_ADUANA_SQL}
          AND NOT EXISTS (SELECT 1 FROM devanning_lots d WHERE d.lote_codigo = u.lote_codigo AND d.deconsolidated_at IS NOT NULL)
          AND NOT EXISTS (SELECT 1 FROM devanning_requests p JOIN devanning_lots d ON d.id = p.lot_id WHERE d.lote_codigo = u.lote_codigo AND p.status = 'ABERTA')
        GROUP BY u.lote_codigo ORDER BY u.lote_codigo`,
@@ -269,6 +272,11 @@ export function fecharAgendamento(codigo, ator) {
       [a.id],
     );
     const { pendentes, travadas } = rows[0];
+    const { rows: lotes } = await client.query('SELECT DISTINCT u.lote_codigo AS lote FROM appointment_items ai JOIN inventory_units u ON u.id = ai.unit_id WHERE ai.appointment_id = $1 ORDER BY 1', [a.id]);
+    for (const { lote } of lotes) {
+      const aduana = await impedimentoAduaneiro(client, lote);
+      if (aduana) return { agendamento: codigo, resultado: 'DENY', motivo: 'SEM_LIBERACAO_ADUANEIRA', mensagem: aduana };
+    }
     if (travadas > 0) {
       await client.query("UPDATE load_appointments SET status = 'RETIDO_BLOQUEIO', updated_at = NOW() WHERE id = $1", [a.id]);
       await auditar(client, 'load_appointments', codigo, 'RETIDO_POR_TRAVA', ator, null, { travadas });

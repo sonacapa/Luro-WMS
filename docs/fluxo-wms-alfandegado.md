@@ -117,3 +117,14 @@ flowchart TD
 - **Lacre exclusivo para DTA:** obrigatório bipar lacre + foto do veículo lacrado somente em saídas sob regime DTA. Saídas por DI/DUIMP não exigem lacre RFB.
 - **Carregamento 100%:** o coletor bloqueia o encerramento enquanto Qtd Bipada < Qtd Prevista.
 - **API-Recintos e imutabilidade:** transmissão assíncrona via fila persistente (Outbox) com contingência offline, sincronismo NTP, proibição de DELETE (correções apenas via `tipoOperacao = "R"`) e baixa definitiva do estoque ativo para histórico imutável (mínimo 5 anos) apenas após `veiculo_gateout_confirmado`.
+
+## Situação aduaneira e travas do terminal (V041 e V042)
+
+Regime, documento, situação e trava são coisas separadas.
+
+- **Situação informada pela documentação ou pelo administrador, por lote:** aguardando despacho, em despacho, com exigência, entreposto, desembaraçada, trânsito autorizado.
+- **Calculada pelo sistema:** bloqueada (tem trava), liberada (a Receita liberou e não há trava) e agendada.
+- Com a situação informada, só desembaraçada e trânsito autorizado podem ser agendadas, separadas, carregadas e fechadas. Lote sem situação informada segue como antes.
+- **Documentos:** DUIMP, DI, DSI, DUI, DTA, DTAS, DTC, DTT, MIC-DTA e TIF-DTA. DTAS e DUI ficam como aparecem na Microled; não foram achados na norma.
+- **Travas do lote inteiro:** falta de pagamento, frete, ICMS, AFRMM e abandono (FMA). Só o administrador tira, com comprovante. Impedem a saída, não a mudança de posição.
+- **Prazo de abandono (Decreto 6.759/2009, art. 642):** 90 dias da descarga na zona primária; 75 + 45 dias da entrada na zona secundária; 60 dias com o despacho parado; no entreposto, a validade do regime e depois mais 45 dias. Avisa com 30 dias. A contagem é só um aviso e precisa ser validada por despachante ou jurídico.

@@ -11,6 +11,7 @@ export const ICONES = {
   documentacao: 'M6 3h9l4 4v14H6zM15 3v4h4M9 14l2 2 4-4',
   desovas: 'M2 7h20v11H2zM6 10v5M10 10v5M14 7v11M18 11v3',
   layout: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14',
+  situacao: 'M5 4h14v17H5zM9 2.500h6v3H9zM8.500 13l2.500 2.500 4.500-5',
   travas: 'M5 11h14v10H5zM8 11V7.5a4 4 0 0 1 8 0V11M12 15v2.5',
   rastreio: 'M6 20a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM18 9a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8.500 17.500H15a3.500 3.500 0 0 0 0-7H9a3.500 3.500 0 0 1 0-7h6',
   registro: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.500 2',
@@ -36,6 +37,7 @@ export const GRUPOS = [
   ]],
   ['Armazém', [
     ['layout', 'Mapa do armazém', 'Mapa', PAINEL],
+    ['situacao', 'Situação da carga', 'Situação', ['DOCUMENTACAO', ...PAINEL]],
     ['travas', 'Travas', 'Travas', PAINEL],
     ['rastreio', 'Rastreio', 'Rastreio', PAINEL],
   ]],
@@ -50,7 +52,7 @@ export const GRUPOS = [
 
 const TELAS = GRUPOS.flatMap(([, itens]) => itens);
 // O que mais se usa andando: cabe na barra do celular, junto com o Menu.
-const NA_BARRA = ['home', 'coletor', 'desovas', 'agendamentos', 'documentacao', 'layout'];
+const NA_BARRA = ['home', 'coletor', 'desovas', 'agendamentos', 'documentacao', 'situacao', 'layout'];
 const MAX_NA_BARRA = 4;
 
 export const podeAbrir = (papel, tela) => tela === 'senha' || TELAS.some(([t, , , perfis]) => t === tela && perfis.includes(papel));

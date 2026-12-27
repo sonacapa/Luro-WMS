@@ -1,10 +1,13 @@
 // Carga avariada pode ir para a quadra, mas só com o registro completo: foto, motivo, peso e medidas. A trava continua e impede a saída.
 // Devolve { motivo, mensagem } quando a trava impede mover a etiqueta, ou null.
+const SO_IMPEDEM_SAIDA = ['BLOQ_PAGAMENTO', 'BLOQ_FRETE', 'BLOQ_ICMS', 'BLOQ_AFRMM', 'BLOQ_FMA'];
 export async function impedimentoDaTrava(client, unidade) {
   if (Number(unidade.active_locks_count) === 0) return null;
-  const { rows: outras } = await client.query(
-    "SELECT 1 FROM unit_locks WHERE unit_id = $1 AND is_active AND lock_type <> 'BLOQ_AVARIA' LIMIT 1", [unidade.id]);
-  if (outras.length > 0) return { motivo: 'UNIDADE_BLOQUEADA', mensagem: 'LPN bloqueado. Não pode ser movido.' };
+  const { rows: ativas } = await client.query('SELECT lock_type AS tipo FROM unit_locks WHERE unit_id = $1 AND is_active', [unidade.id]);
+  // Pagamento, frete, impostos e abandono impedem a saída, não a mudança de posição dentro do armazém.
+  const impedem = ativas.filter((t) => !SO_IMPEDEM_SAIDA.includes(t.tipo));
+  if (impedem.length === 0) return null;
+  if (impedem.some((t) => t.tipo !== 'BLOQ_AVARIA')) return { motivo: 'UNIDADE_BLOQUEADA', mensagem: 'LPN bloqueado. Não pode ser movido.' };
   const { rows: [r] } = await client.query(
     `SELECT COUNT(*)::int AS registros,
             COALESCE(bool_or(NULLIF(trim(d.notes), '') IS NULL), FALSE) AS "semMotivo",

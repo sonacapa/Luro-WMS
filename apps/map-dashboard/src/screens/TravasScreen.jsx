@@ -9,7 +9,7 @@ import { lerFotoAvaria, listarAvarias } from '../api/avarias.js';
 import { useVoltar } from '../utils/voltar.js';
 import { Miniatura, quando } from './desova/comum.jsx';
 import { Filtro } from '../components/Pecas.jsx';
-import { SO_COORDENACAO, TIPOS_TRAVA as TIPOS, TOM_TRAVA } from '../utils/travas.js';
+import { SO_ADMIN, SO_COORDENACAO, TIPOS_TRAVA as TIPOS, TOM_TRAVA } from '../utils/travas.js';
 import { quandoCurto } from '../utils/quando.js';
 import '../styles/usuarios.css';
 import '../styles/desova.css';
@@ -45,6 +45,7 @@ function NovaTrava({ token, onFeito, onErro }) {
         <label className="usr-field">Motivo<input className="usr-input" value={dados.motivo} onChange={alterar('motivo')} required /></label>
         <button type="submit" className="usr-btn usr-btn--primario" disabled={enviando}>Aplicar trava</button>
       </form>
+      {SO_ADMIN.includes(dados.tipo) && <p className="usr-nota">Bloqueia o lote inteiro da etiqueta. Só o administrador tira.</p>}
     </section>
   );
 }
@@ -74,7 +75,8 @@ function Escolhida({ trava, token, podeBaixar, onFeito, onErro }) {
   const [motivo, setMotivo] = useState('');
   const [evidencia, setEvidencia] = useState('');
   const quadro = useRef(null);
-  const controlada = SO_COORDENACAO.includes(trava.tipo);
+  const doLote = SO_ADMIN.includes(trava.tipo) && trava.lote;
+  const controlada = SO_COORDENACAO.includes(trava.tipo) || SO_ADMIN.includes(trava.tipo);
   useEffect(() => { quadro.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [trava.id]);
   async function baixar(e) {
     e.preventDefault();
@@ -82,7 +84,7 @@ function Escolhida({ trava, token, podeBaixar, onFeito, onErro }) {
   }
   return (
     <section ref={quadro} className="usr-card trv-escolhida">
-      <h2>{podeBaixar ? 'Baixar trava' : 'Trava'} de {trava.lpn}</h2>
+      <h2>{podeBaixar ? 'Baixar trava' : 'Trava'} de {doLote ? `todo o lote ${trava.lote}` : trava.lpn}</h2>
       {trava.tipo === 'BLOQ_AVARIA' && <Avarias token={token} lpn={trava.lpn} onErro={onErro} />}
       {podeBaixar && (
         <form className="usr-filtros" onSubmit={baixar}>
@@ -91,7 +93,7 @@ function Escolhida({ trava, token, podeBaixar, onFeito, onErro }) {
           <button type="submit" className="usr-btn usr-btn--primario">Confirmar baixa</button>
         </form>
       )}
-      <p className="usr-nota">Travas de órgão, avaria e lacre só podem ser baixadas pela coordenação.</p>
+      <p className="usr-nota">{doLote ? 'Esta trava é do lote inteiro. Só o administrador tira.' : 'Travas de órgão, avaria e lacre só podem ser baixadas pela coordenação.'}</p>
     </section>
   );
 }
@@ -104,7 +106,7 @@ export function TravasScreen({ session, onSessionExpired }) {
   const [erro, setErro] = useState('');
   const coordenacao = ['COORDENADOR', 'ADMIN'].includes(session.user.role);
   const podeAplicar = ['OPERADOR', 'COORDENADOR', 'ADMIN'].includes(session.user.role);
-  const podeBaixar = (t) => podeAplicar && (coordenacao || !SO_COORDENACAO.includes(t.tipo));
+  const podeBaixar = (t) => podeAplicar && (SO_ADMIN.includes(t.tipo) ? session.user.role === 'ADMIN' : coordenacao || !SO_COORDENACAO.includes(t.tipo));
 
   const carregar = useCallback(async () => {
     try { setTravas(await listarTravas(session.token)); } catch (error) {
@@ -145,7 +147,7 @@ export function TravasScreen({ session, onSessionExpired }) {
                       <td data-rotulo="Aplicada" title={`Por ${t.aplicadaPor}`}>{quandoCurto(t.aplicadaEm)}</td>
                       <td data-rotulo="Ações">{(podeBaixar(t) || t.tipo === 'BLOQ_AVARIA')
                         ? <button type="button" className="usr-btn usr-btn--linha" aria-label={`${t.tipo === 'BLOQ_AVARIA' ? 'Ver fotos' : 'Baixar'} de ${t.lpn}`} onClick={() => setEscolhida(t.id)}>{t.tipo === 'BLOQ_AVARIA' ? 'Ver fotos' : 'Baixar'}</button>
-                        : <span className="usr-nota">Só a coordenação</span>}</td>
+                        : <span className="usr-nota">{SO_ADMIN.includes(t.tipo) ? 'Só o administrador' : 'Só a coordenação'}</span>}</td>
                     </tr>
                   ))}
                 </tbody>

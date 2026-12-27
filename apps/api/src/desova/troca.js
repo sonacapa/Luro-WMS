@@ -126,7 +126,8 @@ async function criarNova(client, u, casa, qtd, parcial) {
 async function levarTravasEAvarias(client, u, nova, casa, ator, dispositivo) {
   await client.query(
     `INSERT INTO unit_locks (unit_id, lock_type, reference_code, reason, evidence_url, applied_by, applied_at)
-     SELECT $2, lock_type, reference_code, reason, evidence_url, applied_by, applied_at FROM unit_locks WHERE unit_id = $1 AND is_active`,
+     SELECT $2, lock_type, reference_code, reason, evidence_url, applied_by, applied_at FROM unit_locks WHERE unit_id = $1 AND is_active
+     ON CONFLICT DO NOTHING`,
     [u.id, nova.id],
   );
   const { rows } = await client.query(

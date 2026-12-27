@@ -1,6 +1,7 @@
 // "Resolver agora" da tela inicial: cada item que pede atenção, com o motivo e a tela que resolve.
 // A regra é a mesma do número "Pedem atenção" (inicio.js): problema, ou 1 minuto depois do horário sem começar.
 import { getTodayDevanning, getTodayLoads } from './kpis.js';
+import { prazosPerto } from '../aduana/service.js';
 
 const MIN_MS = 60_000;
 const HORA_MIN = 60;
@@ -37,8 +38,17 @@ export function pendenciaDaDesova(d, agora) {
   return { ...base, ordem: 1, tipo: 'Atrasado', titulo: `Desova do ${d.conteiner} atrasada há ${ha(d.previsto, agora)}`, texto: `${doca}. ${carga}`, acao: 'Abrir desova' };
 }
 
+// Abandono: avisa 30 dias antes. Vencido ou com até 15 dias sobe para o topo.
+export function pendenciaDoPrazo(l) {
+  const { dias, regime, nivel } = l.prazo;
+  const oque = regime ? 'Entreposto do' : 'Prazo de abandono do';
+  const quando = dias < 0 ? `venceu há ${plural(-dias, 'dia', 'dias')}` : dias === 0 ? 'vence hoje' : `vence em ${plural(dias, 'dia', 'dias')}`;
+  return { id: `prazo-${l.lote}`, tela: 'situacao', ordem: nivel === 'aviso' ? 3 : 1, tipo: 'Prazo', titulo: `${oque} lote ${l.lote} ${quando}`,
+    texto: [l.consignatario, plural(l.etiquetas, 'etiqueta', 'etiquetas')].filter(Boolean).join(', ') + '.', acao: 'Ver situação' };
+}
+
 export async function pendenciasDoInicio(agora = new Date()) {
-  const [cargas, { desovas }] = await Promise.all([getTodayLoads(), getTodayDevanning()]);
-  return [...cargas.map((l) => pendenciaDoCarregamento(l, agora)), ...desovas.map((d) => pendenciaDaDesova(d, agora))]
+  const [cargas, { desovas }, prazos] = await Promise.all([getTodayLoads(), getTodayDevanning(), prazosPerto(agora)]);
+  return [...cargas.map((l) => pendenciaDoCarregamento(l, agora)), ...desovas.map((d) => pendenciaDaDesova(d, agora)), ...prazos.map(pendenciaDoPrazo)]
     .filter(Boolean).sort((a, b) => a.ordem - b.ordem).map(({ ordem, ...p }) => p);
 }

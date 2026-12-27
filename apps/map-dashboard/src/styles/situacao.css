@@ -1,0 +1,13 @@
+/* Situação da carga */
+.sit-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.sit-selos { display: grid; justify-items: end; gap: 6px; flex-shrink: 0; }
+.sit-selos .selo, .sit-selos .usr-nota { justify-self: end; }
+.sit-quadro .doc-lista { overflow-y: auto; }
+.sit-trava { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 0; border-top: 1px solid #efedf4; }
+.sit-trava p { flex: 1 1 220px; margin: 0; overflow-wrap: anywhere; }
+.sit-trava small { display: block; color: var(--muted); font-size: 0.875rem; }
+.sit-tirar { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.sit-tirar > .sit-botoes, .sit-tirar > .dsv-nota { grid-column: 1 / -1; }
+.sit-botoes { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 640px) { .sit-botoes .usr-btn { flex: 1; min-height: 48px; } }
+.dsv--fila > .usr-field + .doc-quadro, .dsv--fila > .usr-field + .usr-aviso { margin-top: 16px; }

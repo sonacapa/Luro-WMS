@@ -4,7 +4,10 @@ import { pool } from '../db.js';
 import { DomainError } from '../http/problem.js';
 import { inTransaction } from '../layout/service.js';
 
-export const TIPOS_TRAVA = ['BLOQ_DTA', 'BLOQ_RFB', 'BLOQ_MAPA', 'BLOQ_ANVISA', 'BLOQ_AVARIA', 'BLOQ_LACRE', 'BLOQ_COMERCIAL'];
+export const TIPOS_TRAVA = ['BLOQ_DTA', 'BLOQ_RFB', 'BLOQ_MAPA', 'BLOQ_ANVISA', 'BLOQ_AVARIA', 'BLOQ_LACRE', 'BLOQ_COMERCIAL',
+  'BLOQ_PAGAMENTO', 'BLOQ_FRETE', 'BLOQ_ICMS', 'BLOQ_AFRMM', 'BLOQ_FMA'];
+// Falta de pagamento, frete, impostos e abandono: só o administrador tira, com o comprovante ou o documento.
+export const TRAVAS_SO_ADMIN = ['BLOQ_PAGAMENTO', 'BLOQ_FRETE', 'BLOQ_ICMS', 'BLOQ_AFRMM', 'BLOQ_FMA'];
 // R-05: travas de órgão, de avaria e de lacre só podem ser baixadas por coordenador ou acima, com evidência.
 export const TRAVAS_COM_EVIDENCIA = ['BLOQ_RFB', 'BLOQ_ANVISA', 'BLOQ_MAPA', 'BLOQ_AVARIA', 'BLOQ_LACRE'];
 export const PAPEIS_BAIXA_CONTROLADA = ['COORDENADOR', 'ADMIN'];
@@ -40,6 +43,11 @@ export function parseBaixa(body) {
 }
 
 export async function aplicarTrava(lpn, dados, ator) {
+  // Estas são do lote: bipar uma etiqueta trava o lote inteiro.
+  if (TRAVAS_SO_ADMIN.includes(dados.tipo)) {
+    const { rows } = await pool.query("SELECT lote_codigo AS lote FROM inventory_units WHERE lpn = $1 AND status NOT IN ('EXPEDIDA', 'CANCELADA')", [lpn]);
+    if (rows[0]?.lote) return { lpn, ...await travarLote(rows[0].lote, dados, ator) };
+  }
   return inTransaction(ator, async (client) => {
     const { rows } = await client.query('SELECT id, status FROM inventory_units WHERE lpn = $1 FOR UPDATE', [lpn]);
     if (rows.length === 0) throw new DomainError({ status: 404, code: 'LPN_DESCONHECIDO', title: 'Etiqueta não encontrada' });
@@ -81,25 +89,61 @@ export async function listarTravasAtivas() {
   return rows;
 }
 
+const BAIXAR_SQL = `UPDATE unit_locks SET is_active = FALSE, released_by = $2, released_at = NOW(), unlock_reason = $3, evidence_url = COALESCE($4, evidence_url) WHERE id = ANY($1::uuid[])`;
+
+function conferirBaixa(tipo, dados, papel) {
+  if (TRAVAS_SO_ADMIN.includes(tipo) && papel !== 'ADMIN') {
+    throw new DomainError({ status: 403, code: 'PERFIL_SEM_PERMISSAO', title: 'Esta trava só pode ser tirada pelo administrador' });
+  }
+  if (TRAVAS_COM_EVIDENCIA.includes(tipo) && !PAPEIS_BAIXA_CONTROLADA.includes(papel)) {
+    throw new DomainError({ status: 403, code: 'PERFIL_SEM_PERMISSAO', title: 'Trava de órgão, avaria ou lacre só pode ser baixada por coordenador ou administrador' });
+  }
+  if ([...TRAVAS_SO_ADMIN, ...TRAVAS_COM_EVIDENCIA].includes(tipo) && !dados.evidencia) throw invalido('Esta trava exige evidência (link ou número do documento de liberação).');
+}
+
 export async function baixarTrava(id, dados, ator, papel) {
+  const { rows: [doLote] } = await pool.query(
+    `SELECT k.lock_type AS tipo, u.lote_codigo AS lote FROM unit_locks k JOIN inventory_units u ON u.id = k.unit_id
+     WHERE k.id = $1 AND k.is_active AND u.lote_codigo IS NOT NULL AND k.lock_type::text = ANY($2)`, [id, TRAVAS_SO_ADMIN]);
+  if (doLote) return { id, baixada: true, ...await baixarTravaDoLote(doLote.lote, doLote.tipo, dados, ator, papel) };
   return inTransaction(ator, async (client) => {
     const { rows } = await client.query('SELECT id, lock_type, is_active FROM unit_locks WHERE id = $1 FOR UPDATE', [id]);
     if (rows.length === 0) throw new DomainError({ status: 404, code: 'TRAVA_NAO_ENCONTRADA', title: 'Trava não encontrada' });
     const trava = rows[0];
     if (!trava.is_active) throw new DomainError({ status: 409, code: 'TRAVA_JA_BAIXADA', title: 'Esta trava já foi baixada' });
-    if (TRAVAS_COM_EVIDENCIA.includes(trava.lock_type)) {
-      if (!PAPEIS_BAIXA_CONTROLADA.includes(papel)) {
-        throw new DomainError({ status: 403, code: 'PERFIL_SEM_PERMISSAO', title: 'Trava de órgão, avaria ou lacre só pode ser baixada por coordenador ou administrador' });
-      }
-      if (!dados.evidencia) throw invalido('Esta trava exige evidência (link ou número do documento de liberação).');
-    }
-    await client.query(
-      `UPDATE unit_locks
-       SET is_active = FALSE, released_by = $2, released_at = NOW(), unlock_reason = $3,
-           evidence_url = COALESCE($4, evidence_url)
-       WHERE id = $1`,
-      [id, ator.login, dados.motivo, dados.evidencia],
-    );
+    conferirBaixa(trava.lock_type, dados, papel);
+    await client.query(BAIXAR_SQL, [[id], ator.login, dados.motivo, dados.evidencia]);
     return { id, baixada: true };
+  });
+}
+
+// Falta de pagamento, impostos e abandono são do lote inteiro: trava e baixa todas as etiquetas dele de uma vez.
+const NO_ARMAZEM = "status NOT IN ('EXPEDIDA', 'CANCELADA')";
+
+export async function travarLote(lote, dados, ator) {
+  return inTransaction(ator, async (client) => {
+    const { rows: unidades } = await client.query(`SELECT id FROM inventory_units WHERE lote_codigo = $1 AND ${NO_ARMAZEM} ORDER BY id FOR UPDATE`, [lote]);
+    if (unidades.length === 0) throw new DomainError({ status: 404, code: 'LOTE_NAO_ENCONTRADO', title: `O lote ${lote} não tem carga no armazém` });
+    const { rowCount } = await client.query(
+      `INSERT INTO unit_locks (unit_id, lock_type, reference_code, reason, evidence_url, applied_by)
+       SELECT x, $2::lock_type, $3, $4, $5, $6 FROM unnest($1::uuid[]) x
+       WHERE NOT EXISTS (SELECT 1 FROM unit_locks k WHERE k.unit_id = x AND k.is_active AND k.lock_type = $2::lock_type)`,
+      [unidades.map((u) => u.id), dados.tipo, dados.referencia, dados.motivo, dados.evidencia, ator.login],
+    );
+    if (rowCount === 0) throw new DomainError({ status: 409, code: 'TRAVA_DUPLICADA', title: `O lote ${lote} já está com esta trava` });
+    return { lote, tipo: dados.tipo, etiquetas: rowCount };
+  });
+}
+
+export async function baixarTravaDoLote(lote, tipo, dados, ator, papel) {
+  // Avaria é conferida etiqueta por etiqueta, com as fotos.
+  if (!TIPOS_TRAVA.includes(tipo) || tipo === 'BLOQ_AVARIA') throw invalido('Tipo de trava inválido.');
+  conferirBaixa(tipo, dados, papel);
+  return inTransaction(ator, async (client) => {
+    const { rows } = await client.query(
+      `SELECT k.id FROM unit_locks k JOIN inventory_units u ON u.id = k.unit_id WHERE u.lote_codigo = $1 AND k.lock_type = $2::lock_type AND k.is_active ORDER BY k.id FOR UPDATE OF k`, [lote, tipo]);
+    if (rows.length === 0) throw new DomainError({ status: 409, code: 'TRAVA_JA_BAIXADA', title: 'Esta trava já foi baixada' });
+    await client.query(BAIXAR_SQL, [rows.map((t) => t.id), ator.login, dados.motivo, dados.evidencia]);
+    return { lote, tipo, etiquetas: rows.length };
   });
 }

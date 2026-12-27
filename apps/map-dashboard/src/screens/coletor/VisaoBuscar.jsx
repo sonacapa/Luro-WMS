@@ -7,9 +7,10 @@ import { CartaoCarga } from './CartaoCarga.jsx';
 import { useLeitor } from './leitor.js';
 import { BotaoCamera } from '../../components/BotaoCamera.jsx';
 import { useVoltar } from '../../utils/voltar.js';
+import { SO_ADMIN, TIPOS_TRAVA as TODOS_OS_TIPOS } from '../../utils/travas.js';
 
 // Avaria não está aqui: ela é registrada com foto, peso e medidas em Registrar avaria.
-const TIPOS_TRAVA = [['BLOQ_RFB', 'Receita Federal'], ['BLOQ_ANVISA', 'ANVISA'], ['BLOQ_MAPA', 'MAPA'], ['BLOQ_DTA', 'DTA'], ['BLOQ_LACRE', 'Lacre'], ['BLOQ_COMERCIAL', 'Comercial']];
+const TIPOS_TRAVA = TODOS_OS_TIPOS.filter(([t]) => t !== 'BLOQ_AVARIA');
 
 function BloquearEtiqueta({ token, lpn, onResultado, onFeito, onCancelar }) {
   const [tipo, setTipo] = useState(TIPOS_TRAVA[0][0]);
@@ -19,8 +20,8 @@ function BloquearEtiqueta({ token, lpn, onResultado, onFeito, onCancelar }) {
     e.preventDefault();
     setEnviando(true);
     try {
-      await aplicarTrava(token, lpn, { tipo, motivo });
-      onResultado({ ok: true, texto: `Etiqueta ${lpn} bloqueada.` });
+      const r = await aplicarTrava(token, lpn, { tipo, motivo });
+      onResultado({ ok: true, texto: r.lote ? `Lote ${r.lote} bloqueado: ${r.etiquetas} etiqueta(s).` : `Etiqueta ${lpn} bloqueada.` });
       onFeito();
     } catch (error) { onResultado({ ok: false, texto: mensagemDe(error) }); setEnviando(false); }
   }
@@ -29,6 +30,7 @@ function BloquearEtiqueta({ token, lpn, onResultado, onFeito, onCancelar }) {
       <label className="col-campo"><span>Quem bloqueou</span>
         <select className="col-input" value={tipo} onChange={(e) => setTipo(e.target.value)}>{TIPOS_TRAVA.map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select>
       </label>
+      {SO_ADMIN.includes(tipo) && <p className="col-ajuda">Bloqueia o lote inteiro. Só o administrador tira.</p>}
       <label className="col-campo"><span>Motivo</span><input className="col-input" required value={motivo} onChange={(e) => setMotivo(e.target.value)} /></label>
       <div className="col-acoes-linha">
         <button type="button" className="col-botao col-botao--secundario" onClick={onCancelar}>Cancelar</button>

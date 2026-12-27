@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { requireAuth } from '../auth/middleware.js';
 import { requireRole } from '../auth/roles.js';
 import { DomainError } from '../http/problem.js';
-import { aplicarTrava, baixarTrava, listarTravasAtivas, parseBaixa, parseNovaTrava } from '../travas/service.js';
+import { aplicarTrava, baixarTrava, baixarTravaDoLote, listarTravasAtivas, parseBaixa, parseNovaTrava, travarLote } from '../travas/service.js';
 
 const PAPEIS_TRAVA = ['OPERADOR', 'COORDENADOR', 'ADMIN'];
 const PAPEIS_LEITURA = ['OPERADOR', 'COORDENADOR', 'ADMIN', 'AUDITOR', 'GESTOR'];
@@ -28,6 +28,14 @@ export function travasRouter() {
   router.post('/locks/:id/release', requireAuth, requireRole(...PAPEIS_TRAVA), async (req, res) => {
     if (!UUID_PATTERN.test(req.params.id)) throw new DomainError({ status: 404, code: 'TRAVA_NAO_ENCONTRADA', title: 'Trava não encontrada' });
     res.json(await baixarTrava(req.params.id, parseBaixa(req.body), atorDe(req), req.auth.role));
+  });
+
+  router.post('/lotes/:lote/locks', requireAuth, requireRole(...PAPEIS_TRAVA, 'DOCUMENTACAO'), async (req, res) => {
+    res.status(201).json(await travarLote(req.params.lote.trim().toUpperCase(), parseNovaTrava(req.body), atorDe(req)));
+  });
+
+  router.post('/lotes/:lote/locks/:tipo/release', requireAuth, requireRole(...PAPEIS_TRAVA), async (req, res) => {
+    res.json(await baixarTravaDoLote(req.params.lote.trim().toUpperCase(), req.params.tipo, parseBaixa(req.body), atorDe(req), req.auth.role));
   });
 
   return router;

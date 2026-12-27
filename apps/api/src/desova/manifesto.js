@@ -1,6 +1,7 @@
 // Manifesto do contêiner: cadastro, BLs com lote gerado pelo sistema e desconsolidação (docs/decisions/0003).
 import { DomainError } from '../http/problem.js';
 import { inTransaction } from '../layout/service.js';
+import { TRAVAS_SO_ADMIN } from '../travas/service.js';
 import { auditar } from '../coletor/service.js';
 import { invalido, lotesComProgresso, sessaoTravada, txt } from './comum.js';
 import { desfazerConfirmacao } from './documento.js';
@@ -134,6 +135,9 @@ export function desconsolidarBl(id, loteId, body, ator) {
     const original = (await lotesComProgresso(client, id)).find((l) => l.id === loteId);
     if (!original) throw new DomainError({ status: 404, code: 'LOTE_INVALIDO', title: 'BL não encontrado nesta desova' });
     if (original.pendencias.length > 0) throw conflito('LOTE_PENDENTE', `O lote ${original.lote} está pendente. Regularize antes de desconsolidar o BL ${original.houseBl}`);
+    const { rowCount: travado } = await client.query(
+      'SELECT 1 FROM unit_locks k JOIN inventory_units u ON u.id = k.unit_id WHERE u.devanning_lot_id = $1 AND k.is_active AND k.lock_type::text = ANY($2) LIMIT 1', [loteId, TRAVAS_SO_ADMIN]);
+    if (travado > 0) throw conflito('LOTE_TRAVADO', `O lote ${original.lote} tem trava de pagamento, frete, imposto ou abandono. O administrador precisa tirar a trava antes de desconsolidar`);
     await exigirCargaLivre(client, original);
     const soma = novos.reduce((a, l) => a + l.quantidade, 0);
     if (soma !== original.declarado) throw invalido(`Os BLs house somam ${soma} volume(s), mas o BL ${original.houseBl} tem ${original.declarado}.`);
@@ -148,6 +152,11 @@ export function desconsolidarBl(id, loteId, body, ator) {
     // Falta e sobra passam a ser apuradas em cada BL house.
     await client.query("UPDATE devanning_scans SET cancelada = TRUE WHERE lot_id = $1 AND divergence_type IN ('FALTA', 'SOBRA') AND NOT cancelada", [loteId]);
     const lotes = await inserirLotes(client, id, novos, loteId);
+    // A carga continua sem liberação da Receita até a documentação informar cada BL house.
+    await client.query(
+      `INSERT INTO lot_customs (lote_codigo, situacao, documento, numero, canal, zona, contagem_desde, entreposto_ate, updated_by)
+       SELECT n, c.situacao, c.documento, c.numero, c.canal, c.zona, c.contagem_desde, c.entreposto_ate, $3 FROM lot_customs c CROSS JOIN unnest($2::text[]) n WHERE c.lote_codigo = $1`,
+      [original.lote, lotes.map((l) => l.lote), ator.login]);
     const etiquetasParaTrocar = await concluirTroca(client, s, loteId, ator);
     await auditar(client, 'devanning_sessions', s.container_no, 'BL_DESCONSOLIDADO', ator, null, { bl: original.houseBl, lote: original.lote, novos: lotes, etiquetasCanceladas: etiquetas.length, etiquetasParaTrocar, faltas: original.faltas, sobras: original.sobras });
     const aviso = etiquetasParaTrocar > 0 ? ` Troque ${etiquetasParaTrocar} etiqueta(s) da carga já registrada, em Coletor > Trocar etiqueta.` : '';

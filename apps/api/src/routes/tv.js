@@ -36,7 +36,7 @@ export function tvRouter() {
 
   router.get('/inicio/pendencias', requireAuth, requireRole(...PENDENCIAS_LEITORES), async (req, res) => {
     const lista = await pendenciasDoInicio();
-    res.json(req.auth.role === 'DOCUMENTACAO' ? lista.filter((p) => p.tela === 'documentacao') : lista);
+    res.json(req.auth.role === 'DOCUMENTACAO' ? lista.filter((p) => ['documentacao', 'situacao'].includes(p.tela)) : lista);
   });
 
   return router;

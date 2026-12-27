@@ -5,6 +5,7 @@ import { pool } from '../db.js';
 import { DomainError } from '../http/problem.js';
 import { inTransaction } from '../layout/service.js';
 import { unidadeEmLotePendente } from '../desova/pendencias.js';
+import { impedimentoAduaneiroDaEtiqueta } from '../aduana/service.js';
 import {
   CODIGO_CURTO_SQL, auditar, guardarResultado, negado, permitido, resultadoGuardado, unidadePorLpn,
 } from './service.js';
@@ -209,6 +210,8 @@ async function validarColeta(client, agenda, lpn, ator) {
   }
   if (Number(unidade.active_locks_count) > 0) return negado('UNIDADE_BLOQUEADA', 'lpn', 'Etiqueta bloqueada. Não pode ser carregada.');
   if (await unidadeEmLotePendente(client, unidade.id)) return negado('LOTE_PENDENTE', 'lpn', 'Lote pendente de regularização (carga não identificada). Não pode sair.');
+  const aduana = await impedimentoAduaneiroDaEtiqueta(client, unidade.id);
+  if (aduana) return negado('SEM_LIBERACAO_ADUANEIRA', 'lpn', aduana);
 
   const { rows } = await client.query(
     `SELECT COALESCE(SUM(expected_qty), 0) AS total, COALESCE(SUM(picked_qty), 0) AS coletado

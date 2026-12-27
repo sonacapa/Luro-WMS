@@ -8,6 +8,7 @@ import {
   resultadoGuardado, unidadePorLpn, zonaAlfandegada,
 } from './service.js';
 import { unidadeEmLotePendente } from '../desova/pendencias.js';
+import { impedimentoAduaneiroDaEtiqueta } from '../aduana/service.js';
 
 export async function estaNaSeparacao(client, slotId) {
   if (!slotId) return false;
@@ -91,6 +92,8 @@ async function validarSeparacao(client, lpnBipado, destinoBipado, confirmado) {
   if (!unidade) return negado('LPN_DESCONHECIDO', 'lpn', 'Etiqueta não encontrada no sistema.');
   if (Number(unidade.active_locks_count) > 0) return negado('UNIDADE_BLOQUEADA', 'lpn', 'Etiqueta bloqueada. Não pode ser separada.');
   if (await unidadeEmLotePendente(client, unidade.id)) return negado('LOTE_PENDENTE', 'lpn', 'Lote pendente de regularização (carga não identificada). Não pode sair.');
+  const aduana = await impedimentoAduaneiroDaEtiqueta(client, unidade.id);
+  if (aduana) return negado('SEM_LIBERACAO_ADUANEIRA', 'lpn', aduana);
   if (!['DISPONIVEL', 'RESERVADA_CARGA'].includes(unidade.status)) {
     return negado('STATUS_INVALIDO', 'lpn', `Etiqueta com status ${unidade.status} não pode ser separada agora.`);
   }
