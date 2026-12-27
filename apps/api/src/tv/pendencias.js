@@ -1,7 +1,8 @@
 // "Resolver agora" da tela inicial: cada item que pede atenção, com o motivo e a tela que resolve.
-// A regra é a mesma do número "Pedem atenção" (inicio.js): problema, ou 1 minuto depois do horário sem começar.
+// A regra é a mesma do número "Pedem atenção" (inicio.js): problema, ou 20 minutos depois do horário sem começar.
 import { getTodayDevanning, getTodayLoads } from './kpis.js';
 import { prazosPerto } from '../aduana/service.js';
+import { minutosDeAtraso } from '../agendamentos/atraso.js';
 
 const MIN_MS = 60_000;
 const HORA_MIN = 60;
@@ -23,7 +24,7 @@ export function pendenciaDoCarregamento(l, agora) {
   const doca = l.doca ? `, ${l.doca}` : '';
   if (l.status === 'RETIDO_BLOQUEIO') return { ...base, ordem: 0, tipo: 'Bloqueado', titulo: `${l.placa} retido${doca}`, texto: 'Há etiqueta com trava ativa. Baixe a trava para o veículo sair.', tela: 'travas', acao: 'Ver travas' };
   if (l.status === 'NO_SHOW') return { ...base, ordem: 3, tipo: 'Não veio', titulo: `${l.placa} não compareceu`, texto: 'A carga está livre para outro agendamento.', acao: 'Ver agenda' };
-  const passou = NAO_COMECOU.includes(l.status) && !l.inicio && agora - new Date(l.agendadoPara) >= MIN_MS;
+  const passou = NAO_COMECOU.includes(l.status) && !l.inicio && minutosDeAtraso(l.agendadoPara, agora) > 0;
   if (!passou) return null;
   return { ...base, ordem: 1, tipo: 'Atrasado', titulo: `${l.placa} atrasado há ${ha(l.agendadoPara, agora)}${doca}`, texto: LUGAR[l.status], acao: l.status === 'NO_PATIO' ? 'Liberar veículo' : 'Ver agenda' };
 }

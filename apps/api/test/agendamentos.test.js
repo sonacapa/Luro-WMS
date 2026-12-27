@@ -42,7 +42,7 @@ async function lote(nome, quantidade) {
 }
 
 async function novo(loteCodigo, extra = {}) {
-  const r = await chamar(coord, 'POST', '/appointments', { placa: 'ABC1D23', agendadoPara: new Date().toISOString(), transportadora: 'Teste', lotes: [loteCodigo].filter(Boolean), ...extra });
+  const r = await chamar(coord, 'POST', '/appointments', { placa: 'ABC1D23', motoristaCelular: '13999990000', agendadoPara: new Date().toISOString(), transportadora: 'Teste', lotes: [loteCodigo].filter(Boolean), ...extra });
   if (r.body?.agendamento) codigos.push(r.body.agendamento);
   return r;
 }
@@ -88,8 +88,8 @@ describe('criar agendamento', () => {
   });
 
   test('placa inválida é 400 e operador não cria (403)', async () => {
-    assert.equal((await chamar(coord, 'POST', '/appointments', { placa: 'X', agendadoPara: new Date().toISOString() })).status, 400);
-    assert.equal((await chamar(operador, 'POST', '/appointments', { placa: 'ABC1D23', agendadoPara: new Date().toISOString() })).status, 403);
+    assert.equal((await chamar(coord, 'POST', '/appointments', { placa: 'X', motoristaCelular: '13999990000', agendadoPara: new Date().toISOString() })).status, 400);
+    assert.equal((await chamar(operador, 'POST', '/appointments', { placa: 'ABC1D23', motoristaCelular: '13999990000', agendadoPara: new Date().toISOString() })).status, 403);
   });
 });
 

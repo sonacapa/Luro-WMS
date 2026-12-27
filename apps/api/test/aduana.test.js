@@ -42,7 +42,7 @@ const doLote = async (lote) => (await chamar('ADMIN', 'GET', '/situacao-aduaneir
 let dias = 40;
 async function agendar(lote) {
   dias += 1;
-  const r = await chamar('ADMIN', 'POST', '/appointments', { placa: 'ADU1A23', agendadoPara: new Date(Date.now() + dias * 86400000).toISOString(), lotes: [lote] });
+  const r = await chamar('ADMIN', 'POST', '/appointments', { placa: 'ADU1A23', motoristaCelular: '13999990000', agendadoPara: new Date(Date.now() + dias * 86400000).toISOString(), lotes: [lote] });
   if (r.body?.agendamento) agendas.push(r.body.agendamento);
   return r;
 }

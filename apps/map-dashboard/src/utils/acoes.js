@@ -15,7 +15,7 @@ export const ACOES = {
   SITUACAO_ADUANEIRA: 'Situação da carga informada',
   INSERT: 'Trava aplicada', UPDATE: 'Trava baixada',
   AGENDAMENTO_ALTERADO: 'Agendamento alterado', AGENDAMENTO_CANCELADO: 'Agendamento cancelado', LAYOUT_IMPORTADO: 'Layout salvo', CENARIO_EXEMPLO_CRIADO: 'Exemplo criado',
-  AGENDAMENTO_CRIADO: 'Agendamento criado', VEICULO_CHEGOU: 'Veículo chegou', CHAMADO_PARA_DOCA: 'Veículo liberado', DOCA_TROCADA: 'Doca trocada', DOCA_CRIADA: 'Doca cadastrada', DOCA_ALTERADA: 'Doca alterada', DOCA_EXCLUIDA: 'Doca excluída', NAO_COMPARECEU: 'Não compareceu', CARREGAMENTO_INICIADO: 'Carregamento iniciado',
+  AGENDAMENTO_CRIADO: 'Agendamento criado', VEICULO_CHEGOU: 'Veículo chegou', CHAMADO_PARA_DOCA: 'Veículo liberado', DOCA_TROCADA: 'Doca trocada', DOCA_CRIADA: 'Doca cadastrada', DOCA_ALTERADA: 'Doca alterada', DOCA_EXCLUIDA: 'Doca excluída', NAO_COMPARECEU: 'Não compareceu', MOTORISTA_ENTROU: 'Motorista entrou no celular', MOTORISTA_A_CAMINHO: 'Motorista avisou que está indo', MOTORISTA_LEU_TERMO: 'Motorista abriu o termo de avaria', MOTORISTA_APARELHO_LIBERADO: 'Outro aparelho do motorista liberado', CARREGAMENTO_INICIADO: 'Carregamento iniciado',
   CARREGAMENTO_CONCLUIDO: 'Carregamento concluído', RETIDO_POR_TRAVA: 'Retido por trava', AGENDAMENTO_FECHADO: 'Agendamento fechado e expedido', AGENDAMENTO_STATUS_REVERTIDO: 'Status do agendamento voltou',
   OPERACAO_NEGADA: 'Operação negada', ESTOQUE_EXEMPLO_GERADO: 'Estoque de exemplo gerado',
   MOVIMENTO_PUTAWAY: 'Movimento: endereçamento', MOVIMENTO_TRANSFERENCIA: 'Movimento: transferência', MOVIMENTO_CARGA: 'Movimento: carga',

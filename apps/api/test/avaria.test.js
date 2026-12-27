@@ -125,7 +125,7 @@ describe('avaria no armazém', () => {
     await pool.query('UPDATE inventory_units SET lote_codigo = $1 WHERE lpn = ANY($2)', [lote, [lpn, boa]]);
     // Trava de avaria sem registro ainda impede: não há o que escrever no termo.
     await pool.query("INSERT INTO unit_locks (unit_id, lock_type, reason, applied_by) SELECT id, 'BLOQ_AVARIA', 'antiga', 'teste' FROM inventory_units WHERE lpn = $1", [lpn]);
-    const agendar = () => chamar(coord, 'POST', '/appointments', { placa: 'XYZ1A23', agendadoPara: new Date(Date.now() + 6e5).toISOString(), lotes: [lote] });
+    const agendar = () => chamar(coord, 'POST', '/appointments', { placa: 'XYZ1A23', motoristaCelular: '13999990000', agendadoPara: new Date(Date.now() + 6e5).toISOString(), lotes: [lote] });
     assert.match((await agendar()).body.detail, /1 travada/);
     await registrar(ficha(lpn));
     const { body: a, status } = await agendar();

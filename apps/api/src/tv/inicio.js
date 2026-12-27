@@ -1,18 +1,21 @@
 // Números do dia na tela inicial: ocupação, carregamentos, desovas e o que pede atenção.
-// "Atenção" segue a mesma regra do Modo TV (apps/map-dashboard/src/tv/painel.js): problema, ou 1 minuto depois do horário sem começar.
+// "Atenção" segue a mesma regra do Modo TV (apps/map-dashboard/src/tv/painel.js): problema, ou 20 minutos depois do horário sem começar.
 import { OCUPA_POSICAO_SQL } from '../coletor/service.js';
 import { pool } from '../db.js';
+import { TOLERANCIA_MIN } from '../agendamentos/atraso.js';
+
+const TOLERANCIA_SQL = `INTERVAL '${TOLERANCIA_MIN} minutes'`;
 
 export async function resumoDoInicio() {
   const { rows } = await pool.query(
     `WITH hoje AS (
        SELECT status, status IN ('NO_SHOW', 'RETIDO_BLOQUEIO')
-              OR (status IN ('AGENDADO', 'NO_PATIO', 'EM_DOCA') AND loading_started_at IS NULL AND scheduled_window_at <= NOW() - INTERVAL '1 minute') AS atencao
+              OR (status IN ('AGENDADO', 'NO_PATIO', 'EM_DOCA') AND loading_started_at IS NULL AND scheduled_window_at <= NOW() - ${TOLERANCIA_SQL}) AS atencao
        FROM load_appointments
        WHERE status <> 'CANCELADO'
          AND (scheduled_window_at AT TIME ZONE 'America/Sao_Paulo')::date = (NOW() AT TIME ZONE 'America/Sao_Paulo')::date
      ), abertas AS (
-       SELECT status, status = 'DIVERGENCIA' OR (status = 'ABERTA' AND scheduled_at <= NOW() - INTERVAL '1 minute') AS atencao
+       SELECT status, status = 'DIVERGENCIA' OR (status = 'ABERTA' AND scheduled_at <= NOW() - ${TOLERANCIA_SQL}) AS atencao
        FROM devanning_sessions
        WHERE master_bl IS NOT NULL AND master_bl NOT LIKE 'MBL-EX-%' AND status IN ('ABERTA', 'EM_ANDAMENTO', 'DIVERGENCIA')
      )

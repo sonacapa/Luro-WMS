@@ -1,7 +1,7 @@
 // Regras do Modo TV: em que grupo cada carregamento ou desova entra, o que está atrasado e em que ordem aparece. Funções puras.
 
-// Minutos depois do horário marcado para contar como atraso.
-export const TOLERANCIA_MIN = 0;
+// Minutos depois do horário marcado para contar como atraso. A API usa o mesmo número (apps/api/src/agendamentos/atraso.js).
+export const TOLERANCIA_MIN = 20;
 const AVISO_MIN = 30;
 const MIN_MS = 60_000;
 const HORA_MIN = 60;
@@ -33,7 +33,7 @@ const diaDe = (d) => parteDe(d, { day: '2-digit', month: '2-digit' });
 function classificar(item, marcado, iniciado, agora) {
   const { status } = item;
   const passou = marcado ? Math.floor((agora - new Date(marcado)) / MIN_MS) : null;
-  const atraso = passou !== null && !iniciado && NAO_COMECOU.includes(status) && passou > TOLERANCIA_MIN ? passou : 0;
+  const atraso = passou !== null && !iniciado && NAO_COMECOU.includes(status) && passou >= TOLERANCIA_MIN ? passou : 0;
   const grupo = CONCLUIDO.includes(status) ? 'concluido' : PROBLEMA.includes(status) || atraso > 0 ? 'atencao' : EM_OPERACAO.includes(status) ? 'operacao' : 'fila';
   const perto = grupo === 'fila' && passou !== null && status !== 'NO_PATIO' && -passou <= AVISO_MIN;
   const hora = !marcado ? 'Sem horário' : diaDe(marcado) === diaDe(agora) ? horaDe(marcado) : atraso >= DIA_MIN ? diaDe(marcado) : `${diaDe(marcado)} ${horaDe(marcado)}`;

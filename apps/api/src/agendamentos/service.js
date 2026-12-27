@@ -7,6 +7,7 @@ import { AGENDA_ATIVA_SQL } from '../coletor/agendaAtiva.js';
 import { lotePendente } from '../desova/pendencias.js';
 import { AVARIADA_SQL, TRAVADA_PARA_SAIR_SQL } from '../estoque/saidaAvariada.js';
 import { definirDoca, travarAgenda } from './docas.js';
+import { celularNoRegistro, lerCelular } from '../motorista/celular.js';
 import { LIBERADO_PELA_ADUANA_SQL, impedimentoAduaneiro } from '../aduana/service.js';
 
 const PLACA_PATTERN = /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/;
@@ -66,6 +67,8 @@ export function parseNovoAgendamento(body) {
   const lotes = Array.isArray(body?.lotes) ? body.lotes.map((l) => texto(l, 40)).filter(Boolean) : [];
   return {
     placa, quando,
+    // O celular é obrigatório: com ele e a placa o motorista entra para acompanhar.
+    motoristaCelular: lerCelular(body.motoristaCelular), motoristaNome: texto(body.motoristaNome),
     transportadora: texto(body.transportadora), veiculo: texto(body.veiculo, 30),
     lotes,
   };
@@ -84,9 +87,9 @@ export function criarAgendamento(dados, ator) {
     );
     const codigo = `AGD-${ano}-${String(seq[0].n).padStart(5, '0')}`;
     const { rows } = await client.query(
-      `INSERT INTO load_appointments (appointment_code, plate, status, scheduled_window_at, transportadora, veiculo)
-       VALUES ($1, $2, 'AGENDADO', $3, $4, $5) RETURNING id`,
-      [codigo, dados.placa, dados.quando, dados.transportadora, dados.veiculo],
+      `INSERT INTO load_appointments (appointment_code, plate, status, scheduled_window_at, transportadora, veiculo, motorista_nome, motorista_celular)
+       VALUES ($1, $2, 'AGENDADO', $3, $4, $5, $6, $7) RETURNING id`,
+      [codigo, dados.placa, dados.quando, dados.transportadora, dados.veiculo, dados.motoristaNome, dados.motoristaCelular],
     );
     let etiquetas = 0;
     for (const lote of dados.lotes) {
@@ -133,6 +136,7 @@ export async function listarAgendamentos() {
     `SELECT la.appointment_code AS agendamento, la.plate AS placa, la.transportadora, la.veiculo, la.dock_code AS doca,
             la.status, la.scheduled_window_at AS "agendadoPara", la.loading_started_by AS "iniciadoPor",
             la.arrived_at AS chegada, la.loading_started_at AS inicio, la.loading_finished_at AS fim,
+            la.motorista_nome AS "motoristaNome", la.motorista_celular AS "motoristaCelular", la.motorista_viu_em AS "motoristaViuEm", la.motorista_a_caminho_em AS "motoristaACaminhoEm",
             COUNT(ai.id)::int AS etiquetas, SUM(u.volumes)::float AS volumes, COUNT(DISTINCT u.lote_codigo)::int AS lotes,
             COUNT(ai.id) FILTER (WHERE ai.picked_qty >= ai.expected_qty)::int AS coletadas,
             COUNT(ai.id) FILTER (WHERE ${TRAVADA_PARA_SAIR_SQL})::int AS travadas, COUNT(ai.id) FILTER (WHERE ${AVARIADA_SQL})::int AS avariadas
@@ -163,7 +167,8 @@ export function liberarVeiculo(codigo, pedido, ator) {
     const a = await agenda(client, codigo);
     if (!['NO_PATIO', 'EM_DOCA'].includes(a.status)) throw statusErrado(a.status, 'NO_PATIO');
     const doca = await definirDoca(client, pedido, codigo);
-    await client.query("UPDATE load_appointments SET status = 'EM_DOCA', called_to_dock_at = COALESCE(called_to_dock_at, NOW()), dock_code = $2, updated_at = NOW() WHERE id = $1", [a.id, doca]);
+    await client.query("UPDATE load_appointments SET status = 'EM_DOCA', called_to_dock_at = COALESCE(called_to_dock_at, NOW()), dock_code = $2,
+      motorista_a_caminho_em = CASE WHEN dock_code IS NOT DISTINCT FROM $2 THEN motorista_a_caminho_em END, updated_at = NOW() WHERE id = $1", [a.id, doca]);
     await auditar(client, 'load_appointments', codigo, a.status === 'EM_DOCA' ? 'DOCA_TROCADA' : 'CHAMADO_PARA_DOCA', ator, null, { doca, modo: pedido.modo, ...(a.status === 'EM_DOCA' && { docaAnterior: a.dock_code }) });
     return { agendamento: codigo, status: 'EM_DOCA', doca, mensagem: doca ? `${a.plate} liberado para a ${doca}.` : `${a.plate} liberado sem doca.` };
   });
@@ -176,6 +181,8 @@ export function parseMudancas(body) {
   if (body?.agendadoPara !== undefined) m.quando = lerHorario(body.agendadoPara);
   if (body?.transportadora !== undefined) m.transportadora = texto(body.transportadora);
   if (body?.veiculo !== undefined) m.veiculo = texto(body.veiculo, 30);
+  if (body?.motoristaNome !== undefined) m.motoristaNome = texto(body.motoristaNome);
+  if (body?.motoristaCelular !== undefined) m.motoristaCelular = lerCelular(body.motoristaCelular);
   if (Object.keys(m).length === 0) throw invalido('Nenhuma mudança informada.');
   return m;
 }
@@ -184,7 +191,7 @@ const PODE_MUDAR = ['AGENDADO', 'NO_PATIO'];
 export function editarAgendamento(codigo, mudancas, ator) {
   return inTransaction(ator, async (client) => {
     const { rows } = await client.query(
-      `SELECT id, status, plate AS placa, scheduled_window_at AS quando, transportadora, veiculo
+      `SELECT id, status, plate AS placa, scheduled_window_at AS quando, transportadora, veiculo, motorista_nome AS "motoristaNome", motorista_celular AS "motoristaCelular"
        FROM load_appointments WHERE appointment_code = $1 FOR UPDATE`, [codigo]);
     if (rows.length === 0) throw naoEncontrado(codigo);
     const { id, status, ...antes } = rows[0];
@@ -193,9 +200,11 @@ export function editarAgendamento(codigo, mudancas, ator) {
     const mudouHorario = depois.quando.getTime() !== antes.quando.getTime();
     if (mudouHorario) recusarPassado(depois.quando);
     await client.query(
-      `UPDATE load_appointments SET plate = $2, scheduled_window_at = $3, transportadora = $4, veiculo = $5, updated_at = NOW() WHERE id = $1`,
-      [id, depois.placa, depois.quando, depois.transportadora, depois.veiculo]);
-    await auditar(client, 'load_appointments', codigo, 'AGENDAMENTO_ALTERADO', ator, null, { antes, depois });
+      `UPDATE load_appointments SET plate = $2, scheduled_window_at = $3, transportadora = $4, veiculo = $5, motorista_nome = $6, motorista_celular = $7,
+         motorista_viu_em = CASE WHEN motorista_celular IS NOT DISTINCT FROM $7 THEN motorista_viu_em END, updated_at = NOW() WHERE id = $1`,
+      [id, depois.placa, depois.quando, depois.transportadora, depois.veiculo, depois.motoristaNome, depois.motoristaCelular]);
+    const semNumero = ({ motoristaCelular, motoristaNome, ...x }) => ({ ...x, celular: celularNoRegistro(motoristaCelular) });
+    await auditar(client, 'load_appointments', codigo, 'AGENDAMENTO_ALTERADO', ator, null, { antes: semNumero(antes), depois: semNumero(depois) });
     return { agendamento: codigo, mensagem: `Agendamento ${codigo} alterado.` };
   });
 }

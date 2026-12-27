@@ -22,6 +22,7 @@ import { relatoriosRouter } from './routes/relatorios.js';
 import { reimpressaoRouter } from './routes/reimpressao.js';
 import { docasRouter } from './routes/docas.js';
 import { terminalRouter } from './routes/terminal.js';
+import { motoristaRouter } from './routes/motorista.js';
 
 const JSON_BODY_LIMIT = '2mb';
 // Painel já compilado (npm run build -w apps/map-dashboard). Quando existe, a API serve o painel na mesma origem.
@@ -79,9 +80,11 @@ export function createApp() {
   app.use('/api/v1', docasRouter());
   app.use('/api/v1', reimpressaoRouter());
   app.use('/api/v1', relatoriosRouter());
+  app.use('/api/v1', motoristaRouter());
 
   if (existsSync(DASHBOARD_DIR)) {
     app.use(express.static(DASHBOARD_DIR));
+    app.get('/motorista', (req, res) => res.sendFile(path.join(DASHBOARD_DIR, 'motorista.html')));
     app.get('/{*rota}', (req, res, next) => {
       if (req.path.startsWith('/api/')) return next();
       return res.sendFile(path.join(DASHBOARD_DIR, 'index.html'));

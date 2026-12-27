@@ -235,7 +235,7 @@ describe('desconsolidação', () => {
     await enderecar(e1, p1.slot_code); await enderecar(e2, p2.slot_code);
     const r = await chamar(coord, 'POST', caminho, { lotes: [house('H1', 3), house('H2', 2)] });
     assert.deepEqual([r.status, r.body.etiquetasParaTrocar], [200, 2]);
-    const ag = await chamar(coord, 'POST', '/appointments', { placa: 'XYZ1A23', agendadoPara: new Date().toISOString(), lotes: [master.lote] });
+    const ag = await chamar(coord, 'POST', '/appointments', { placa: 'XYZ1A23', motoristaCelular: '13999990000', agendadoPara: new Date().toISOString(), lotes: [master.lote] });
     assert.equal(ag.status, 400, 'o lote antigo não pode mais ser agendado');
 
     const tela = await chamar(conferente, 'GET', `/collector/troca-etiqueta/${e1}`);
@@ -349,7 +349,7 @@ describe('desconsolidação', () => {
     await fechar(id);
     const [p1] = await posicoes(1);
     await enderecar(e1, p1.slot_code);
-    const agendar = () => chamar(coord, 'POST', '/appointments', { placa: 'XYZ1A23', agendadoPara: new Date().toISOString(), lotes: [master.lote] });
+    const agendar = () => chamar(coord, 'POST', '/appointments', { placa: 'XYZ1A23', motoristaCelular: '13999990000', agendadoPara: new Date().toISOString(), lotes: [master.lote] });
     // Desconsolidação em curso, ainda sem commit, com as etiquetas travadas.
     const cliente = await pool.connect();
     await cliente.query('BEGIN');
@@ -696,7 +696,7 @@ describe('ficha do marcante', () => {
     const { rows: [p] } = await pool.query(`SELECT s.slot_code FROM warehouse_slots s JOIN warehouse_zones z ON z.id = s.zone_id WHERE z.is_bonded AND s.slot_type = 'RACK'
       AND s.is_active AND NOT EXISTS (SELECT 1 FROM inventory_units u WHERE u.current_slot_id = s.id) ORDER BY s.slot_code LIMIT 1`);
     assert.equal((await chamar(conferente, 'POST', '/collector/enderecamento', { lpn: e, destino: p.slot_code }, true)).body.resultado, 'ALLOW');
-    const agendar = () => chamar(coord, 'POST', '/appointments', { placa: 'XYZ1A23', agendadoPara: new Date().toISOString(), lotes: [lote.lote] });
+    const agendar = () => chamar(coord, 'POST', '/appointments', { placa: 'XYZ1A23', motoristaCelular: '13999990000', agendadoPara: new Date().toISOString(), lotes: [lote.lote] });
     const negada = await agendar();
     assert.equal(negada.status, 400);
     assert.match(negada.body.detail, /pendente/);
@@ -888,7 +888,7 @@ describe('cadeia completa com o mesmo código de etiqueta', () => {
     assert.equal((await guardarOutro()).body.motivo, 'POSICAO_COM_CARGA', 'com carga na posição, pergunta antes');
 
     // Agendamento pelo lote: reserva exatamente as etiquetas da desova.
-    const ag = await chamar(coord, 'POST', '/appointments', { placa: 'XYZ1A23', agendadoPara: new Date().toISOString(), lotes: [lote.lote] });
+    const ag = await chamar(coord, 'POST', '/appointments', { placa: 'XYZ1A23', motoristaCelular: '13999990000', agendadoPara: new Date().toISOString(), lotes: [lote.lote] });
     agendamentos.push(ag.body.agendamento);
     assert.equal(ag.body.etiquetas, 2);
 

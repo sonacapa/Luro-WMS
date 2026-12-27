@@ -8,6 +8,7 @@ import {
   parseMudancas, parseNovoAgendamento, reverterAgendamento,
 } from '../agendamentos/service.js';
 import { parseLiberacao } from '../agendamentos/docas.js';
+import { liberarAparelho } from '../motorista/acesso.js';
 
 const PAPEIS = ['COORDENADOR', 'ADMIN'];
 const LEITURA = ['COORDENADOR', 'ADMIN', 'GESTOR', 'OPERADOR', 'AUDITOR'];
@@ -29,5 +30,7 @@ export function agendamentosRouter() {
   router.post('/appointments/:codigo/no-show', requireAuth, requireRole(...PAPEIS), async (req, res) => res.json(await marcarNoShow(codigo(req), ator(req))));
   router.post('/appointments/:codigo/close', requireAuth, requireRole(...PAPEIS), async (req, res) => res.json(await fecharAgendamento(codigo(req), ator(req))));
   router.post('/appointments/:codigo/revert', requireAuth, requireRole('ADMIN'), async (req, res) => res.json(await reverterAgendamento(codigo(req), ator(req))));
+  // O motorista trocou de aparelho: o antigo perde o acesso e o novo pode entrar.
+  router.post('/appointments/:codigo/liberar-aparelho', requireAuth, requireRole(...PAPEIS), async (req, res) => res.json(await liberarAparelho(codigo(req), ator(req))));
   return router;
 }
