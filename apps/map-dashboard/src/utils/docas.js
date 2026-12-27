@@ -72,6 +72,12 @@ export function linhasDeDoca(blocos, docas) {
   });
 }
 
+export const USOS_DOCA = { CARREGAMENTO: 'Carregamento', DESOVA: 'Desova', MISTA: 'Mista' };
+export const docasDeCarregamento = (docas) => docas.filter((d) => d.uso !== 'DESOVA');
+export const docasDeDesova = (docas) => docas.filter((d) => d.uso !== 'CARREGAMENTO');
+// "DOCA-01, doca-02" vira dois nomes, sem repetir.
+export const separarNomes = (texto) => [...new Set(texto.split(/[,;\n]/).map((n) => n.replace(/\s+/g, ' ').trim().toUpperCase()).filter(Boolean))];
+
 // Dá para escolher na liberação. Com contêiner em desova também: a tela avisa e a pessoa decide.
 export const liberavel = (d) => !d.agendamento;
 export function textoDaDoca(d) {

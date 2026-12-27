@@ -5,19 +5,17 @@ import { Cabecalho } from '../components/Cabecalho.jsx';
 import { AvisoCentral, confirmar } from '../components/Dialogo.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../api/client.js';
-import {
-  cancelarAgendamento, criarAgendamento, docasAgora, editarAgendamento, fecharAgendamento, liberarVeiculo, listarAgendamentosPainel, marcarNaoCompareceu, opcoesDeAgendamento,
-  reverterAgendamento,
-} from '../api/agendamentos.js';
+import { criarAgendamento, editarAgendamento, listarAgendamentosPainel, opcoesDeAgendamento } from '../api/agendamentos.js';
+import { listarDocas } from '../api/docas.js';
 import { listarDesovas } from '../api/desova.js';
 import { podeAbrir } from '../navegacao.js';
 import { contarVolumes } from '../utils/carga.js';
-import { STATUS_AGENDA, blocosDoDia, diaDe, nomeDaDoca, tomDoStatus } from '../utils/docas.js';
+import { blocosDoDia, diaDe, docasDeCarregamento, docasDeDesova } from '../utils/docas.js';
 import { horaDe as horaDeTexto } from '../utils/quando.js';
 import { useVoltar } from '../utils/voltar.js';
 import { TermoAvaria } from './agendamentos/TermoAvaria.jsx';
-import { DocasAgora, Etapas } from './agendamentos/Etapas.jsx';
-import { Liberar } from './agendamentos/Liberar.jsx';
+import { DocasAgora, Etapas, Lista } from './agendamentos/Etapas.jsx';
+import { Gaveta } from './agendamentos/Gaveta.jsx';
 import { QuadroDocas } from './agendamentos/QuadroDocas.jsx';
 import { VisaoDetalhe } from './ColetorCarregamento.jsx';
 import '../styles/usuarios.css';
@@ -31,11 +29,9 @@ const DIA_MS = 86_400_000;
 const PASSO_MINUTOS = 5;
 const PODE_VER = ['COLETOR', 'OPERADOR', 'COORDENADOR', 'ADMIN'];
 const VEICULOS = ['Carreta', 'Truck', 'Toco', 'Bitrem', 'Van'];
-const PODE_MUDAR = ['AGENDADO', 'NO_PATIO'];
 // Valor do campo de data e hora, no horário de quem está usando.
 const paraCampo = (data) => new Date(new Date(data).getTime() - new Date(data).getTimezoneOffset() * MS_POR_MINUTO).toISOString().slice(0, 16);
 const mensagem = (e) => (e instanceof ApiError ? e.message : 'Não foi possível concluir a operação.');
-const quando = (iso) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
 
 const MAX_LOTES_NA_LISTA = 40;
 
@@ -127,68 +123,6 @@ function Formulario({ token, agendamento, onVoltar, onFeito, onErro }) {
   );
 }
 
-function Cancelar({ onConfirmar, onDesistir }) {
-  const [motivo, setMotivo] = useState('');
-  return (
-    <form className="ag-cancelar" onSubmit={(e) => { e.preventDefault(); onConfirmar(motivo); }}>
-      <label className="usr-field">Motivo do cancelamento<input className="usr-input" autoFocus required maxLength={200} value={motivo} onChange={(e) => setMotivo(e.target.value)} /></label>
-      <div className="usr-acoes">
-        <button type="submit" className="usr-btn usr-btn--perigo">Cancelar agendamento</button>
-        <button type="button" className="usr-btn usr-btn--secundario" onClick={onDesistir}>Desistir</button>
-      </div>
-    </form>
-  );
-}
-
-function Agendamento({ a, token, podeConduzir, podeReverter, situacao, onFeito, onErro, onEditar, onVer, onTermo, onAbrir, papel }) {
-  const ocupado = useRef(false);
-  const [cancelando, setCancelando] = useState(false);
-  async function executar(fn, corpo) {
-    if (ocupado.current) return;
-    ocupado.current = true;
-    try {
-      const r = await fn(token, a.agendamento, corpo);
-      if (r.resultado === 'DENY') onErro(r.mensagem); else onFeito(r.mensagem ?? `Agendamento ${a.agendamento} atualizado.`);
-    } catch (error) { onErro(mensagem(error)); } finally { ocupado.current = false; }
-  }
-  const perguntar = async (texto, acao) => { if (await confirmar(texto)) executar(acao); };
-  const pendentes = a.etiquetas - a.coletadas;
-  const podeSair = a.travadas === 0 && pendentes === 0;
-  const naDoca = ['CARREGANDO', 'CONFERIDO', 'RETIDO_BLOQUEIO'].includes(a.status);
-  const motivos = [a.travadas > 0 && `${contar(a.travadas)} com trava ativa`, pendentes > 0 && `${contar(pendentes)} fora do veículo`].filter(Boolean);
-  return (
-    <article className="usr-card ag-cartao">
-      <div className="ag-cartao__quem">
-        <h2>{a.placa} <span className={`selo selo--${tomDoStatus(a.status)}`}>{STATUS_AGENDA[a.status] ?? a.status}</span></h2>
-        <p>{nomeDaDoca(a.doca, a.status)}. Agendado para {quando(a.agendadoPara)}</p>
-        <p>{a.transportadora ?? 'Sem transportadora'}, {a.agendamento}</p>
-      </div>
-      <div className="ag-cartao__meio">
-        {naDoca && motivos.length > 0 ? <><b>Por que não pode sair</b><p>{motivos.join(' e ')}.</p></> : <><b>{a.coletadas} de {contar(a.etiquetas)} no veículo</b><p>{a.lotes > 0 && `${a.lotes} ${a.lotes === 1 ? 'lote' : 'lotes'}, ${contarVolumes(a.volumes)}. `}{podeSair && naDoca ? 'Sem travas. Pode fechar e expedir.' : a.travadas > 0 ? `${a.travadas} com trava ativa.` : 'Sem travas.'}</p></>}
-        {a.avariadas > 0 && <p>{contar(a.avariadas)} com avaria. Entregue o termo ao motorista.</p>}
-      </div>
-      {podeConduzir && !cancelando && (
-        <div className="usr-acoes ag-cartao__acoes">
-          {['NO_PATIO', 'EM_DOCA'].includes(a.status) && <Liberar key={`${a.status}${a.doca}`} a={a} situacao={situacao} onLiberar={(pedido) => executar(liberarVeiculo, pedido)} />}
-          {naDoca && a.travadas > 0 && podeAbrir(papel, 'travas') && <button type="button" className="usr-btn usr-btn--primario" onClick={() => onAbrir('travas')}>Abrir trava</button>}
-          {naDoca && (
-            <button type="button" className={`usr-btn usr-btn--${podeSair ? 'primario' : 'secundario'}`} onClick={() => perguntar(`Fechar e expedir ${a.agendamento}? As etiquetas saem do estoque.`, fecharAgendamento)}>Fechar e expedir</button>
-          )}
-          {a.avariadas > 0 && <button type="button" className="usr-btn usr-btn--secundario" onClick={() => onTermo(a)}>Ver e imprimir termo de avaria</button>}
-          {onVer && <button type="button" className="usr-btn usr-btn--secundario" onClick={() => onVer(a.agendamento)}>Ver carregamento</button>}
-          {PODE_MUDAR.includes(a.status) && <button type="button" className="usr-btn usr-btn--secundario" onClick={() => onEditar(a)}>Mudar</button>}
-          {a.status === 'AGENDADO' && <button type="button" className="usr-btn usr-btn--secundario" onClick={() => perguntar(`Marcar que o veículo de ${a.agendamento} não compareceu? A carga fica livre para outro agendamento.`, marcarNaoCompareceu)}>Não compareceu</button>}
-          {PODE_MUDAR.includes(a.status) && <button type="button" className="usr-btn usr-btn--perigo" onClick={() => setCancelando(true)}>Cancelar</button>}
-          {podeReverter && a.status !== 'AGENDADO' && (
-            <button type="button" className="usr-btn usr-btn--secundario" onClick={() => perguntar(`Voltar ${a.agendamento} ao status anterior?`, reverterAgendamento)}>Desfazer status</button>
-          )}
-        </div>
-      )}
-      {cancelando && <Cancelar onDesistir={() => setCancelando(false)} onConfirmar={(motivo) => executar(cancelarAgendamento, { motivo })} />}
-    </article>
-  );
-}
-
 const nomeDoDia = (dia) => new Date(`${dia}T12:00:00Z`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 const maiuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const somarDia = (dia, n) => new Date(new Date(`${dia}T12:00:00Z`).getTime() + n * DIA_MS).toISOString().slice(0, 10);
@@ -221,7 +155,7 @@ export function AgendamentosScreen({ session, onAbrir, onSessionExpired }) {
   const papel = session.user.role;
   const [lista, setLista] = useState(null);
   const [desovas, setDesovas] = useState([]);
-  const [situacao, setSituacao] = useState({ temDocas: true, docas: [] });
+  const [docas, setDocas] = useState([]);
   const [aba, setAba] = useState('carregamento');
   const [modo, setModo] = useState('etapas');
   const [dia, setDia] = useState(() => diaDe(new Date()));
@@ -240,9 +174,9 @@ export function AgendamentosScreen({ session, onAbrir, onSessionExpired }) {
   const carregar = useCallback(async () => {
     try {
       // Se a busca das desovas falhar, os carregamentos aparecem do mesmo jeito.
-      const [agenda, docas, ...grupos] = await Promise.all([listarAgendamentosPainel(token), docasAgora(token), ...['pendentes', 'documentacao'].map((f) => listarDesovas(token, f).catch(() => []))]);
+      const [agenda, doTerminal, ...grupos] = await Promise.all([listarAgendamentosPainel(token), listarDocas(token), ...['pendentes', 'documentacao'].map((f) => listarDesovas(token, f).catch(() => []))]);
       setLista(agenda);
-      setSituacao(docas);
+      setDocas(doTerminal);
       setDesovas(grupos.flat());
       setAgora(new Date());
     } catch (error) {
@@ -255,18 +189,19 @@ export function AgendamentosScreen({ session, onAbrir, onSessionExpired }) {
   useEffect(() => { carregar(); }, [carregar]);
   useVoltar(form !== null, () => setForm(null), 0);
 
-  const ok = (texto) => { setForm(null); setAviso({ tom: 'ok', texto }); carregar(); };
+  const ok = (texto) => { setForm(null); setEscolhido(null); setAviso({ tom: 'ok', texto }); carregar(); };
   const erro = (texto) => { setAviso({ tom: 'erro', texto }); if (!form) carregar(); };
 
   const blocos = useMemo(() => blocosDoDia(desovas, dia), [desovas, dia]);
-  const docasDaDesova = useMemo(() => [...new Set(desovas.map((x) => x.doca).filter(Boolean))], [desovas]);
+  const deCarga = useMemo(() => docasDeCarregamento(docas), [docas]);
+  const deDesova = useMemo(() => docasDeDesova(docas).map((d) => d.doca), [docas]);
   const bloco = blocos.find((b) => b.id === escolhido);
   const carga = (lista ?? []).find((a) => a.agendamento === escolhido);
   const hoje = diaDe(agora);
-  const comum = { token, papel, podeConduzir, podeReverter, situacao, onFeito: ok, onErro: erro, onEditar: setForm, onVer: PODE_VER.includes(papel) ? setVisto : null, onTermo: setTermo, onAbrir };
+  const comum = { token, papel, podeConduzir, podeReverter, docas: deCarga, onFechar: () => setEscolhido(null), onFeito: ok, onErro: erro, onEditar: setForm, onVer: PODE_VER.includes(papel) ? setVisto : null, onTermo: setTermo, onAbrir };
   if (termo) return <><Cabecalho titulo="Termo de avaria" subtitulo={`${termo.placa}, ${termo.agendamento}`} /><main className="usr-page dsv"><TermoAvaria token={token} codigo={termo.agendamento} onVoltar={() => setTermo(null)} onErro={erro} /></main><AvisoCentral texto={aviso?.texto} tom={aviso?.tom} onFechar={() => setAviso(null)} /></>;
   if (visto) return <><Cabecalho titulo={cabVisto.titulo ?? 'Carregamento'} subtitulo={cabVisto.subtitulo} /><div className="ag-visto"><VisaoDetalhe token={token} codigo={visto} onTitulo={onTitulo} onVoltar={() => { setVisto(null); carregar(); }} onErro={erro} onResultado={(r) => setAviso({ tom: r.ok ? 'ok' : 'erro', texto: r.texto })} /></div><AvisoCentral texto={aviso?.texto} tom={aviso?.tom} onFechar={() => setAviso(null)} /></>;
-  const escolher = (id) => { setEscolhido(id); requestAnimationFrame(() => detalhe.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })); };
+  const escolherDesova = (id) => { setEscolhido(id); requestAnimationFrame(() => detalhe.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })); };
   const mudarAba = (nova) => { setAba(nova); setEscolhido(null); };
   const telaDaDesova = ['desovas', 'documentacao'].find((t) => podeAbrir(papel, t));
   const abertas = (lista ?? []).filter((a) => !['FINALIZADO', 'NO_SHOW'].includes(a.status)).length;
@@ -290,18 +225,16 @@ export function AgendamentosScreen({ session, onAbrir, onSessionExpired }) {
         {!form && lista !== null && (aba === 'desova' || modo === 'etapas') && <Dia dia={dia} onMudar={(d) => { setDia(d); setEscolhido(null); }} />}
         {!form && lista !== null && aba === 'carregamento' && modo === 'etapas' && (
           <>
-            {dia === hoje && <DocasAgora situacao={situacao} />}
-            <div ref={detalhe} className="ag-detalhe">{carga && <Agendamento key={carga.agendamento} a={carga} {...comum} />}</div>
-            <Etapas lista={lista} dia={dia} hoje={hoje} escolhido={escolhido} onEscolher={(id) => (id === escolhido ? setEscolhido(null) : escolher(id))} />
-            {!carga && lista.length > 0 && <p className="dsv-nota ag-dica">Toque num veículo para ver o detalhe e as ações.{dia === hoje && ' Hoje também mostra o que ficou aberto de dias anteriores.'}</p>}
+            {dia === hoje && <DocasAgora docas={deCarga} />}
+            <Etapas lista={lista} dia={dia} hoje={hoje} escolhido={escolhido} onEscolher={setEscolhido} />
+            {lista.length > 0 && <p className="dsv-nota ag-dica">Toque num veículo para ver o detalhe e as ações.{dia === hoje && ' Hoje também mostra o que ficou aberto de dias anteriores.'}</p>}
           </>
         )}
-        {!form && lista !== null && aba === 'carregamento' && modo === 'lista' && (lista.length === 0
-          ? <p className="usr-aviso">Nenhum carregamento agendado.</p>
-          : <div className="ag-grade">{lista.map((a) => <Agendamento key={a.agendamento} a={a} {...comum} />)}</div>)}
+        {!form && lista !== null && aba === 'carregamento' && modo === 'lista' && (lista.length === 0 ? <p className="usr-aviso">Nenhum carregamento agendado.</p> : <Lista lista={lista} onEscolher={setEscolhido} />)}
+        {!form && aba === 'carregamento' && carga && <Gaveta key={carga.agendamento} a={carga} {...comum} />}
         {!form && lista !== null && aba === 'desova' && (
           <>
-            {blocos.length === 0 ? <p className="usr-aviso">Nenhuma desova marcada para este dia.</p> : <QuadroDocas blocos={blocos} docas={docasDaDesova} dia={dia} agora={agora} escolhido={escolhido} onEscolher={(b) => escolher(b.id)} />}
+            {blocos.length === 0 ? <p className="usr-aviso">Nenhuma desova marcada para este dia.</p> : <QuadroDocas blocos={blocos} docas={deDesova} dia={dia} agora={agora} escolhido={escolhido} onEscolher={(b) => escolherDesova(b.id)} />}
             <div ref={detalhe} className="ag-detalhe">
               {bloco ? <CartaoDesova bloco={bloco} papel={papel} onAbrir={onAbrir} /> : blocos.length > 0 && <p className="dsv-nota">Toque num contêiner para abrir a desova. O tamanho do bloco é uma previsão de tempo.</p>}
             </div>

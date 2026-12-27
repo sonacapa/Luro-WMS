@@ -20,6 +20,7 @@ import { dossieRouter } from './routes/dossie.js';
 import { aduanaRouter } from './routes/aduana.js';
 import { relatoriosRouter } from './routes/relatorios.js';
 import { reimpressaoRouter } from './routes/reimpressao.js';
+import { docasRouter } from './routes/docas.js';
 import { terminalRouter } from './routes/terminal.js';
 
 const JSON_BODY_LIMIT = '2mb';
@@ -75,6 +76,7 @@ export function createApp() {
   app.use('/api/v1', dossieRouter());
   app.use('/api/v1', aduanaRouter());
   app.use('/api/v1', terminalRouter());
+  app.use('/api/v1', docasRouter());
   app.use('/api/v1', reimpressaoRouter());
   app.use('/api/v1', relatoriosRouter());
 

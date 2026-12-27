@@ -8,7 +8,6 @@ const acao = (nome) => (token, codigo, corpo = {}) =>
   request(`/appointments/${encodeURIComponent(codigo)}/${nome}`, { method: 'POST', token, body: corpo });
 // { modo: 'AUTOMATICA' | 'ESCOLHIDA' | 'SEM_DOCA', doca }
 export const liberarVeiculo = acao('call-to-dock');
-export const docasAgora = (token) => request('/appointments/docas', { token });
 export const marcarNaoCompareceu = acao('no-show');
 export const fecharAgendamento = acao('close');
 export const reverterAgendamento = acao('revert');

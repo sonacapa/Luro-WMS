@@ -148,6 +148,6 @@ Em **Relatórios** a pessoa escolhe o assunto, as colunas, o período e os filtr
 
 ## Doca na liberação e reimpressão de etiqueta
 
-O agendamento não prende doca. Quando o veículo está no terminal, a coordenação libera de um destes jeitos: **automática** (primeira doca livre, sem veículo e sem contêiner em desova), **escolher doca** ou **sem doca**. Antes de começar a carregar dá para trocar. As docas do terminal ficam em Configurações, Dados do terminal; lá também se informa que o terminal não tem docas. Carregamento e desova ficam em abas separadas.
+O agendamento não prende doca. Quando o veículo está no terminal, a coordenação libera de um destes jeitos: **automática** (primeira doca livre, sem veículo e sem contêiner em desova), **escolher doca** ou **sem doca**. Antes de começar a carregar dá para trocar. As docas são cadastradas em Configurações, Docas, cada uma para **carregamento**, **desova** ou **mista**; sem nenhuma cadastrada, o terminal libera sem doca. Carregamento e desova ficam em abas separadas, cada uma só com as suas docas. Doca com veículo ou contêiner não pode ser excluída.
 
 Etiqueta perdida ou danificada se reimprime em Etiquetas, Reimprimir: uma, algumas ou todas do lote. O código não muda, a etiqueta sai com o número da via, e o motivo e a pessoa ficam na trilha.

@@ -1,4 +1,5 @@
 // Agendamento de desova: a documentação de importação confere, marca a data e libera. Só depois o contêiner aparece na lista do conferente.
+import { useDocasDeDesova } from '../api/docas.js';
 import { Cabecalho } from '../components/Cabecalho.jsx';
 import { useVoltar } from '../utils/voltar.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -30,6 +31,8 @@ function Liberar({ token, desova, onFeito, onErro }) {
   const [referencia, setReferencia] = useState('');
   const [previsto, setPrevisto] = useState(paraCampo(desova.previsto));
   const [doca, setDoca] = useState(desova.doca ?? '');
+  const docas = useDocasDeDesova(token);
+  const opcoes = [...new Set([desova.doca, ...docas].filter(Boolean))];
   const [enviando, setEnviando] = useState(false);
   async function enviar(e) {
     e.preventDefault();
@@ -48,7 +51,7 @@ function Liberar({ token, desova, onFeito, onErro }) {
       <div className="dsv-grade">
         <Campo rotulo="Documento conferido" placeholder="Número ou consulta" required value={referencia} onChange={(e) => setReferencia(e.target.value)} />
         <Campo rotulo="Data e hora da desova" type="datetime-local" required value={previsto} onChange={(e) => setPrevisto(e.target.value)} />
-        <Campo rotulo="Doca" placeholder="DOCA-01" value={doca} onChange={(e) => setDoca(e.target.value)} />
+        {opcoes.length > 0 && <Campo rotulo="Doca"><select className="usr-input" value={doca} onChange={(e) => setDoca(e.target.value)}>{!desova.doca && <option value="">Definir depois</option>}{opcoes.map((x) => <option key={x}>{x}</option>)}</select></Campo>}
       </div>
       <button type="submit" className="usr-btn usr-btn--primario" disabled={enviando}>Liberar para desova</button>
     </form>

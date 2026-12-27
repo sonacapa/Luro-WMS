@@ -6,7 +6,7 @@ import { OCUPA_POSICAO_SQL, REGIMES_ALFANDEGADOS, auditar } from '../coletor/ser
 import { AGENDA_ATIVA_SQL } from '../coletor/agendaAtiva.js';
 import { lotePendente } from '../desova/pendencias.js';
 import { AVARIADA_SQL, TRAVADA_PARA_SAIR_SQL } from '../estoque/saidaAvariada.js';
-import { definirDoca } from './docas.js';
+import { definirDoca, travarAgenda } from './docas.js';
 import { LIBERADO_PELA_ADUANA_SQL, impedimentoAduaneiro } from '../aduana/service.js';
 
 const PLACA_PATTERN = /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/;
@@ -58,9 +58,6 @@ function lerHorario(valor) {
 function recusarPassado(quando) {
   if (quando.getTime() < Date.now() - TOLERANCIA_PASSADO_MIN * MS_POR_MINUTO) throw invalido('A data e a hora já passaram. Escolha um horário a partir de agora.');
 }
-
-// Uma mudança na agenda por vez: não repete o número do agendamento nem dá a mesma doca a dois veículos.
-const travarAgenda = (client) => client.query("SELECT pg_advisory_xact_lock(hashtext('agendamento-sequencia'))");
 
 export function parseNovoAgendamento(body) {
   const placa = lerPlaca(body?.placa);

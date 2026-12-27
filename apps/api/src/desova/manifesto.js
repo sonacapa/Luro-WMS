@@ -1,4 +1,5 @@
 // Manifesto do contêiner: cadastro, BLs com lote gerado pelo sistema e desconsolidação (docs/decisions/0003).
+import { recusarDocaDaDesova } from '../agendamentos/docas.js';
 import { DomainError } from '../http/problem.js';
 import { inTransaction } from '../layout/service.js';
 import { TRAVAS_SO_ADMIN } from '../travas/service.js';
@@ -166,6 +167,7 @@ export function desconsolidarBl(id, loteId, body, ator) {
 
 export function criarDesova(d, ator) {
   return inTransaction(ator, async (client) => {
+    await recusarDocaDaDesova(client, d.doca);
     const { rows } = await client.query(
       `INSERT INTO devanning_sessions (container_no, seal_number, seal_customs_declared, master_bl, ce_master, dock_code, scheduled_at, opened_by, status,
                                        container_type, carrier_name, vessel_name, voyage, origin_port, gross_weight_kg, tare_kg)

@@ -50,6 +50,7 @@ export const GRUPOS = [
     ['relatorios', 'Relatórios', 'Relatórios', ['COORDENADOR', 'ADMIN', 'AUDITOR', 'GESTOR']],
     ['usuarios', 'Usuários', 'Usuários', ['ADMIN']],
     ['terminal', 'Dados do terminal', 'Terminal', ['ADMIN']],
+    ['docas', 'Docas', 'Docas', ['ADMIN']],
     ['tv', 'Modo TV', 'TV', ['GESTOR', 'ADMIN']],
     ['apresentacao', 'Apresentação', 'Vídeo', ['ADMIN', 'GESTOR']],
     ['dossie', 'Dossiê do sistema', 'Dossiê', ['ADMIN']],
@@ -66,7 +67,7 @@ export const podeAbrir = (papel, tela) => tela === 'senha' || TELAS.some(([t, , 
 const JUNTAS = [
   ['Etiquetas', 'rastreio', [['rastreio', 'Rastrear'], ['reimpressao', 'Reimprimir']]],
   ['Relatórios', 'relatorios', [['relatorios', 'Montar relatório'], ['registro', 'Registro de ações']]],
-  ['Configurações', 'configuracoes', [['usuarios', 'Usuários'], ['terminal', 'Dados do terminal']]],
+  ['Configurações', 'configuracoes', [['usuarios', 'Usuários'], ['terminal', 'Dados do terminal'], ['docas', 'Docas']]],
   ['Apresentação', 'apresentacao', [['apresentacao', 'Vídeo'], ['dossie', 'Dossiê do sistema'], ['tv', 'Modo TV']]],
 ];
 // Abas da tela para este perfil. Com uma só, não há o que escolher.

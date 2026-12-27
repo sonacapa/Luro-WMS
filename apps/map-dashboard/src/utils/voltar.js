@@ -38,7 +38,10 @@ export function useVoltarDoAparelho(ativo, sairDaTela) {
     const marcar = () => { if (!window.history.state?.luro) window.history.pushState({ luro: true }, ''); };
     function aoVoltar() {
       // Com um aviso aberto o botão não faz nada: a pessoa responde ao aviso primeiro.
-      if (!document.querySelector('dialog[open]') && !voltarUmNivel()) sair.current();
+      const gaveta = document.querySelector('dialog.veic[open]');
+      if (document.querySelector('dialog[open]:not(.veic)')) { marcar(); return; }
+      if (gaveta) gaveta.dispatchEvent(new Event('cancel', { cancelable: true }));
+      else if (!voltarUmNivel()) sair.current();
       marcar();
     }
     marcar();

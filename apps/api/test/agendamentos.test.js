@@ -106,9 +106,9 @@ describe('doca, não comparecimento e fechamento (R-04)', () => {
   test('chamar para doca só com veículo no terminal', async () => {
     const lt = await lote('C', 1);
     const { body } = await novo(lt);
-    assert.equal((await chamar(coord, 'POST', `/appointments/${body.agendamento}/call-to-dock`, { doca: 'D9' })).status, 409);
+    assert.equal((await chamar(coord, 'POST', `/appointments/${body.agendamento}/call-to-dock`, { modo: 'SEM_DOCA' })).status, 409);
     await chamar(operador, 'POST', '/collector/chegada', { agendamento: body.agendamento }, randomUUID());
-    const ok = await chamar(coord, 'POST', `/appointments/${body.agendamento}/call-to-dock`, { doca: 'D9' });
+    const ok = await chamar(coord, 'POST', `/appointments/${body.agendamento}/call-to-dock`, { modo: 'SEM_DOCA' });
     assert.equal(ok.body.status, 'EM_DOCA');
   });
 
@@ -196,7 +196,6 @@ describe('horário e doca', () => {
   const chegar = async (x) => { await chamar(operador, 'POST', '/collector/chegada', { agendamento: x.body.agendamento }, randomUUID()); return x.body.agendamento; };
   const liberar = (codigo, corpo) => chamar(coord, 'POST', `/appointments/${codigo}/call-to-dock`, corpo);
   const naLista = async (codigo) => (await chamar(coord, 'GET', '/appointments')).body.find((x) => x.agendamento === codigo);
-  const docasDoTerminal = (docas) => pool.query("INSERT INTO terminal_profile (docas, updated_by) VALUES ($1, 'teste') ON CONFLICT (id) DO UPDATE SET docas = $1", [docas]);
 
   test('agendar e mudar não prendem doca, e dois veículos podem ter o mesmo horário', async () => {
     const [a, b] = [await novo(null, { doca: 'D1', agendadoPara: daqui(300) }), await novo(null, { doca: 'D1', agendadoPara: daqui(300) })];
@@ -206,33 +205,50 @@ describe('horário e doca', () => {
     assert.deepEqual([mudado.doca, mudado.placa], [null, 'XYZ9K88']);
   });
 
-  test('liberação automática pega doca livre, pula a que tem veículo ou contêiner, e avisa quando acaba', async () => {
-    const [v, c, l] = ['V', 'C', 'L'].map((x) => `${x}-${RUN}`);
+  test('liberação usa só doca de carregamento ou mista, pula a ocupada e avisa quando acaba', async () => {
+    const [v, c, l, d] = ['V', 'C', 'L', 'D'].map((x) => `${x}-${RUN}`);
+    const { rows: antes } = await pool.query('DELETE FROM terminal_docks RETURNING nome, uso, updated_by');
     const { rows: [sessao] } = await pool.query("INSERT INTO devanning_sessions (container_no, master_bl, dock_code, opened_by, status) VALUES ($1, 'MBLTESTE', $2, 'teste', 'EM_ANDAMENTO') RETURNING id", [`TSTU${Date.now() % 1e7}`, c]);
-    const { rows: [antes] } = await pool.query('SELECT docas FROM terminal_profile');
+    const mexer = (metodo, caminho, corpo, token = admin) => chamar(token, metodo, `/docks${caminho}`, corpo);
+    const docas = async () => (await mexer('GET', '')).body.docas;
+    const id = async (nome) => (await docas()).find((x) => x.doca === nome)?.id;
     try {
-      await docasDoTerminal([v, c, l]);
-      const [a, b, d] = [await chegar(await novo()), await chegar(await novo()), await chegar(await novo())];
-      assert.equal((await liberar(a, { modo: 'ESCOLHIDA', doca: v })).body.doca, v);
-      assert.equal((await liberar(b, { modo: 'ESCOLHIDA', doca: v })).body.code, 'DOCA_OCUPADA');
-      assert.equal((await liberar(b, { modo: 'ESCOLHIDA', doca: 'FORA' })).status, 400);
-      const juntos = await Promise.all([liberar(b, { modo: 'AUTOMATICA' }), liberar(d, { modo: 'AUTOMATICA' })]);
-      assert.deepEqual(juntos.map((r) => r.status).sort(), [200, 409], 'só uma pega a última doca');
+      // Cadastro
+      assert.equal((await mexer('POST', '', { nomes: [v], uso: 'MISTA' }, coord)).status, 403);
+      for (const corpo of [{ nomes: [], uso: 'MISTA' }, { nomes: [v] }, { nomes: ['x'.repeat(21)], uso: 'MISTA' }]) assert.equal((await mexer('POST', '', corpo)).status, 400);
+      assert.deepEqual((await mexer('POST', '', { nomes: [` ${v.toLowerCase()} `, l, v], uso: 'CARREGAMENTO' })).body.criadas, [v, l]);
+      assert.equal((await mexer('POST', '', { nomes: ['NOVA', v], uso: 'MISTA' })).body.code, 'DOCA_JA_EXISTE');
+      assert.equal(await id('NOVA'), undefined, 'ou entram todas, ou nenhuma');
+      await mexer('POST', '', { nomes: [c], uso: 'MISTA' });
+      await mexer('POST', '', { nomes: [d], uso: 'DESOVA' });
+      // Liberação
+      const [x, y, z] = [await chegar(await novo()), await chegar(await novo()), await chegar(await novo())];
+      assert.equal((await liberar(x, { modo: 'ESCOLHIDA', doca: v })).body.doca, v);
+      assert.equal((await liberar(y, { modo: 'ESCOLHIDA', doca: v })).body.code, 'DOCA_OCUPADA');
+      assert.equal((await liberar(y, { modo: 'ESCOLHIDA', doca: d })).status, 400, 'doca só de desova');
+      const juntos = await Promise.all([liberar(y, { modo: 'AUTOMATICA' }), liberar(z, { modo: 'AUTOMATICA' })]);
+      assert.deepEqual(juntos.map((r) => r.status).sort(), [200, 409], 'só um pega a última doca');
       assert.equal(juntos.find((r) => r.status === 200).body.doca, l);
-      const sobrou = juntos[0].status === 200 ? d : b;
-      const { body } = await chamar(coord, 'GET', '/appointments/docas');
-      assert.ok(body.temDocas && body.docas.find((x) => x.doca === c).desova && body.docas.find((x) => x.doca === v).agendamento === a);
+      const sobrou = juntos[0].status === 200 ? z : y;
       assert.equal((await liberar(sobrou, { modo: 'SEM_DOCA' })).body.doca, null);
       assert.equal((await naLista(sobrou)).status, 'EM_DOCA');
       assert.equal((await liberar(sobrou, { modo: 'ESCOLHIDA', doca: c })).body.doca, c, 'troca depois de liberado; com contêiner só avisa na tela');
-      assert.equal((await chamar(coord, 'PATCH', `/appointments/${a}`, { placa: 'ABC1D23' })).status, 409, 'já foi liberado');
-      await chamar(admin, 'POST', `/appointments/${a}/revert`);
-      assert.deepEqual([(await naLista(a)).status, (await naLista(a)).doca], ['NO_PATIO', null], 'voltar solta a doca');
-      await docasDoTerminal([]);
-      assert.equal((await chamar(coord, 'GET', '/appointments/docas')).body.temDocas, false);
+      assert.equal((await chamar(coord, 'PATCH', `/appointments/${x}`, { placa: 'ABC1D23' })).status, 409, 'já foi liberado');
+      // Editar e excluir com gente na doca
+      assert.equal((await mexer('PATCH', `/${await id(v)}`, { nome: v, uso: 'DESOVA' })).body.code, 'DOCA_EM_USO');
+      assert.equal((await mexer('PATCH', `/${await id(c)}`, { nome: c, uso: 'CARREGAMENTO' })).body.code, 'DOCA_EM_USO');
+      assert.equal((await mexer('PATCH', `/${await id(v)}`, { nome: l, uso: 'MISTA' })).body.code, 'DOCA_JA_EXISTE');
+      assert.equal((await mexer('PATCH', `/${await id(v)}`, { nome: `${v}2`, uso: 'MISTA' })).status, 200);
+      assert.equal((await naLista(x)).doca, `${v}2`, 'quem está na doca acompanha o nome novo');
+      for (const n of [`${v}2`, c]) assert.equal((await mexer('DELETE', `/${await id(n)}`)).body.code, 'DOCA_EM_USO');
+      await chamar(admin, 'POST', `/appointments/${x}/revert`);
+      assert.deepEqual([(await naLista(x)).status, (await naLista(x)).doca], ['NO_PATIO', null], 'voltar solta a doca');
+      assert.equal((await mexer('DELETE', `/${await id(`${v}2`)}`)).status, 200);
+      assert.equal((await mexer('DELETE', '/nada')).status, 404);
     } finally {
       await pool.query('DELETE FROM devanning_sessions WHERE id = $1', [sessao.id]);
-      if (antes) await docasDoTerminal(antes.docas); else await pool.query('DELETE FROM terminal_profile');
+      await pool.query('DELETE FROM terminal_docks');
+      for (const a of antes) await pool.query('INSERT INTO terminal_docks (nome, uso, updated_by) VALUES ($1, $2, $3)', [a.nome, a.uso, a.updated_by]);
     }
   });
 

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GRUPOS, abasDe, barraDo, gruposDo, podeAbrir } from '../src/navegacao.js';
-import { blocosDoDia, faixaDeHoras, liberavel, linhasDeDoca, nomeDaDoca, porEtapa, textoDaDoca } from '../src/utils/docas.js';
+import { blocosDoDia, faixaDeHoras, liberavel, linhasDeDoca, nomeDaDoca, docasDeCarregamento, docasDeDesova, porEtapa, separarNomes, textoDaDoca } from '../src/utils/docas.js';
 import { PARTES, parteAtual, relogio } from '../src/utils/video.js';
 
 const DIA = '2026-12-26';
@@ -42,6 +42,12 @@ test('doca: com veículo não é oferecida, com contêiner avisa, e antes da lib
   assert.equal(textoDaDoca({ agendamento: 'A', placa: 'ABC1D23', status: 'EM_DOCA' }), 'ABC1D23, liberado');
   assert.ok(liberavel({ desova: 'TSTU1' }) && textoDaDoca({ desova: 'TSTU1' }) === 'Desova do TSTU1');
   assert.deepEqual([nomeDaDoca(null, 'NO_PATIO'), nomeDaDoca(null, 'EM_DOCA'), nomeDaDoca('D1', 'EM_DOCA')], ['Doca definida na liberação', 'Sem doca', 'D1']);
+});
+
+test('cada aba usa só as docas dela, e a mista vai nas duas', () => {
+  const docas = [{ doca: 'A', uso: 'CARREGAMENTO' }, { doca: 'B', uso: 'DESOVA' }, { doca: 'C', uso: 'MISTA' }];
+  assert.deepEqual([docasDeCarregamento(docas), docasDeDesova(docas)].map((l) => l.map((d) => d.doca)), [['A', 'C'], ['B', 'C']]);
+  assert.deepEqual(separarNomes(' doca-1, DOCA-1;Box  2,, '), ['DOCA-1', 'BOX 2']);
 });
 
 test('faixa de horas cresce para caber o que está fora do expediente', () => {

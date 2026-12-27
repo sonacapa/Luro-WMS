@@ -1,6 +1,7 @@
 // Registro do manifesto do contêiner (documentação ou coordenação): lacres, transporte e a lista de BLs house, cada um com o seu lote.
 import { useState } from 'react';
 import { criarDesova } from '../../api/desova.js';
+import { useDocasDeDesova } from '../../api/docas.js';
 import { Filtro } from '../../components/Pecas.jsx';
 import { ajudaConteiner } from '../../utils/conteiner.js';
 import { NOME_REGIME } from '../../utils/mapa.js';
@@ -68,6 +69,7 @@ export function NovaDesova({ token, onCriada, onCancelar, onErro }) {
   const [desconsolidada, setDesconsolidada] = useState(true);
   const [enviando, setEnviando] = useState(false);
   const campo = (c) => ({ value: d[c], onChange: (e) => setD({ ...d, [c]: e.target.value }) });
+  const docas = useDocasDeDesova(token);
   const ajuda = d.conteiner ? ajudaConteiner(d.conteiner) : null;
 
   async function enviar(e) {
@@ -96,7 +98,7 @@ export function NovaDesova({ token, onCriada, onCancelar, onErro }) {
           <Campo rotulo="Lacre aduaneiro, se houver" {...campo('lacreAduaneiro')} />
           <Campo rotulo="BL master" required {...campo('masterBl')} />
           <Campo rotulo="CE-Mercante master" required {...campo('ceMaster')} />
-          <Campo rotulo="Doca" placeholder="DOCA-01" {...campo('doca')} />
+          {docas.length > 0 && <Campo rotulo="Doca"><select className="usr-input" {...campo('doca')}><option value="">Definir depois</option>{docas.map((x) => <option key={x}>{x}</option>)}</select></Campo>}
           <Campo rotulo="Previsto para" type="datetime-local" {...campo('previsto')} />
         </div>
         <details><summary>Navio, viagem, porto e peso</summary><div className="dsv-grade">
