@@ -3,6 +3,7 @@
 // A senha não fica no código nem no histórico: vem de variável de ambiente. O usuário troca a senha no primeiro acesso.
 import argon2 from 'argon2';
 import pg from 'pg';
+import { conexaoDaNuvem } from './certificado.mjs';
 
 const MIN_PASSWORD_LENGTH = 10;
 const PASSWORD_VALIDITY_DAYS = 90;
@@ -18,7 +19,7 @@ if (LURO_ADMIN_PASSWORD.length < MIN_PASSWORD_LENGTH) {
   process.exit(1);
 }
 
-const client = new pg.Client({ connectionString: LURO_DATABASE_URL, ssl: { rejectUnauthorized: false } });
+const client = new pg.Client(conexaoDaNuvem(LURO_DATABASE_URL));
 await client.connect();
 try {
   const passwordHash = await argon2.hash(LURO_ADMIN_PASSWORD, { type: argon2.argon2id });
