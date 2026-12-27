@@ -19,10 +19,7 @@ O LuRo já guarda quase tudo que o motorista precisa ver. Faltam o nome e o celu
 O motorista entra com a placa e o celular informados no agendamento. A partir daí, cada passo da equipe no LuRo muda a tela dele.
 
 
-A tela do motorista muda junto com o LuRo (dados de exemplo)\
-ABC1D23 · 1. Pendente para carregar · Hoje, 14:00 · No horário · Volumes · 120 · Avaria · 2 volumes · Doca · Na liberação · Como chegar\
-ABC1D23 · 2. Liberado · Vá para a Doca 3 · Liberado às 14:20 · Volumes · 120 · Avaria · 2 volumes · Espera · 35 min · Estou indo\
-ABC1D23 · 3. Concluído · 120 de 120 · volumes carregados · Espera · 35 min · Carregamento · 1 h 10 min · Avaria · 2 volumes · Ver resumo
+![A tela do motorista muda junto com o LuRo (dados de exemplo)](luro-motorista-telas.png)
 
 | O que acontece no LuRo | O que o motorista vê | Aviso no celular |
 | --- | --- | --- |
