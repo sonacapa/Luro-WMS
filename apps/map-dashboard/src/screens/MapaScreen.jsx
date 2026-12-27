@@ -27,7 +27,7 @@ function Detalhe({ token, slots, doLote, slot, corredor, lado, achados, onEscolh
   const lugar = (s) => (corredor?.codigo === s.rua ? `${corredor.nome}, ${lugarEmPalavras(s.endereco)[1]}` : lugarEmLinha(s.endereco));
   const situacao = SITUACOES[situacaoDe(slot)];
   const dados = slot.lpn === null ? [] : [
-    ...(slot.cargas ? [['Etiquetas', slot.etiquetas]] : [['Etiqueta', slot.lpn], ['Lote', slot.lote ?? 'Sem lote']]), ['Volumes', slot.volumes ? numero(slot.volumes) : 'Não informado'],
+    ...(slot.cargas ? [['Etiquetas', slot.etiquetas]] : [['Etiqueta', slot.lpn], ['Lote', slot.lote ?? 'Sem lote']]), [slot.cargas ? 'Volumes na posição' : 'Volumes nesta etiqueta', slot.volumes ? numero(slot.volumes) : 'Não informado'],
     ['Regime', NOME_REGIME[slot.regime] ?? slot.regime], ['Carregamento', slot.agendamento ? `${slot.placa ?? slot.agendamento}, ${saida(slot.agendaEm)}` : 'Sem agendamento'],
   ];
   return (
@@ -167,7 +167,7 @@ export function MapaScreen({ session, onAbrir, onSessionExpired }) {
         </div>
         <div className={`mp__quadro${escolhido ? ' mp__quadro--aberto' : ''}`} ref={quadro}>
           <section className="mp__palco">
-            {soLote && <div className={`mp__solote${em3d ? ' mp__solote--sobre' : ''}`} role="status"><p>Só {lotes.length === 1 ? `o lote ${lotes[0]}` : `os lotes ${lotes.join(', ')}`}: {[`${doLote.length + 1} posições`, ...FILTROS.map((f) => [f, doDesenho.filter((x) => situacaoDe(x) === f).length]).filter(([, n]) => n > 0).map(([f, n]) => `${n} ${(n === 1 ? SITUACOES[f].nome : SITUACOES[f].plural).toLowerCase()}`)].join(', ')}</p><button type="button" className="usr-btn usr-btn--secundario" onClick={() => setVerTudo(true)}>Mostrar tudo</button></div>}
+            {soLote && <div className={`mp__solote${em3d ? ' mp__solote--sobre' : ''}`} role="status"><p>Só {lotes.length === 1 ? `o lote ${lotes[0]}` : `os lotes ${lotes.join(', ')}`}: {[`${doLote.length + 1} posições`, ...FILTROS.map((f) => [f, doDesenho.filter((x) => situacaoDe(x) === f).length]).filter(([, n]) => n > 0).map(([f, n]) => `${n} ${f === 'dta' ? 'DTA' : (n === 1 ? SITUACOES[f].nome : SITUACOES[f].plural).toLowerCase()}`)].join(', ')}</p><button type="button" className="usr-btn usr-btn--secundario" onClick={() => setVerTudo(true)}>Mostrar tudo</button></div>}
             {slots === null && falhou && <p className="mp__aviso">Não foi possível carregar o mapa. <button type="button" className="usr-btn usr-btn--secundario" onClick={carregar}>Tentar de novo</button></p>}
             {slots !== null && todos.length === 0 && <p className="mp__aviso">O armazém ainda não tem prateleiras. O administrador monta em Editar layout.</p>}
             {todos.length > 0 && (em3d

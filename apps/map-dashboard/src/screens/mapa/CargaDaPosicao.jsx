@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ApiError, request } from '../../api/client.js';
 import { lerFotoAvaria } from '../../api/avarias.js';
 import { SITUACOES, TOM_PRAZO, VALE, documentoDe, nomeDe, textoDoPrazo } from '../../utils/aduana.js';
+import { totalDoLote } from '../../utils/carga.js';
 import { SO_ADMIN, TIPOS_TRAVA } from '../../utils/travas.js';
 import { Miniatura, kg, quando } from '../desova/comum.jsx';
 import { AVARIAS } from '../desova/FichaMarcante.jsx';
@@ -22,6 +23,13 @@ function Avaria({ token, a }) {
       {a.fotos.length > 0 ? <div className="dsv-foto">{a.fotos.map((f) => <Miniatura key={f} token={token} desovaId={f} foto={{ id: f, tiradaPor: a.registradaPor, tiradaEm: a.registradaEm }} ler={lerFoto} />)}</div> : <small>Sem foto.</small>}
     </div>
   );
+}
+
+// Quanto o lote tem ao todo. O que já saiu entra na soma e aparece separado.
+function Total({ l }) {
+  const soma = (lista) => ({ volumes: lista.reduce((n, p) => n + (p.volumes ?? 0), 0), etiquetas: lista.reduce((n, p) => n + p.etiquetas, 0) });
+  const saiu = soma(l.partes.filter((p) => p.onde === 'EXPEDIDA'));
+  return <div className="mp__total"><small>Total do lote {l.lote}</small><b>{totalDoLote(soma(l.partes))}</b>{saiu.etiquetas > 0 && <small>Já saíram {totalDoLote(saiu)}</small>}</div>;
 }
 
 function Lote({ l, slots, lugar, onEscolher }) {
@@ -63,6 +71,7 @@ export function CargaDaPosicao({ token, endereco, slots, lugar, onEscolher, onHi
   // Primeiro o que impede ou preocupa, depois onde está o resto do lote e, por fim, os dados da carga.
   return (
     <>
+      {dados.lotes.map((l) => <Total key={l.lote} l={l} />)}
       {dados.cargas.filter((c) => c.avarias.length > 0 || c.travas.length > 0).map((c) => (
         <div key={c.lpn} className="mp__bloco">
           {varias && <b>{c.lpn}</b>}

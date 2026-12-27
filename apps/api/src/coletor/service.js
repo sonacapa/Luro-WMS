@@ -279,7 +279,8 @@ async function validarMovimento(client, { lpn, origem, destino, confirmado }, or
 }
 
 const CARGA_SQL = `u.lpn, u.status, u.customs_regime AS regime, u.lote_codigo AS lote, ${CODIGO_CURTO_SQL} AS endereco, s.slot_code AS lugar, u.volumes::float AS volumes,
-            u.bl_number AS "houseBl", dl.consignee_name AS consignatario, u.aguarda_conferencia AS aguarda, u.active_locks_count AS travas`;
+            u.bl_number AS "houseBl", dl.consignee_name AS consignatario, u.aguarda_conferencia AS aguarda, u.active_locks_count AS travas,
+            (SELECT json_build_object('volumes', SUM(x.volumes), 'etiquetas', COUNT(*)) FROM inventory_units x WHERE x.lote_codigo = u.lote_codigo AND x.status <> 'CANCELADA') AS "totalDoLote"`;
 
 // Números dos cards do coletor: carga conferida sem posição, veículos esperados hoje e veículos no terminal.
 export async function resumoDoColetor() {

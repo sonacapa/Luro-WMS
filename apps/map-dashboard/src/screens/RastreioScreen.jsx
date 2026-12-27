@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../api/client.js';
 import { trilhaDaEtiqueta } from '../api/rastreio.js';
 import { ACOES } from '../utils/acoes.js';
-import { STATUS_CARGA } from '../utils/carga.js';
+import { STATUS_CARGA, totalDoLote } from '../utils/carga.js';
 import { NOME_REGIME, lugarEmLinha } from '../utils/mapa.js';
 import { quandoCurto } from '../utils/quando.js';
 import { TIPOS_TRAVA } from '../utils/travas.js';
@@ -76,6 +76,7 @@ export function RastreioScreen({ session, alvo, onSessionExpired }) {
               <h2 className="ras-titulo">{dados.lpn} <span className={`selo selo--${dados.travas > 0 ? 'erro' : TOM[dados.status] ?? 'neutro'}`}>{dados.travas > 0 ? `Com ${dados.travas === 1 ? '1 trava' : `${dados.travas} travas`}` : situacao(dados.status)}</span></h2>
               <Pares itens={[
                 dados.origem && ['Contêiner', dados.origem.conteiner], dados.origem && ['BL house', dados.origem.houseBl], ['Lote', dados.lote],
+                ['Volumes nesta etiqueta', dados.volumes && String(dados.volumes)], dados.lote && ['Total do lote', totalDoLote(dados.totalDoLote)],
                 ['Posição', lugarEmLinha(dados.endereco)], ['Regime', NOME_REGIME[dados.regime] ?? dados.regime], dados.origem && ['Consignatário', dados.origem.consignatario],
                 ['Carregamento', saida ? `${saida.placa}, ${CARREGAMENTO[saida.status] ?? saida.status}` : 'Sem agendamento'],
               ]} />

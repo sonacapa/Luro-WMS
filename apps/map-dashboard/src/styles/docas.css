@@ -73,3 +73,6 @@
   .qd__livre { display: block; color: var(--muted); font-size: 0.9rem; }
 }
 @media (max-width: 699px) { .ag-agora { display: none; } }
+.ag-lotes__lista .ag-lotes__preso { cursor: default; color: var(--muted); }
+.ag-lotes__lista em { display: block; color: #8a4b08; font-size: 0.875rem; font-style: normal; }
+@media (max-width: 640px) { .ag-lotes__lista label { flex-wrap: wrap; } .ag-lotes__lista small { flex: 1 0 100%; padding-left: 36px; white-space: normal; } }

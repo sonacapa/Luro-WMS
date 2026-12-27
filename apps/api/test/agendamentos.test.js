@@ -167,14 +167,23 @@ describe('lote depois de não comparecer ou cancelar', () => {
     assert.equal((await novo(lt)).body.etiquetas, 1);
   });
 
-  test('etiqueta reservada sem agendamento entra no próximo, e a que fica fora é avisada', async () => {
+  test('o lote vai inteiro ou não vai: uma etiqueta travada impede, e a lista diz o motivo', async () => {
     const lt = await lote('SO', 3);
     const { rows } = await pool.query('SELECT id FROM inventory_units WHERE lote_codigo = $1 ORDER BY lpn', [lt]);
+    // Reservada sem agendamento é sobra antiga e pode ir.
     await pool.query("UPDATE inventory_units SET status = 'RESERVADA_CARGA' WHERE id = $1", [rows[0].id]);
     await pool.query("INSERT INTO unit_locks (unit_id, lock_type, reason, applied_by) VALUES ($1, 'BLOQ_RFB', 'retido', 'teste')", [rows[1].id]);
     const r = await novo(lt);
-    assert.equal(r.body.etiquetas, 2);
-    assert.deepEqual(r.body.foraDoVeiculo, [{ lote: lt, etiquetas: 1 }]);
+    assert.equal(r.status, 400);
+    assert.match(r.body.detail, /só pode ser agendado inteiro\. De 3 etiquetas: 1 travada\./);
+    const { rows: [n] } = await pool.query('SELECT COUNT(*)::int AS n FROM appointment_items WHERE unit_id = ANY($1)', [rows.map((x) => x.id)]);
+    assert.equal(n.n, 0, 'nada fica reservado');
+    const naLista = async () => (await chamar(coord, 'GET', '/appointments/opcoes')).body.lotes.find((l) => l.lote === lt);
+    assert.equal((await naLista()).impedimento, 'De 3 etiquetas: 1 travada.');
+    await pool.query("UPDATE unit_locks SET is_active = FALSE, released_by = 'teste', released_at = NOW(), unlock_reason = 'ok' WHERE unit_id = $1", [rows[1].id]);
+    assert.equal((await naLista()).impedimento, null);
+    assert.equal((await novo(lt)).body.etiquetas, 3);
+    assert.equal(await naLista(), undefined);
   });
 });
 

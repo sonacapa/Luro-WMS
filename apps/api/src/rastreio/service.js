@@ -4,7 +4,8 @@ import { DomainError } from '../http/problem.js';
 
 export async function trilhaDaEtiqueta(lpn) {
   const { rows: unidade } = await pool.query(
-    `SELECT u.id, u.lpn, u.lpn_anterior, u.status, u.customs_regime AS regime, u.lote_codigo AS lote, u.active_locks_count AS travas,
+    `SELECT u.id, u.lpn, u.lpn_anterior, u.status, u.customs_regime AS regime, u.lote_codigo AS lote, u.active_locks_count AS travas, u.volumes::float AS volumes,
+            (SELECT json_build_object('volumes', SUM(x.volumes), 'etiquetas', COUNT(*)) FROM inventory_units x WHERE x.lote_codigo = u.lote_codigo AND x.status <> 'CANCELADA') AS "totalDoLote",
             s.slot_code AS endereco
      FROM inventory_units u LEFT JOIN warehouse_slots s ON s.id = u.current_slot_id WHERE u.lpn = $1`,
     [lpn],

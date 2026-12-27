@@ -39,7 +39,7 @@ async function criarCargas(client) {
   return rowCount;
 }
 
-// Três agendamentos de exemplo, com parte do estoque reservado para eles.
+// Três agendamentos de exemplo, cada um com dois lotes inteiros.
 async function criarAgendamentos(client) {
   await client.query(`
     INSERT INTO load_appointments (appointment_code, client_id, plate, dock_code, status, scheduled_window_at, transportadora, veiculo)
@@ -50,15 +50,14 @@ async function criarAgendamentos(client) {
                  ('AGD-10K-03', 'PLA3C03', 'DOCA-03', '3', 'Log Sul Cargas', 'Bitrem')) AS v(codigo, placa, doca, horas, transp, veiculo)
     ON CONFLICT (appointment_code) DO NOTHING`);
   const { rowCount } = await client.query(`
-    WITH escolhidas AS (
-      SELECT id, ROW_NUMBER() OVER (ORDER BY random()) AS n
-      FROM inventory_units
-      WHERE dados_exemplo AND status = 'DISPONIVEL' AND current_slot_id IS NOT NULL
-      ORDER BY random() LIMIT 360
+    WITH lotes AS (
+      SELECT lote_codigo, ROW_NUMBER() OVER (ORDER BY random()) AS n FROM inventory_units
+      WHERE status NOT IN ('EXPEDIDA', 'CANCELADA') AND lote_codigo IS NOT NULL GROUP BY lote_codigo
+      HAVING bool_and(dados_exemplo AND status = 'DISPONIVEL' AND active_locks_count = 0 AND current_slot_id IS NOT NULL) ORDER BY 2 LIMIT 6
     ), ligadas AS (
-      SELECT e.id AS unit_id, la.id AS appointment_id
-      FROM escolhidas e
-      JOIN load_appointments la ON la.appointment_code = 'AGD-10K-0' || (1 + (e.n % 3))
+      SELECT u.id AS unit_id, la.id AS appointment_id
+      FROM lotes l JOIN inventory_units u ON u.lote_codigo = l.lote_codigo AND u.status = 'DISPONIVEL'
+      JOIN load_appointments la ON la.appointment_code = 'AGD-10K-0' || (1 + (l.n % 3))
     ), inseridas AS (
       INSERT INTO appointment_items (appointment_id, unit_id, expected_qty, picked_qty)
       SELECT appointment_id, unit_id, 1, 0 FROM ligadas

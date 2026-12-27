@@ -121,3 +121,5 @@
 .mp3__marca p { max-width: 232px; }
 .mp3__marca b { overflow: hidden; text-overflow: ellipsis; }
 .mp3__marca p { width: max-content; }
+.mp__total { display: grid; gap: 2px; padding: 12px; border-radius: 10px; background: #f6f5fa; }
+.mp__total b { font-size: 1rem; font-weight: 600; }

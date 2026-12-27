@@ -115,6 +115,12 @@ describe('situação e saída da carga', () => {
     assert.equal((await chamar('COLETOR', 'GET', '/situacao-aduaneira')).status, 403);
     assert.equal(await doLote(nacional), undefined);
   });
+  test('lote com regimes misturados conta todas as etiquetas', async () => {
+    const lote = await novoLote('X', 2, 'NACIONAL');
+    await etiqueta(lote, 'dta', 'DTA');
+    const l = await doLote(lote);
+    assert.deepEqual([l.regime, l.etiquetas], ['DTA', 3]);
+  });
   test('sem informação segue como antes; em despacho não agenda; desembaraçada agenda e vira agendada', async () => {
     const lote = await novoLote('B');
     assert.equal((await doLote(lote)).vale, 'NAO_INFORMADA');

@@ -17,3 +17,7 @@ export function recusaDaCarga(operacao, c) {
 
 const ETIQUETA = /^L[0-9]{9}$/;
 export const pareceEtiqueta = (codigo) => ETIQUETA.test(codigo);
+
+export const contarVolumes = (n) => (n ? `${Number(n).toLocaleString('pt-BR')} ${Number(n) === 1 ? 'volume' : 'volumes'}` : 'Volumes não informados');
+// Soma do lote inteiro, com o que já saiu.
+export const totalDoLote = (t) => (t?.etiquetas ? `${contarVolumes(t.volumes)} em ${t.etiquetas} ${t.etiquetas === 1 ? 'etiqueta' : 'etiquetas'}` : null);

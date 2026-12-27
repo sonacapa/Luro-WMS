@@ -129,3 +129,7 @@ Regime, documento, situação e trava são coisas separadas.
 - **Travas do lote inteiro:** falta de pagamento, frete, ICMS, AFRMM e abandono (FMA). Só o administrador tira, com comprovante. Impedem a saída, não a mudança de posição.
 - **Prazo de abandono (Decreto 6.759/2009, art. 642):** 90 dias da descarga na zona primária; 75 + 45 dias da entrada na zona secundária; 60 dias com o despacho parado; no entreposto, a validade do regime e depois mais 45 dias. Avisa com 30 dias. A contagem é só um aviso e precisa ser validada por despachante ou jurídico.
 - **No mapa:** a posição mostra a situação do lote, o prazo, as travas, a avaria com foto, peso e medidas, os dados da carga e onde está o resto do lote. As outras posições do lote ganham contorno vermelho em 2D e 3D, e as cargas de outros lotes somem em 2D e viram uma maquete clara em 3D, até tocar fora ou em Mostrar tudo. Avaria tem cor e filtro próprios.
+
+## Agendamento do lote inteiro
+
+O cliente agenda o lote inteiro. Se uma etiqueta do lote está travada, sem conferência ou em outro carregamento, o lote não pode ser escolhido e a tela diz quantas e por quê. O que já saiu não conta. O total de volumes do lote aparece no mapa, no coletor, no rastreio, na situação da carga e no agendamento.

@@ -10,6 +10,7 @@ import {
 } from '../api/agendamentos.js';
 import { listarDesovas } from '../api/desova.js';
 import { podeAbrir } from '../navegacao.js';
+import { contarVolumes } from '../utils/carga.js';
 import { STATUS_AGENDA, blocosDoDia, diaDe, docasLivres, horaDe, tomDoStatus } from '../utils/docas.js';
 import { horaDe as horaDeTexto } from '../utils/quando.js';
 import { useVoltar } from '../utils/voltar.js';
@@ -41,21 +42,23 @@ function EscolherLotes({ lotes, escolhidos, onMudar }) {
   const [busca, setBusca] = useState('');
   const termo = busca.trim().toLowerCase();
   const marcado = (l) => escolhidos.includes(l.lote);
-  const achados = lotes.filter((l) => !marcado(l) && (!termo || `${l.lote} ${l.consignatario ?? ''}`.toLowerCase().includes(termo)));
+  const achados = lotes.filter((l) => !marcado(l) && (!termo || `${l.lote} ${l.consignatario ?? ''}`.toLowerCase().includes(termo)))
+    .sort((a, b) => Boolean(a.impedimento) - Boolean(b.impedimento)); // Quem pode ir vem primeiro.
   const visiveis = [...lotes.filter(marcado), ...achados.slice(0, MAX_LOTES_NA_LISTA)];
   const alternar = (lote) => onMudar(escolhidos.includes(lote) ? escolhidos.filter((x) => x !== lote) : [...escolhidos, lote]);
   return (
     <section className="usr-card ag-lotes">
       <div>
         <h2>Lotes que vão sair</h2>
+        <p className="dsv-nota">O lote sai inteiro no mesmo carregamento.</p>
         <label className="usr-field">Buscar<input className="usr-input" type="search" placeholder="Lote ou consignatário" value={busca} onChange={(e) => setBusca(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} /></label>
       </div>
       <div className="ag-lotes__lista">
         {visiveis.map((l) => (
-          <label key={l.lote}>
-            <input type="checkbox" checked={marcado(l)} onChange={() => alternar(l.lote)} />
-            <span><b>{l.lote}</b> {l.consignatario ?? ''}</span><small>{contar(l.etiquetas)}</small>
+          <label key={l.lote} className={l.impedimento ? 'ag-lotes__preso' : undefined}>
+            <input type="checkbox" checked={marcado(l)} disabled={Boolean(l.impedimento)} onChange={() => alternar(l.lote)} />
+            <span><b>{l.lote}</b> {l.consignatario ?? ''}{l.impedimento && <em>Não pode ir inteiro. {l.impedimento}</em>}</span><small>{contarVolumes(l.volumes)}, {contar(l.etiquetas)}</small>
           </label>
         ))}
         {visiveis.length === 0 && <p className="dsv-nota">Nenhum lote disponível para sair.</p>}
@@ -85,13 +88,13 @@ function Formulario({ token, agendamento, docas, ocupadas, onVoltar, onFeito, on
   const minimo = paraCampo(Math.ceil(Date.now() / (PASSO_MINUTOS * MS_POR_MINUTO)) * PASSO_MINUTOS * MS_POR_MINUTO);
 
   const naHora = d.agendadoPara ? ocupadas(new Date(d.agendadoPara), agendamento?.agendamento) : [];
-  const escolhidas = (opcoes?.lotes ?? []).filter((l) => lotes.includes(l.lote)).reduce((a, l) => a + l.etiquetas, 0);
+  const vao = (opcoes?.lotes ?? []).filter((l) => lotes.includes(l.lote));
+  const somar = (c) => vao.reduce((a, l) => a + (l[c] ?? 0), 0);
 
   async function criar(dados) {
     if (lotes.length === 0 && !(await confirmar('Nenhum lote escolhido. Criar o agendamento sem carga?'))) return;
     const r = await criarAgendamento(token, { ...dados, lotes });
-    const fora = r.foraDoVeiculo.map((f) => `Lote ${f.lote}: ${contar(f.etiquetas)} não vão neste veículo (travadas, sem conferência ou em outro agendamento).`);
-    onFeito([`Carregamento ${r.agendamento} criado com ${contar(r.etiquetas)}.`, ...fora].join('\n'));
+    onFeito(`Carregamento ${r.agendamento} criado com ${contar(r.etiquetas)}.`);
   }
   async function enviar(e) {
     e.preventDefault();
@@ -117,7 +120,7 @@ function Formulario({ token, agendamento, docas, ocupadas, onVoltar, onFeito, on
       {naHora.length > 0 && <p className="ag-aviso">{naHora.length === 1 ? `A ${naHora[0]} já tem um veículo neste horário e não aparece na lista.` : `${naHora.join(', ')} já têm veículo neste horário e não aparecem na lista.`}</p>}
       {novo && (opcoes === null ? <p className="usr-aviso">Carregando os lotes…</p> : <EscolherLotes lotes={opcoes.lotes} escolhidos={lotes} onMudar={setLotes} />)}
       <div className="ag-fim">
-        {novo && <b>{lotes.length} {lotes.length === 1 ? 'lote' : 'lotes'}, {contar(escolhidas)}</b>}
+        {novo && <b>{lotes.length} {lotes.length === 1 ? 'lote' : 'lotes'}, {vao.length > 0 && `${contarVolumes(somar('volumes'))}, `}{contar(somar('etiquetas'))}</b>}
         <span><button type="button" className="usr-btn usr-btn--secundario" onClick={onVoltar}>Voltar</button><button type="submit" className="usr-btn usr-btn--primario">{novo ? 'Criar carregamento' : 'Salvar mudanças'}</button></span>
       </div>
     </form>
@@ -173,7 +176,7 @@ function Agendamento({ a, token, podeConduzir, podeReverter, livres, onFeito, on
         <p>{a.transportadora ?? 'Sem transportadora'}, {a.agendamento}</p>
       </div>
       <div className="ag-cartao__meio">
-        {naDoca && motivos.length > 0 ? <><b>Por que não pode sair</b><p>{motivos.join(' e ')}.</p></> : <><b>{a.coletadas} de {contar(a.etiquetas)} no veículo</b><p>{podeSair && naDoca ? 'Sem travas. Pode fechar e expedir.' : a.travadas > 0 ? `${a.travadas} com trava ativa.` : 'Sem travas.'}</p></>}
+        {naDoca && motivos.length > 0 ? <><b>Por que não pode sair</b><p>{motivos.join(' e ')}.</p></> : <><b>{a.coletadas} de {contar(a.etiquetas)} no veículo</b><p>{a.lotes > 0 && `${a.lotes} ${a.lotes === 1 ? 'lote' : 'lotes'}, ${contarVolumes(a.volumes)}. `}{podeSair && naDoca ? 'Sem travas. Pode fechar e expedir.' : a.travadas > 0 ? `${a.travadas} com trava ativa.` : 'Sem travas.'}</p></>}
       </div>
       {podeConduzir && !cancelando && (
         <div className="usr-acoes ag-cartao__acoes">

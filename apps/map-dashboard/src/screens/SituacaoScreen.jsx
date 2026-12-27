@@ -7,6 +7,7 @@ import { Cabecalho } from '../components/Cabecalho.jsx';
 import { AvisoCentral } from '../components/Dialogo.jsx';
 import { Filtro, Pares, useTelaLarga } from '../components/Pecas.jsx';
 import { CANAIS, FILTROS, SITUACOES, TOM_PRAZO, VALE, ZONAS, diaCurto, documentoDe, documentosPara, exigeDocumento, filtrar, nomeDe, textoDoPrazo } from '../utils/aduana.js';
+import { totalDoLote } from '../utils/carga.js';
 import { NOME_REGIME } from '../utils/mapa.js';
 import { quandoCurto } from '../utils/quando.js';
 import { SO_ADMIN, SO_COORDENACAO, TIPOS_TRAVA } from '../utils/travas.js';
@@ -149,7 +150,7 @@ function Lote({ lote, session, onFeito, onErro }) {
       <section className="usr-card dsv-form">
         <h2 className="sit-titulo">Lote {lote.lote} <Selo vale={lote.vale} /></h2>
         <p className="dsv-nota">{porque(lote)}</p>
-        <Pares itens={[['BL', lote.houseBl], ['Contêiner', lote.conteiner], ['Consignatário', lote.consignatario], ['Regime', NOME_REGIME[lote.regime] ?? lote.regime],
+        <Pares itens={[['BL', lote.houseBl], ['Contêiner', lote.conteiner], ['Consignatário', lote.consignatario], ['No armazém', totalDoLote(lote)], ['Regime', NOME_REGIME[lote.regime] ?? lote.regime],
           ['Situação na Receita', nomeDe(SITUACOES, lote.situacao)], ['Documento', documentoDe(lote)], lote.canal && ['Canal', nomeDe(CANAIS, lote.canal)], ['Local', nomeDe(ZONAS, lote.zona)],
           p?.limite && [p.regime ? 'Validade do entreposto' : 'Prazo de abandono', `${diaCurto(p.limite)} (${textoDoPrazo(p).toLowerCase()})`]]} />
         {lote.alteradoEm && <p className="dsv-nota">Informado por {lote.alteradoPor}, {quandoCurto(lote.alteradoEm)}</p>}

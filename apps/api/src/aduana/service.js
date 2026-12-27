@@ -56,7 +56,7 @@ export function parseSituacao(body, agora = new Date()) {
 
 // Lote que ainda está no armazém e não é carga nacional.
 const LOTES_SQL = `
-  SELECT u.lote_codigo AS lote, MIN(u.customs_regime::text) AS regime, COUNT(*)::int AS etiquetas,
+  SELECT u.lote_codigo AS lote, COALESCE(MIN(u.customs_regime::text) FILTER (WHERE u.customs_regime <> 'NACIONAL'), 'NACIONAL') AS regime, COUNT(*)::int AS etiquetas, SUM(u.volumes)::float AS volumes,
          COUNT(*) FILTER (WHERE u.active_locks_count > 0)::int AS travadas,
          COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM appointment_items ai JOIN load_appointments la ON la.id = ai.appointment_id
                                         WHERE ai.unit_id = u.id AND ${AGENDA_ATIVA_SQL}))::int AS agendadas,
@@ -72,8 +72,8 @@ const LOTES_SQL = `
   LEFT JOIN devanning_sessions s ON s.id = l.session_id
   LEFT JOIN lot_customs c ON c.lote_codigo = u.lote_codigo
   WHERE u.lote_codigo IS NOT NULL AND u.status NOT IN ('EXPEDIDA', 'CANCELADA') AND ($1::text[] IS NULL OR u.lote_codigo = ANY($1))
-    AND (u.customs_regime <> 'NACIONAL' OR c.lote_codigo IS NOT NULL)
-  GROUP BY u.lote_codigo, c.lote_codigo`;
+  GROUP BY u.lote_codigo, c.lote_codigo
+  HAVING bool_or(u.customs_regime <> 'NACIONAL') OR c.lote_codigo IS NOT NULL`;
 
 // O que vale agora, do mais forte para o mais fraco: trava, falta de liberação da Receita, agendada, liberada.
 function comCalculo(l, agora) {

@@ -18,6 +18,19 @@ const EM_AGENDA_ATIVA_SQL = `EXISTS (SELECT 1 FROM appointment_items ai JOIN loa
 // Livre para sair: disponível, ou separada sem agendamento (sobra de antes desta regra existir), sem trava e fora de outra agenda.
 const LIVRE_PARA_SAIR_SQL = `u.status IN ('DISPONIVEL', 'RESERVADA_CARGA') AND u.active_locks_count = 0 AND NOT ${EM_AGENDA_ATIVA_SQL}`;
 
+const NO_ARMAZEM_SQL = "u.status NOT IN ('EXPEDIDA', 'CANCELADA')";
+// Cada etiqueta entra num motivo só, para a soma bater com o lote.
+const CONTAS_DO_LOTE_SQL = `COUNT(*)::int AS etiquetas, SUM(u.volumes)::float AS volumes, COUNT(*) FILTER (WHERE ${LIVRE_PARA_SAIR_SQL})::int AS livres,
+  COUNT(*) FILTER (WHERE ${EM_AGENDA_ATIVA_SQL})::int AS "emOutro",
+  COUNT(*) FILTER (WHERE u.active_locks_count > 0 AND NOT ${EM_AGENDA_ATIVA_SQL})::int AS travadas`;
+
+export function porQueNaoVaiInteiro({ etiquetas, livres, emOutro, travadas }) {
+  if (livres === etiquetas) return null;
+  const resto = etiquetas - livres - emOutro - travadas;
+  const partes = [travadas > 0 && `${travadas} ${travadas === 1 ? 'travada' : 'travadas'}`, emOutro > 0 && `${emOutro} em outro carregamento`, resto > 0 && `${resto} sem conferência`].filter(Boolean);
+  return `De ${etiquetas} ${etiquetas === 1 ? 'etiqueta' : 'etiquetas'}: ${partes.join(', ')}.`;
+}
+
 function invalido(detail) {
   return new DomainError({ status: 400, code: 'DADOS_INVALIDOS', title: 'Dados inválidos', detail });
 }
@@ -76,7 +89,7 @@ export function parseNovoAgendamento(body) {
   };
 }
 
-// Cria o agendamento e reserva as etiquetas disponíveis dos lotes informados (sem passar das que existem).
+// Cria o agendamento e reserva os lotes informados. O cliente agenda o lote inteiro: ou vão todas as etiquetas que estão no armazém, ou nenhuma.
 export function criarAgendamento(dados, ator) {
   return inTransaction(ator, async (client) => {
     // Próximo número do ano: maior já usado + 1 (não repete mesmo que algum agendamento seja apagado).
@@ -94,14 +107,10 @@ export function criarAgendamento(dados, ator) {
       [codigo, dados.placa, dados.doca, dados.quando, dados.transportadora, dados.veiculo],
     );
     let etiquetas = 0;
-    const foraDoVeiculo = [];
     for (const lote of dados.lotes) {
+      // Trava o lote inteiro, na mesma ordem sempre, para dois pedidos ao mesmo tempo não se cruzarem.
       const { rows: unidades } = await client.query(
-        `SELECT u.id FROM inventory_units u
-         WHERE u.lote_codigo = $1 AND ${LIVRE_PARA_SAIR_SQL}
-         FOR UPDATE OF u`,
-        [lote],
-      );
+        `SELECT id FROM inventory_units u WHERE u.lote_codigo = $1 AND ${NO_ARMAZEM_SQL} ORDER BY id FOR UPDATE`, [lote]);
       // Depois de travar as etiquetas: enxerga a desconsolidação que terminou enquanto este pedido esperava.
       const { rowCount: desconsolidado } = await client.query('SELECT 1 FROM devanning_lots WHERE lote_codigo = $1 AND deconsolidated_at IS NOT NULL', [lote]);
       if (desconsolidado > 0) throw invalido(`O lote ${lote} foi desconsolidado. Agende pelos lotes dos BLs house.`);
@@ -109,39 +118,35 @@ export function criarAgendamento(dados, ator) {
       const aduana = await impedimentoAduaneiro(client, lote);
       if (aduana) throw invalido(aduana);
       if (unidades.length === 0) throw invalido(`Lote ${lote} não tem etiquetas disponíveis.`);
+      const { rows: [conta] } = await client.query(`SELECT ${CONTAS_DO_LOTE_SQL} FROM inventory_units u WHERE u.lote_codigo = $1 AND ${NO_ARMAZEM_SQL}`, [lote]);
+      const motivo = porQueNaoVaiInteiro(conta);
+      if (motivo) throw invalido(`O lote ${lote} só pode ser agendado inteiro. ${motivo}`);
       for (const u of unidades) {
         await client.query("UPDATE inventory_units SET status = 'RESERVADA_CARGA', updated_at = NOW() WHERE id = $1", [u.id]);
         await client.query('INSERT INTO appointment_items (appointment_id, unit_id, expected_qty, picked_qty) VALUES ($1, $2, 1, 0)', [rows[0].id, u.id]);
         etiquetas += 1;
       }
-      // Do mesmo lote, o que não vai neste veículo: travada, avariada, em outro agendamento ou ainda sem conferência.
-      const { rows: fora } = await client.query(
-        `SELECT COUNT(*)::int AS n FROM inventory_units u
-         WHERE u.lote_codigo = $1 AND u.status NOT IN ('EXPEDIDA', 'CANCELADA', 'CARREGADA')
-           AND NOT EXISTS (SELECT 1 FROM appointment_items ai WHERE ai.unit_id = u.id AND ai.appointment_id = $2)`,
-        [lote, rows[0].id],
-      );
-      if (fora[0].n > 0) foraDoVeiculo.push({ lote, etiquetas: fora[0].n });
     }
     await auditar(client, 'load_appointments', codigo, 'AGENDAMENTO_CRIADO', ator, null, { placa: dados.placa, lotes: dados.lotes, etiquetas });
-    return { agendamento: codigo, etiquetas, foraDoVeiculo };
+    return { agendamento: codigo, etiquetas };
   });
 }
 
-// O que pode ser escolhido ao agendar: lotes com etiqueta livre para sair (mesmas regras da criação) e docas já usadas.
+// O que pode ser escolhido ao agendar: lotes que podem sair inteiros e docas já usadas.
+// Lote com só uma parte livre também vem, com o motivo, para a pessoa saber o que resolver.
 export async function opcoesDeAgendamento() {
   const [lotes, docas] = await Promise.all([
     pool.query(
-      `SELECT u.lote_codigo AS lote, COUNT(*)::int AS etiquetas, MIN(l.consignee_name) AS consignatario
-       FROM inventory_units u LEFT JOIN devanning_lots l ON l.lote_codigo = u.lote_codigo
-       WHERE u.lote_codigo IS NOT NULL AND ${LIVRE_PARA_SAIR_SQL} AND ${LIBERADO_PELA_ADUANA_SQL}
+      `SELECT u.lote_codigo AS lote, ${CONTAS_DO_LOTE_SQL}, (SELECT MIN(l.consignee_name) FROM devanning_lots l WHERE l.lote_codigo = u.lote_codigo) AS consignatario
+       FROM inventory_units u
+       WHERE u.lote_codigo IS NOT NULL AND ${NO_ARMAZEM_SQL} AND ${LIBERADO_PELA_ADUANA_SQL}
          AND NOT EXISTS (SELECT 1 FROM devanning_lots d WHERE d.lote_codigo = u.lote_codigo AND d.deconsolidated_at IS NOT NULL)
          AND NOT EXISTS (SELECT 1 FROM devanning_requests p JOIN devanning_lots d ON d.id = p.lot_id WHERE d.lote_codigo = u.lote_codigo AND p.status = 'ABERTA')
-       GROUP BY u.lote_codigo ORDER BY u.lote_codigo`,
+       GROUP BY u.lote_codigo HAVING COUNT(*) FILTER (WHERE ${LIVRE_PARA_SAIR_SQL}) > 0 ORDER BY u.lote_codigo`,
     ),
     pool.query('SELECT DISTINCT dock_code AS doca FROM load_appointments WHERE dock_code IS NOT NULL ORDER BY 1'),
   ]);
-  return { lotes: lotes.rows, docas: docas.rows.map((d) => d.doca) };
+  return { lotes: lotes.rows.map(({ livres, emOutro, travadas, ...l }) => ({ ...l, impedimento: porQueNaoVaiInteiro({ ...l, livres, emOutro, travadas }) })), docas: docas.rows.map((d) => d.doca) };
 }
 
 export async function listarAgendamentos() {
@@ -149,7 +154,7 @@ export async function listarAgendamentos() {
     `SELECT la.appointment_code AS agendamento, la.plate AS placa, la.transportadora, la.veiculo, la.dock_code AS doca,
             la.status, la.scheduled_window_at AS "agendadoPara", la.loading_started_by AS "iniciadoPor",
             la.arrived_at AS chegada, la.loading_started_at AS inicio, la.loading_finished_at AS fim,
-            COUNT(ai.id)::int AS etiquetas,
+            COUNT(ai.id)::int AS etiquetas, SUM(u.volumes)::float AS volumes, COUNT(DISTINCT u.lote_codigo)::int AS lotes,
             COUNT(ai.id) FILTER (WHERE ai.picked_qty >= ai.expected_qty)::int AS coletadas,
             COUNT(ai.id) FILTER (WHERE u.active_locks_count > 0)::int AS travadas
      FROM load_appointments la
