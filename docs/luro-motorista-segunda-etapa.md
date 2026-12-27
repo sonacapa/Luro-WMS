@@ -117,6 +117,15 @@ Com 1.000 carregamentos no mês e 4 avisos em cada um, o WhatsApp automático cu
 
 Sem internet no celular, nenhum aviso chega. Por isso a agenda mostra três sinais para a equipe: **enviado**, **chegou no celular** e **respondeu**. Se não houver resposta em pouco mais de um minuto, aparece o botão de ligar.
 
+### Opção: link para baixar o aplicativo
+
+Se o link levar o motorista a baixar o aplicativo, o próprio aplicativo envia a notificação para o aparelho, sem custo por mensagem e sem depender do WhatsApp. O motorista só precisa permitir as notificações na primeira vez.
+
+- **Instalar a própria página como aplicativo.** O link abre a página e um botão "Instalar" coloca o ícone no celular. Não passa por loja e atualiza sozinho.
+- **Aplicativo completo para baixar.** No Android, dá para baixar direto pelo link, mas o Google passou a cobrar identificação de quem publica, e a regra ainda está mudando. No iPhone, o caminho é a loja de aplicativos.
+
+Sugestão: começar pela página instalada e passar para o aplicativo completo se os avisos falharem nos testes com celulares de verdade. O link sem instalar continua valendo.
+
 ## Segurança, dados pessoais e a lei das 5 horas
 
 O motorista só consulta o agendamento dele e responde “Estou indo”. Ele não altera nada da operação.
@@ -152,3 +161,4 @@ A fase 1 depende das quatro primeiras.
 - [ ] O motorista vê o termo de avaria inteiro ou só a quantidade avariada? Sugestão: só a quantidade na fase 1, porque o termo mostra dados do cliente.
 - [ ] O sistema atende só o carregamento ou também quem traz contêiner para desova? Sugestão: começar pelo carregamento.
 - [ ] O WhatsApp automático entra no preço de venda ou é cobrado à parte?
+- [ ] O motorista instala a página como aplicativo ou baixa um aplicativo completo? Sugestão: começar pela página instalada.
