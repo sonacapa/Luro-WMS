@@ -10,6 +10,7 @@ import { confirmar } from '../components/Dialogo.jsx';
 import { Destaque, Pares, Progresso } from '../components/Pecas.jsx';
 import { lugarEmLinha } from '../utils/mapa.js';
 import { horaDe, quandoCurto } from '../utils/quando.js';
+import { TermoAvaria } from './agendamentos/TermoAvaria.jsx';
 import { CartaoVeiculo } from './coletor/CartaoVeiculo.jsx';
 import { sinal } from '../utils/sinal.js';
 import { useLeitor } from './coletor/leitor.js';
@@ -26,6 +27,7 @@ const ROTULO_ACAO = {
   CARREGAMENTO_INICIADO: 'Carregamento iniciado',
   ETIQUETA_COLETADA: 'Etiqueta coletada',
   CARREGAMENTO_CONCLUIDO: 'Carregamento concluído',
+  TERMO_AVARIA_ENTREGUE: 'Termo de avaria entregue ao motorista',
   ETIQUETA_SEPARADA: 'Etiqueta separada',
   ENDERECADA: 'Etiqueta endereçada',
   TRANSFERIDA: 'Etiqueta transferida',
@@ -45,6 +47,7 @@ export function VisaoDetalhe({ token, codigo, onVoltar, onErro, onResultado, onT
   const [lotes, setLotes] = useState(null);
   const [lote, setLote] = useState(null);
   const [registro, setRegistro] = useState([]);
+  const [termo, setTermo] = useState(false);
   useVoltar(true, onVoltar);
 
   async function carregar() {
@@ -58,6 +61,8 @@ export function VisaoDetalhe({ token, codigo, onVoltar, onErro, onResultado, onT
 
   if (lote) return <VisaoLote token={token} codigo={codigo} lote={lote} onVoltar={() => { setLote(null); carregar(); }} onErro={onErro} />;
 
+  if (termo) return <section className="col-conteudo"><TermoAvaria token={token} codigo={codigo} podeEntregar={dados.status !== 'AGENDADO'} onVoltar={() => { setTermo(false); carregar(); }} onErro={onErro} onFeito={(texto) => { onResultado({ ok: true, texto }); setTermo(false); carregar(); }} /></section>;
+
   async function chegou() {
     if (!(await confirmar(`Confira a placa: ${dados.placa}. Registrar a chegada?`, 'Registrar chegada?'))) return;
     try {
@@ -70,9 +75,13 @@ export function VisaoDetalhe({ token, codigo, onVoltar, onErro, onResultado, onT
   if (!dados || !lotes) return <section className="col-conteudo"><p className="col-ajuda">Carregando…</p></section>;
   const { total, separadas, coletadas } = dados.resumo;
   const travadas = dados.etiquetas.filter((e) => e.travada);
+  const avariadas = dados.etiquetas.filter((e) => e.avariada);
+  const semTermo = avariadas.some((e) => e.semTermo);
   return (
     <section className="col-conteudo" aria-label="Detalhe do agendamento">
       {travadas.length > 0 && <p className="col-alerta">{travadas.length === 1 ? `A etiqueta ${travadas[0].etiqueta} tem trava ativa.` : `${travadas.length} etiquetas têm trava ativa.`} O veículo só sai sem travas e com tudo carregado.</p>}
+      {avariadas.length > 0 && <p className={semTermo ? 'col-alerta' : 'col-feito'}>{avariadas.length === 1 ? '1 etiqueta avariada.' : `${avariadas.length} etiquetas avariadas.`} {semTermo ? 'Entregue o termo de avaria ao motorista antes de ele sair.' : 'O termo de avaria já foi entregue ao motorista.'}</p>}
+      {avariadas.length > 0 && <button type="button" className={`col-botao${semTermo ? '' : ' col-botao--linha'}`} onClick={() => setTermo(true)}>{semTermo ? 'Abrir termo de avaria' : 'Ver termo de avaria'}</button>}
       <div className="col-carga"><Pares itens={[['Situação', STATUS_LABEL[dados.status] ?? dados.status], ['Doca', dados.doca ?? 'Sem doca'], ['Veículo', dados.veiculo], dados.chegada && ['Chegou', quandoCurto(dados.chegada)], dados.iniciadoPor && ['Carregamento iniciado por', dados.iniciadoPor]]} /></div>
       <Progresso feito={separadas} total={total} texto={`${separadas} de ${total} etiquetas separadas`} />
       <Progresso feito={coletadas} total={total} texto={`${coletadas} de ${total} etiquetas no veículo`} />
@@ -248,7 +257,7 @@ export function VisaoCarregar({ token, bloqueado, onResultado, onErro, onTitulo 
     return (
       <section className="col-conteudo" aria-label="Carregamento completo">
         {progresso}
-        <p className="col-feito" role="status">Carregamento completo. A coordenação já pode fechar e expedir.</p>
+        <p className="col-feito" role="status">Carregamento completo. {detalhe.etiquetas.some((e) => e.semTermo) ? 'Falta entregar o termo de avaria ao motorista.' : 'A coordenação já pode fechar e expedir.'}</p>
         <button type="button" className="col-botao" onClick={voltar}>Escolher outro veículo</button>
       </section>
     );

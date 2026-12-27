@@ -11,6 +11,7 @@ export const ACOES = {
   ETIQUETA_GERADA_NA_TROCA: 'Gerada na troca', ETIQUETA_DIVIDIDA_NA_TROCA: 'Dividida na troca',
   AVARIA_NO_ARMAZEM: 'Avaria registrada no armazém', AVARIADOS_SEPARADOS: 'Volumes avariados separados', ETIQUETA_GERADA_PARA_AVARIA: 'Gerada para os avariados',
   ETIQUETA_SEPARADA: 'Separada (Heap)', ETIQUETA_COLETADA: 'Coletada no carregamento', ENDERECADA: 'Endereçada', POSICAO_COM_MAIS_DE_UMA_ETIQUETA: 'Guardada em posição que já tinha carga', TRANSFERIDA: 'Transferida', STATUS_CHANGED: 'Mudança de status',
+  TERMO_AVARIA_ENTREGUE: 'Termo de avaria entregue ao motorista',
   SITUACAO_ADUANEIRA: 'Situação da carga informada',
   INSERT: 'Trava aplicada', UPDATE: 'Trava baixada',
   AGENDAMENTO_ALTERADO: 'Agendamento alterado', AGENDAMENTO_CANCELADO: 'Agendamento cancelado', LAYOUT_IMPORTADO: 'Layout salvo', CENARIO_EXEMPLO_CRIADO: 'Exemplo criado',

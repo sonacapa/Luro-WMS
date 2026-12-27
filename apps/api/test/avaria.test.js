@@ -55,6 +55,7 @@ after(async () => {
   await new Promise((resolve) => server.close(resolve));
   const ids = (await pool.query('SELECT id FROM inventory_units WHERE lpn = ANY($1)', [lpns])).rows.map((r) => r.id);
   for (const tabela of ['unit_damages', 'unit_locks', 'unit_movements', 'appointment_items']) await pool.query(`DELETE FROM ${tabela} WHERE unit_id = ANY($1)`, [ids]);
+  await pool.query('DELETE FROM damage_terms WHERE appointment_id = ANY($1)', [agendas]);
   await pool.query('DELETE FROM load_appointments WHERE id = ANY($1)', [agendas]);
   await pool.query('DELETE FROM inventory_units WHERE id = ANY($1)', [ids]);
   await pool.query('DELETE FROM app_sessions WHERE user_id IN (SELECT id FROM app_users WHERE login = ANY($1))', [logins]);
@@ -72,7 +73,7 @@ describe('avaria no armazém', () => {
     assert.equal((await registrar(ficha(lpn), auditor)).status, 403);
   });
 
-  test('etiqueta inteira fica travada para a saída, mas muda de posição', async () => {
+  test('etiqueta inteira fica marcada, muda de posição e só é separada se estiver agendada', async () => {
     const [p1, p2] = await posicoesLivres(2);
     const lpn = await unidade('B', { slot: p1.id });
     const chave = randomUUID();
@@ -81,7 +82,7 @@ describe('avaria no armazém', () => {
     assert.deepEqual((await registrar(ficha(lpn), coletor, chave)).body, r.body, 'reenvio não registra de novo');
     assert.equal((await ler(lpn)).travas, 1);
     assert.equal((await chamar(coletor, 'POST', '/collector/transferencia', { lpn, origem: p1.slot_code, destino: p2.slot_code })).body.resultado, 'ALLOW');
-    assert.equal((await chamar(coletor, 'POST', '/collector/separacao', { lpn, destino: 'X' })).body.motivo, 'UNIDADE_BLOQUEADA');
+    assert.equal((await chamar(coletor, 'POST', '/collector/separacao', { lpn, destino: 'X' })).body.motivo, 'SEM_AGENDAMENTO');
 
     const { body: [a, ...outras] } = await chamar(coord, 'GET', `/units/${lpn}/avarias`);
     assert.equal(outras.length, 0);
@@ -91,7 +92,7 @@ describe('avaria no armazém', () => {
     assert.equal((await fetch(`${base}/api/v1${a.fotos[0]}`)).status, 401);
   });
 
-  test('parte avariada ganha outra etiqueta na mesma posição e a original continua no agendamento', async () => {
+  test('parte avariada ganha outra etiqueta na mesma posição e as duas continuam no agendamento', async () => {
     const [p] = await posicoesLivres(1);
     const lpn = await unidade('C', { slot: p.id, status: 'RESERVADA_CARGA' });
     const { rows: [ag] } = await pool.query("INSERT INTO load_appointments (appointment_code, plate, status, scheduled_window_at) VALUES ($1, 'XYZ1A23', 'AGENDADO', NOW()) RETURNING id", [`TSA-${RUN}`.toUpperCase()]);
@@ -102,7 +103,8 @@ describe('avaria no armazém', () => {
     assert.equal(r.etiquetaNova, true, r.mensagem);
     assert.equal(r.nova.volumes, 2);
     assert.deepEqual(await ler(lpn), { status: 'RESERVADA_CARGA', volumes: 3, travas: 0, slot: p.id });
-    assert.deepEqual(await ler(r.etiquetaAvariada), { status: 'DISPONIVEL', volumes: 2, travas: 1, slot: p.id });
+    assert.equal((await pool.query('SELECT 1 FROM appointment_items WHERE appointment_id = $1', [ag.id])).rowCount, 2, 'o lote sai inteiro');
+    assert.deepEqual(await ler(r.etiquetaAvariada), { status: 'RESERVADA_CARGA', volumes: 2, travas: 1, slot: p.id });
     assert.equal((await registrar(ficha(r.etiquetaAvariada, { quantidade: 1 }))).body.motivo, 'ETIQUETA_TRAVADA');
   });
 
@@ -115,6 +117,39 @@ describe('avaria no armazém', () => {
     assert.equal((await registrar(ficha(lpn))).body.resultado, 'ALLOW');
     assert.equal((await ler(lpn)).travas, 1, 'não duplica a trava');
     assert.equal((await mover()).body.resultado, 'ALLOW');
+  });
+
+  test('avariada sai com o lote, e o carregamento só fecha depois de o terminal entregar o termo ao motorista', async () => {
+    const lote = `T${RUN}T`.slice(0, 20);
+    const lpn = await unidade('T');
+    const boa = await unidade('T2');
+    await pool.query('UPDATE inventory_units SET lote_codigo = $1 WHERE lpn = ANY($2)', [lote, [lpn, boa]]);
+    // Trava de avaria sem registro ainda impede: não há o que escrever no termo.
+    await pool.query("INSERT INTO unit_locks (unit_id, lock_type, reason, applied_by) SELECT id, 'BLOQ_AVARIA', 'antiga', 'teste' FROM inventory_units WHERE lpn = $1", [lpn]);
+    const agendar = () => chamar(coord, 'POST', '/appointments', { placa: 'XYZ1A23', agendadoPara: new Date(Date.now() + 6e5).toISOString(), lotes: [lote] });
+    assert.match((await agendar()).body.detail, /1 travada/);
+    await registrar(ficha(lpn));
+    const { body: a, status } = await agendar();
+    assert.equal(status, 201);
+    assert.equal(a.etiquetas, 2);
+    agendas.push((await pool.query('SELECT id FROM load_appointments WHERE appointment_code = $1', [a.agendamento])).rows[0].id);
+    const caminho = `/appointments/${a.agendamento}`;
+    const termo = async () => (await chamar(auditor, 'GET', `${caminho}/termo-avaria`)).body;
+    const t = await termo();
+    assert.deepEqual([t.itens.length, t.itens[0].etiqueta, t.itens[0].avarias[0].motivo, t.itens[0].semTermo], [1, lpn, 'bateu na empilhadeira', true]);
+    const entregar = (corpo, quem = coletor) => chamar(quem, 'POST', `${caminho}/termo-avaria`, corpo);
+    assert.equal((await entregar({ motorista: 'João Lima', etiquetas: [lpn] })).status, 409, 'só com o veículo no terminal');
+    await pool.query("UPDATE load_appointments SET status = 'CARREGANDO' WHERE appointment_code = $1", [a.agendamento]);
+    for (const e of [lpn, boa]) assert.equal((await chamar(coletor, 'POST', '/collector/coleta', { agendamento: a.agendamento, lpn: e })).body.resultado, 'ALLOW');
+    const fechar = async () => (await chamar(coord, 'POST', `${caminho}/close`)).body;
+    assert.equal((await fechar()).motivo, 'TERMO_DE_AVARIA_PENDENTE');
+    assert.equal((await entregar({ motorista: ' ', etiquetas: [lpn] })).status, 400);
+    assert.equal((await entregar({ motorista: 'João Lima', etiquetas: [] })).body.code, 'TERMO_DESATUALIZADO');
+    assert.equal((await entregar({ motorista: 'João Lima', etiquetas: [lpn] }, auditor)).status, 403);
+    assert.equal((await entregar({ motorista: 'João Lima', etiquetas: [lpn] })).status, 201);
+    assert.equal((await termo()).entregas[0].motorista, 'João Lima');
+    assert.equal((await fechar()).resultado, 'ALLOW');
+    assert.equal((await ler(lpn)).status, 'EXPEDIDA');
   });
 
   test('carga que já saiu, cancelada ou desconhecida é recusada', async () => {

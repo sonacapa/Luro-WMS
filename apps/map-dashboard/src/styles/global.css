@@ -239,12 +239,15 @@ a:focus-visible {
 .etiqueta-impressao__info { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 10px; font-size: 12px; line-height: 1.25; }
 .etiqueta-impressao__info span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .etiqueta-impressao__cliente { grid-column: 1 / -1; }
+/* Só a etiqueta usa a página pequena. O resto (rastreio, termo de avaria) sai em A4. */
+@page { size: A4; margin: 1.4cm; }
+@page etiqueta { size: 10cm 6cm; margin: 0.3cm; }
 @media print {
   body:has(.folha-etiquetas) > #root { display: none; }
   .folha-etiquetas { display: block; }
   .etiqueta-impressao { break-after: page; break-inside: avoid; }
   .etiqueta-impressao:last-child { break-after: auto; }
-  @page { size: 10cm 6cm; margin: 0.3cm; }
+  .folha-etiquetas { page: etiqueta; }
 }
 
 

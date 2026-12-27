@@ -11,7 +11,7 @@ export function recusaDaCarga(operacao, c) {
   if (operacao === 'ARMAZENAR' && c.endereco) return `Esta carga já está em ${c.endereco}. Para mudar de lugar, use Transferir.`;
   if (operacao === 'TRANSFERIR' && !c.endereco) return 'Esta carga ainda não tem posição. Use Armazenar.';
   if (!PODE[operacao].includes(c.status)) return `Carga com status "${STATUS_CARGA[c.status] ?? c.status}" não pode ser movida agora.`;
-  if (operacao === 'SEPARAR' && c.travas > 0) return 'Esta carga está travada e não pode ser separada.';
+  if (operacao === 'SEPARAR' && c.travaDeSaida) return 'Esta carga está travada e não pode ser separada.';
   return c.impedimento ?? null;
 }
 

@@ -1,9 +1,10 @@
 // Avaria encontrada no armazém (carga que já saiu da desova): registro completo de uma vez só, com foto, motivo, peso e medidas.
-// A etiqueta fica travada para a saída, mas pode mudar de posição. Se só parte está avariada, essa parte ganha outra etiqueta.
+// A etiqueta fica marcada como avariada: pode mudar de posição e sai com o lote, com o termo de avaria. Se só parte está avariada, essa parte ganha outra etiqueta.
 import { pool } from '../db.js';
 import { DomainError } from '../http/problem.js';
 import { inTransaction } from '../layout/service.js';
 import { CODIGO_CURTO_SQL, auditar, guardarResultado, negado, permitido, resultadoGuardado } from '../coletor/service.js';
+import { AGENDA_ATIVA_SQL } from '../coletor/agendaAtiva.js';
 import { lerMedidas, recusaDaAvaria, separarAvariados } from '../desova/avaria.js';
 import { deBase64, ehJpeg, miniaturaValida, txt } from '../desova/comum.js';
 
@@ -64,9 +65,13 @@ async function gravar(client, u, dados, foto, ator, dispositivo) {
   const quantidade = Number(dados.quantidade);
   const motivo = txt(dados.observacao, 500);
   const separar = quantidade < u.volumes;
-  // A parte avariada não segue no agendamento da etiqueta original.
-  const status = u.status === 'RESERVADA_CARGA' ? 'DISPONIVEL' : u.status;
-  const alvo = separar ? await separarAvariados(client, u, quantidade, { conteiner: u.conteiner, status, slotId: u.slotId }, ator, dispositivo) : u;
+  // O lote sai inteiro: a parte avariada continua no mesmo agendamento da etiqueta original.
+  const alvo = separar ? await separarAvariados(client, u, quantidade, { conteiner: u.conteiner, status: u.status, slotId: u.slotId }, ator, dispositivo) : u;
+  if (separar) {
+    await client.query(
+      `INSERT INTO appointment_items (appointment_id, unit_id, expected_qty, picked_qty)
+       SELECT ai.appointment_id, $2, 1, 0 FROM appointment_items ai JOIN load_appointments la ON la.id = ai.appointment_id WHERE ai.unit_id = $1 AND ${AGENDA_ATIVA_SQL}`, [u.id, alvo.id]);
+  }
   const m = lerMedidas(dados);
   await client.query(
     `INSERT INTO unit_damages (unit_id, slot_id, damage_type, qty, notes, weight_kg, length_cm, width_cm, height_cm, photo_jpeg, reported_by, device_id, thumb_jpeg)
@@ -77,10 +82,10 @@ async function gravar(client, u, dados, foto, ator, dispositivo) {
     await client.query("INSERT INTO unit_locks (unit_id, lock_type, reason, applied_by) VALUES ($1, 'BLOQ_AVARIA', $2, $3)", [alvo.id, `Avaria no armazém: ${motivo}`, ator.login]);
   }
   await auditar(client, 'inventory_units', alvo.lpn, 'AVARIA_NO_ARMAZEM', ator, dispositivo, { tipo: dados.tipoAvaria, volumes: quantidade, motivo, endereco: u.endereco, ...m });
-  const agendada = !separar && u.status === 'RESERVADA_CARGA' ? ' Ela está em um agendamento e não poderá ser carregada: avise a coordenação.' : '';
+  const agendada = u.status === 'RESERVADA_CARGA' ? ' Ela continua no carregamento: entregue ao motorista o termo de avaria.' : '';
   return permitido(separar
-    ? `Cole a etiqueta ${alvo.lpn} em ${quantidade} volume(s) avariado(s). Os outros ${u.volumes - quantidade} continuam livres na ${u.lpn}.`
-    : `Avaria registrada. A etiqueta ${u.lpn} ficou travada para saída.${agendada}`, {
+    ? `Cole a etiqueta ${alvo.lpn} em ${quantidade} volume(s) avariado(s). Os outros ${u.volumes - quantidade} continuam na ${u.lpn}.${agendada}`
+    : `Avaria registrada. A etiqueta ${u.lpn} só sai com o termo de avaria.${agendada}`, {
     etiquetaAvariada: alvo.lpn, etiquetaNova: separar, conteiner: u.conteiner,
     ...(separar ? { nova: { etiqueta: alvo.lpn, lote: u.lote, houseBl: u.houseBl, consignatario: u.consignatario, regime: u.regime, volumes: quantidade, aguardaConferencia: false, geradaEm: alvo.created_at } } : {}),
   });

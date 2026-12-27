@@ -118,7 +118,7 @@ export function FichaMarcante({ etiqueta, lote, onRegistrar, onCancelar }) {
       {falta && <Quantidade rotulo={`Quantos faltaram (a etiqueta é de ${etiqueta.volumes})`} valor={faltam} onMudar={(v) => { setFaltam(v); setErro(''); }} />}
       {falta && <p className="dsv-nota">{nadaVeio ? 'Nenhum volume desta etiqueta veio: ela será cancelada.' : `Vieram ${vieram} volume(s).`}</p>}
       {comAvaria && vieram > 1 && <Quantidade rotulo="Volumes avariados" valor={avariados ?? String(vieram)} onMudar={(v) => { setAvariados(v); setErro(''); }} />}
-      {comAvaria && Number(avariados ?? vieram) < vieram && <p className="dsv-nota">Os avariados recebem outra etiqueta, travada. O restante segue normal.</p>}
+      {comAvaria && Number(avariados ?? vieram) < vieram && <p className="dsv-nota">Os avariados recebem outra etiqueta. O restante segue normal.</p>}
       {comAvaria && <CamposAvaria valor={avaria} onMudar={setAvaria} />}
       {!nadaVeio && (
         <div className="dsv-opcoes"><button type="button" aria-pressed={naoIdentificada} onClick={() => setNaoIdentificada(!naoIdentificada)}>Não consegui identificar a carga</button></div>

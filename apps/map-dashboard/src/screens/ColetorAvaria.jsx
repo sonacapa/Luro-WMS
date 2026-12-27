@@ -43,9 +43,9 @@ function Formulario({ carga, onRegistrar, onCancelar }) {
     <form className="usr-card dsv-form" onSubmit={enviar} onChange={() => setErro('')}>
       <div className="dsv-item__linha"><strong className="dsv-codigo">{carga.etiqueta}</strong><span>{carga.endereco ?? 'Sem posição'}</span></div>
       <p className="dsv-bl__sub">{[carga.lote && `Lote ${carga.lote}`, carga.houseBl && `BL ${carga.houseBl}`, carga.consignatario].filter(Boolean).join(', ')}</p>
-      {carga.agendada && <p className="usr-aviso usr-aviso--erro">Esta carga está em um agendamento. Os volumes avariados não poderão ser carregados.</p>}
+      {carga.agendada && <p className="usr-aviso usr-aviso--erro">Esta carga está em um carregamento. Ela continua nele, e o termo de avaria é entregue ao motorista.</p>}
       {carga.volumes > 1 && <Campo rotulo={`Volumes avariados (de ${carga.volumes})`} inputMode="numeric" required value={quantidade} onFocus={(e) => e.target.select()} onChange={(e) => setQuantidade(e.target.value)} />}
-      {n >= 1 && n < carga.volumes && <p className="dsv-nota">Os avariados recebem outra etiqueta, travada. O restante segue normal.</p>}
+      {n >= 1 && n < carga.volumes && <p className="dsv-nota">Os avariados recebem outra etiqueta e continuam no mesmo lote.</p>}
       <CamposAvaria valor={avaria} onMudar={setAvaria} obrigatorio />
       <Campo rotulo="Motivo da avaria" required value={observacao} onChange={(e) => setObservacao(e.target.value)} />
       <EscolherFoto rotulo="Tirar foto da avaria" foto={foto} onFoto={(f) => { setFoto(f); setErro(''); }} onErro={setErro} />

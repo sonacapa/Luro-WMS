@@ -733,7 +733,7 @@ describe('ficha do marcante', () => {
 });
 
 describe('carga avariada na quadra', () => {
-  test('só é guardada com foto, motivo, peso e medidas, e continua travada para a saída', async () => {
+  test('só é guardada com foto, motivo, peso e medidas, e só é separada se estiver agendada', async () => {
     const { id, lote, etiquetas: [e] } = await aberta([{ houseBl: 'HBL-AV', ceHouse: 'C', consignatario: 'X', regime: 'DTA', quantidade: 1 }]);
     await coletor(id, 'conferencia', { etiqueta: e, situacao: 'AVARIA', tipoAvaria: 'MOLHADA', observacao: 'caixa molhada' });
     const { rows: livres } = await pool.query(`SELECT s.slot_code FROM warehouse_slots s JOIN warehouse_zones z ON z.id = s.zone_id WHERE z.is_bonded AND s.slot_type = 'RACK'
@@ -750,8 +750,7 @@ describe('carga avariada na quadra', () => {
     assert.equal((await guardar()).body.resultado, 'ALLOW');
     const mover = await chamar(conferente, 'POST', '/collector/transferencia', { lpn: e, origem: livres[0].slot_code, destino: livres[1].slot_code }, true);
     assert.equal(mover.body.resultado, 'ALLOW', mover.body.mensagem);
-    assert.equal((await chamar(conferente, 'POST', '/collector/separacao', { lpn: e, destino: 'X' }, true)).body.motivo, 'UNIDADE_BLOQUEADA');
-    assert.equal((await chamar(coord, 'POST', '/appointments', { placa: 'XYZ1A23', agendadoPara: new Date().toISOString(), lotes: [lote.lote] })).status, 400);
+    assert.equal((await chamar(conferente, 'POST', '/collector/separacao', { lpn: e, destino: 'X' }, true)).body.motivo, 'SEM_AGENDAMENTO');
   });
 
   test('trava de avaria aplicada fora da desova, sem registro, não deixa mover', async () => {

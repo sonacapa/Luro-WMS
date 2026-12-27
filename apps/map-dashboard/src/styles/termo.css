@@ -1,0 +1,32 @@
+/* Termo de avaria: folha A4 que o motorista assina */
+.termo { display: grid; gap: 16px; }
+.termo__acoes { display: flex; flex-wrap: wrap; gap: 10px; }
+.termo__ok { margin: 0; padding: 14px 18px; border-radius: 12px; background: #e6f4ec; color: #1d5637; font-weight: 600; }
+.termo__entrega { display: grid; gap: 12px; justify-items: start; }
+.termo__entrega h2, .termo__entrega p { margin: 0; }
+.termo__entrega .usr-field { width: min(100%, 420px); }
+.termo__folha { display: grid; gap: 18px; width: 100%; max-width: 820px; padding: 28px; border: 1px solid var(--border); border-radius: 14px; background: #fff; }
+.termo__folha header { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.termo__folha header img { height: 40px; }
+.termo__folha h1 { margin: 0; font-size: 1.35rem; font-weight: 600; }
+.termo__folha p { margin: 0; overflow-wrap: anywhere; }
+.termo__folha header p, .termo__folha dt { color: var(--muted); font-size: 0.875rem; }
+.termo__folha dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px 18px; margin: 0; }
+.termo__folha dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.termo__carga { display: grid; gap: 12px; padding-top: 18px; border-top: 1px solid var(--border); }
+.termo__avaria { display: grid; gap: 4px; padding: 14px; border: 1px solid #e3d3ad; border-radius: 10px; }
+.termo__fotos { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.termo__fotos img { width: 200px; height: 150px; border: 1px solid var(--border); border-radius: 8px; object-fit: cover; }
+.termo__assinaturas { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 32px; padding-top: 18px; border-top: 1px solid var(--border); }
+.termo__assinaturas div { display: grid; gap: 14px; }
+.termo__assinaturas span { margin-top: 44px; padding-top: 6px; border-top: 1px solid #26233f; font-size: 0.875rem; }
+@media print {
+  .cab, .termo__acoes, .termo__entrega, .termo__ok { display: none !important; }
+  .termo__folha { max-width: none; padding: 0; border: 0; font-size: 11pt; }
+  .termo__carga, .termo__avaria, .termo__assinaturas { break-inside: avoid; }
+}
+.termo__declaracao { display: grid; gap: 6px; }
+.termo__folha h2 { margin: 0; font-size: 1.05rem; font-weight: 600; }
+@media print { .termo__declaracao { break-after: avoid; } }
+@media print { html, body { background: #fff !important; } .usr-page:has(.termo) { padding: 0; background: #fff; } }
+@media (max-width: 640px) { .termo__folha { padding: 18px; } .termo__folha dl { grid-template-columns: 1fr 1fr; } }

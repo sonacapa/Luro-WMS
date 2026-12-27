@@ -18,7 +18,8 @@ test('etiqueta não conferida, carregada ou impedida não segue', () => {
 });
 test('avaria completa pode mudar de lugar, mas não pode ser separada', () => {
   assert.equal(recusaDaCarga('TRANSFERIR', { ...guardada, travas: 1 }), null);
-  assert.match(recusaDaCarga('SEPARAR', { ...guardada, travas: 1 }), /travada/);
+  assert.match(recusaDaCarga('SEPARAR', { ...guardada, travas: 1, travaDeSaida: true }), /travada/);
+  assert.equal(recusaDaCarga('SEPARAR', { ...guardada, travas: 1, travaDeSaida: false }), null, 'avariada pode ser separada');
 });
 test('reconhece etiqueta bipada no lugar da posição', () => {
   assert.equal(pareceEtiqueta('L000004479'), true);

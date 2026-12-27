@@ -135,7 +135,7 @@ function Travas({ lote, token, papel, onFeito, onErro }) {
 
 // Por que está bloqueada ou o que falta, em uma frase.
 function porque(l) {
-  if (l.vale === 'BLOQUEADA') return `${l.travas.map((t) => nomeTrava(t.tipo)).join(', ')}. ${l.travadas === l.etiquetas ? 'O lote inteiro não pode sair.' : `${l.travadas} de ${plural(l.etiquetas)} não podem sair.`}`;
+  if (l.vale === 'BLOQUEADA') return `${l.travas.filter((t) => t.tipo !== 'BLOQ_AVARIA' || l.travas.length === 1).map((t) => nomeTrava(t.tipo)).join(', ')}. ${l.travadas === l.etiquetas ? 'O lote inteiro não pode sair.' : `${l.travadas} de ${plural(l.etiquetas)} não podem sair.`}`;
   if (l.vale === 'NAO_INFORMADA') return 'Sem situação informada, o sistema não confere a liberação da Receita na saída.';
   if (l.vale === 'LIBERADA') return 'Pode ser agendada.';
   if (l.vale === 'AGENDADA') return l.agendadas === l.etiquetas ? 'Já está em um carregamento.' : `${l.agendadas} de ${plural(l.etiquetas)} em carregamento.`;
@@ -149,7 +149,7 @@ function Lote({ lote, session, onFeito, onErro }) {
     <>
       <section className="usr-card dsv-form">
         <h2 className="sit-titulo">Lote {lote.lote} <Selo vale={lote.vale} /></h2>
-        <p className="dsv-nota">{porque(lote)}</p>
+        <p className="dsv-nota">{porque(lote)}{lote.avariadas > 0 && ` ${plural(lote.avariadas)} com avaria: sai com o lote, e o terminal entrega o termo de avaria ao motorista.`}</p>
         <Pares itens={[['BL', lote.houseBl], ['Contêiner', lote.conteiner], ['Consignatário', lote.consignatario], ['No armazém', totalDoLote(lote)], ['Regime', NOME_REGIME[lote.regime] ?? lote.regime],
           ['Situação na Receita', nomeDe(SITUACOES, lote.situacao)], ['Documento', documentoDe(lote)], lote.canal && ['Canal', nomeDe(CANAIS, lote.canal)], ['Local', nomeDe(ZONAS, lote.zona)],
           p?.limite && [p.regime ? 'Validade do entreposto' : 'Prazo de abandono', `${diaCurto(p.limite)} (${textoDoPrazo(p).toLowerCase()})`]]} />

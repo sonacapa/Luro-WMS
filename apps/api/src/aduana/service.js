@@ -4,6 +4,7 @@ import { DomainError } from '../http/problem.js';
 import { inTransaction } from '../layout/service.js';
 import { auditar } from '../coletor/service.js';
 import { AGENDA_ATIVA_SQL } from '../coletor/agendaAtiva.js';
+import { AVARIADA_SQL, TRAVADA_PARA_SAIR_SQL } from '../estoque/saidaAvariada.js';
 import { prazoDeAbandono } from './prazo.js';
 
 export const SITUACOES = ['AGUARDANDO_DESPACHO', 'EM_DESPACHO', 'EXIGENCIA', 'ENTREPOSTADA', 'DESEMBARACADA', 'TRANSITO_AUTORIZADO'];
@@ -57,7 +58,7 @@ export function parseSituacao(body, agora = new Date()) {
 // Lote que ainda está no armazém e não é carga nacional.
 const LOTES_SQL = `
   SELECT u.lote_codigo AS lote, COALESCE(MIN(u.customs_regime::text) FILTER (WHERE u.customs_regime <> 'NACIONAL'), 'NACIONAL') AS regime, COUNT(*)::int AS etiquetas, SUM(u.volumes)::float AS volumes,
-         COUNT(*) FILTER (WHERE u.active_locks_count > 0)::int AS travadas,
+         COUNT(*) FILTER (WHERE ${TRAVADA_PARA_SAIR_SQL})::int AS travadas, COUNT(*) FILTER (WHERE ${AVARIADA_SQL})::int AS avariadas,
          COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM appointment_items ai JOIN load_appointments la ON la.id = ai.appointment_id
                                         WHERE ai.unit_id = u.id AND ${AGENDA_ATIVA_SQL}))::int AS agendadas,
          MAX(l.house_bl) AS "houseBl", MAX(l.consignee_name) AS consignatario, MAX(s.container_no) AS conteiner, MAX(l.dta_number) AS "dtaManifesto",

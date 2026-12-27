@@ -5,6 +5,7 @@ import { inTransaction } from '../layout/service.js';
 import { OCUPA_POSICAO_SQL, REGIMES_ALFANDEGADOS, auditar } from '../coletor/service.js';
 import { AGENDA_ATIVA_SQL } from '../coletor/agendaAtiva.js';
 import { lotePendente } from '../desova/pendencias.js';
+import { AVARIADA_SQL, SEM_TERMO_SQL, TRAVADA_PARA_SAIR_SQL, avariadasSemTermo } from '../estoque/saidaAvariada.js';
 import { LIBERADO_PELA_ADUANA_SQL, impedimentoAduaneiro } from '../aduana/service.js';
 
 const PLACA_PATTERN = /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/;
@@ -15,14 +16,15 @@ const TOLERANCIA_PASSADO_MIN = 10;
 // Dois veículos na mesma doca precisam de pelo menos este intervalo entre os horários.
 const INTERVALO_DOCA_MIN = 60;
 const EM_AGENDA_ATIVA_SQL = `EXISTS (SELECT 1 FROM appointment_items ai JOIN load_appointments la ON la.id = ai.appointment_id WHERE ai.unit_id = u.id AND ${AGENDA_ATIVA_SQL})`;
-// Livre para sair: disponível, ou separada sem agendamento (sobra de antes desta regra existir), sem trava e fora de outra agenda.
-const LIVRE_PARA_SAIR_SQL = `u.status IN ('DISPONIVEL', 'RESERVADA_CARGA') AND u.active_locks_count = 0 AND NOT ${EM_AGENDA_ATIVA_SQL}`;
+// Livre para sair: disponível, ou separada sem agendamento (sobra de antes desta regra existir), sem trava que impeça a saída e fora de outra agenda. Avariada registrada pode ir: sai com o termo de avaria.
+const LIVRE_PARA_SAIR_SQL = `u.status IN ('DISPONIVEL', 'RESERVADA_CARGA') AND NOT ${TRAVADA_PARA_SAIR_SQL} AND NOT ${EM_AGENDA_ATIVA_SQL}`;
 
 const NO_ARMAZEM_SQL = "u.status NOT IN ('EXPEDIDA', 'CANCELADA')";
 // Cada etiqueta entra num motivo só, para a soma bater com o lote.
 const CONTAS_DO_LOTE_SQL = `COUNT(*)::int AS etiquetas, SUM(u.volumes)::float AS volumes, COUNT(*) FILTER (WHERE ${LIVRE_PARA_SAIR_SQL})::int AS livres,
   COUNT(*) FILTER (WHERE ${EM_AGENDA_ATIVA_SQL})::int AS "emOutro",
-  COUNT(*) FILTER (WHERE u.active_locks_count > 0 AND NOT ${EM_AGENDA_ATIVA_SQL})::int AS travadas`;
+  COUNT(*) FILTER (WHERE ${AVARIADA_SQL})::int AS avariadas,
+  COUNT(*) FILTER (WHERE ${TRAVADA_PARA_SAIR_SQL} AND NOT ${EM_AGENDA_ATIVA_SQL})::int AS travadas`;
 
 export function porQueNaoVaiInteiro({ etiquetas, livres, emOutro, travadas }) {
   if (livres === etiquetas) return null;
@@ -156,7 +158,8 @@ export async function listarAgendamentos() {
             la.arrived_at AS chegada, la.loading_started_at AS inicio, la.loading_finished_at AS fim,
             COUNT(ai.id)::int AS etiquetas, SUM(u.volumes)::float AS volumes, COUNT(DISTINCT u.lote_codigo)::int AS lotes,
             COUNT(ai.id) FILTER (WHERE ai.picked_qty >= ai.expected_qty)::int AS coletadas,
-            COUNT(ai.id) FILTER (WHERE u.active_locks_count > 0)::int AS travadas
+            COUNT(ai.id) FILTER (WHERE ${TRAVADA_PARA_SAIR_SQL})::int AS travadas, COUNT(ai.id) FILTER (WHERE ${AVARIADA_SQL})::int AS avariadas,
+            COUNT(ai.id) FILTER (WHERE ${AVARIADA_SQL} AND ${SEM_TERMO_SQL})::int AS "semTermo"
      FROM load_appointments la
      LEFT JOIN appointment_items ai ON ai.appointment_id = la.id
      LEFT JOIN inventory_units u ON u.id = ai.unit_id
@@ -272,7 +275,7 @@ export function fecharAgendamento(codigo, ator) {
     if (!['CARREGANDO', 'CONFERIDO', 'RETIDO_BLOQUEIO'].includes(a.status)) throw statusErrado(a.status, 'carregamento iniciado');
     const { rows } = await client.query(
       `SELECT COUNT(*) FILTER (WHERE ai.picked_qty < ai.expected_qty)::int AS pendentes,
-              COUNT(*) FILTER (WHERE u.active_locks_count > 0)::int AS travadas
+              COUNT(*) FILTER (WHERE ${TRAVADA_PARA_SAIR_SQL})::int AS travadas
        FROM appointment_items ai JOIN inventory_units u ON u.id = ai.unit_id WHERE ai.appointment_id = $1`,
       [a.id],
     );
@@ -289,6 +292,10 @@ export function fecharAgendamento(codigo, ator) {
     }
     if (pendentes > 0) {
       return { agendamento: codigo, resultado: 'DENY', motivo: 'ETIQUETAS_PENDENTES', mensagem: `Faltam ${pendentes} etiqueta(s) para carregar.` };
+    }
+    const semTermo = await avariadasSemTermo(client, a.id);
+    if (semTermo.length > 0) {
+      return { agendamento: codigo, resultado: 'DENY', motivo: 'TERMO_DE_AVARIA_PENDENTE', mensagem: `Falta entregar o termo de avaria ao motorista. Carga avariada: ${semTermo.join(', ')}.` };
     }
     await client.query(
       "UPDATE load_appointments SET status = 'FINALIZADO', loading_finished_at = COALESCE(loading_finished_at, NOW()), updated_at = NOW() WHERE id = $1",

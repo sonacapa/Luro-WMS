@@ -14,6 +14,7 @@ import { contarVolumes } from '../utils/carga.js';
 import { STATUS_AGENDA, blocosDoDia, diaDe, docasLivres, horaDe, tomDoStatus } from '../utils/docas.js';
 import { horaDe as horaDeTexto } from '../utils/quando.js';
 import { useVoltar } from '../utils/voltar.js';
+import { TermoAvaria } from './agendamentos/TermoAvaria.jsx';
 import { QuadroDocas } from './agendamentos/QuadroDocas.jsx';
 import { VisaoDetalhe } from './ColetorCarregamento.jsx';
 import '../styles/usuarios.css';
@@ -58,7 +59,7 @@ function EscolherLotes({ lotes, escolhidos, onMudar }) {
         {visiveis.map((l) => (
           <label key={l.lote} className={l.impedimento ? 'ag-lotes__preso' : undefined}>
             <input type="checkbox" checked={marcado(l)} disabled={Boolean(l.impedimento)} onChange={() => alternar(l.lote)} />
-            <span><b>{l.lote}</b> {l.consignatario ?? ''}{l.impedimento && <em>Não pode ir inteiro. {l.impedimento}</em>}</span><small>{contarVolumes(l.volumes)}, {contar(l.etiquetas)}</small>
+            <span><b>{l.lote}</b> {l.consignatario ?? ''}{l.impedimento ? <em>Não pode ir inteiro. {l.impedimento}</em> : l.avariadas > 0 && <em>{contar(l.avariadas)} com avaria: entregue o termo ao motorista.</em>}</span><small>{contarVolumes(l.volumes)}, {contar(l.etiquetas)}</small>
           </label>
         ))}
         {visiveis.length === 0 && <p className="dsv-nota">Nenhum lote disponível para sair.</p>}
@@ -152,7 +153,7 @@ function ChamarParaDoca({ a, livres, onChamar }) {
   );
 }
 
-function Agendamento({ a, token, podeConduzir, podeReverter, livres, onFeito, onErro, onEditar, onVer, onAbrir, papel }) {
+function Agendamento({ a, token, podeConduzir, podeReverter, livres, onFeito, onErro, onEditar, onVer, onTermo, onAbrir, papel }) {
   const ocupado = useRef(false);
   const [cancelando, setCancelando] = useState(false);
   async function executar(fn, corpo) {
@@ -165,9 +166,9 @@ function Agendamento({ a, token, podeConduzir, podeReverter, livres, onFeito, on
   }
   const perguntar = async (texto, acao) => { if (await confirmar(texto)) executar(acao); };
   const pendentes = a.etiquetas - a.coletadas;
-  const podeSair = a.travadas === 0 && pendentes === 0;
+  const podeSair = a.travadas === 0 && pendentes === 0 && a.semTermo === 0;
   const naDoca = ['CARREGANDO', 'CONFERIDO', 'RETIDO_BLOQUEIO'].includes(a.status);
-  const motivos = [a.travadas > 0 && `${contar(a.travadas)} com trava ativa`, pendentes > 0 && `${contar(pendentes)} fora do veículo`].filter(Boolean);
+  const motivos = [a.travadas > 0 && `${contar(a.travadas)} com trava ativa`, pendentes > 0 && `${contar(pendentes)} fora do veículo`, a.semTermo > 0 && 'falta entregar o termo de avaria ao motorista'].filter(Boolean);
   return (
     <article className="usr-card ag-cartao">
       <div className="ag-cartao__quem">
@@ -177,6 +178,7 @@ function Agendamento({ a, token, podeConduzir, podeReverter, livres, onFeito, on
       </div>
       <div className="ag-cartao__meio">
         {naDoca && motivos.length > 0 ? <><b>Por que não pode sair</b><p>{motivos.join(' e ')}.</p></> : <><b>{a.coletadas} de {contar(a.etiquetas)} no veículo</b><p>{a.lotes > 0 && `${a.lotes} ${a.lotes === 1 ? 'lote' : 'lotes'}, ${contarVolumes(a.volumes)}. `}{podeSair && naDoca ? 'Sem travas. Pode fechar e expedir.' : a.travadas > 0 ? `${a.travadas} com trava ativa.` : 'Sem travas.'}</p></>}
+        {a.avariadas > 0 && !(naDoca && motivos.length > 0) && <p>{contar(a.avariadas)} com avaria. {a.semTermo > 0 ? 'Entregue o termo ao motorista.' : 'Termo de avaria entregue.'}</p>}
       </div>
       {podeConduzir && !cancelando && (
         <div className="usr-acoes ag-cartao__acoes">
@@ -185,6 +187,7 @@ function Agendamento({ a, token, podeConduzir, podeReverter, livres, onFeito, on
           {naDoca && (
             <button type="button" className={`usr-btn usr-btn--${podeSair ? 'primario' : 'secundario'}`} onClick={() => perguntar(`Fechar e expedir ${a.agendamento}? As etiquetas saem do estoque.`, fecharAgendamento)}>Fechar e expedir</button>
           )}
+          {a.avariadas > 0 && <button type="button" className={`usr-btn usr-btn--${a.semTermo > 0 && naDoca ? 'primario' : 'secundario'}`} onClick={() => onTermo(a)}>Termo de avaria</button>}
           {onVer && <button type="button" className="usr-btn usr-btn--secundario" onClick={() => onVer(a.agendamento)}>Ver carregamento</button>}
           {PODE_MUDAR.includes(a.status) && <button type="button" className="usr-btn usr-btn--secundario" onClick={() => onEditar(a)}>Mudar</button>}
           {a.status === 'AGENDADO' && <button type="button" className="usr-btn usr-btn--secundario" onClick={() => perguntar(`Marcar que o veículo de ${a.agendamento} não compareceu? A carga fica livre para outro agendamento.`, marcarNaoCompareceu)}>Não compareceu</button>}
@@ -242,6 +245,7 @@ export function AgendamentosScreen({ session, onAbrir, onSessionExpired }) {
   const [escolhido, setEscolhido] = useState(null);
   const [form, setForm] = useState(null);
   const [visto, setVisto] = useState(null);
+  const [termo, setTermo] = useState(null);
   const [cabVisto, setCabVisto] = useState({});
   const onTitulo = useCallback((titulo, subtitulo) => setCabVisto({ titulo, subtitulo }), []);
   const [aviso, setAviso] = useState(null);
@@ -275,12 +279,13 @@ export function AgendamentosScreen({ session, onAbrir, onSessionExpired }) {
   const blocos = useMemo(() => blocosDoDia(lista ?? [], desovas, dia), [lista, desovas, dia]);
   const bloco = blocos.find((b) => b.id === escolhido);
   const esperando = (lista ?? []).filter((a) => a.status === 'NO_PATIO');
-  const comum = { token, papel, podeConduzir, podeReverter, livres, onFeito: ok, onErro: erro, onEditar: setForm, onVer: PODE_VER.includes(papel) ? setVisto : null, onAbrir };
+  const comum = { token, papel, podeConduzir, podeReverter, livres, onFeito: ok, onErro: erro, onEditar: setForm, onVer: PODE_VER.includes(papel) ? setVisto : null, onTermo: setTermo, onAbrir };
   // Docas com outro veículo ou desova que passa por esse horário.
   const ocupadas = (quandoSai, menos) => {
     const h = horaDe(quandoSai);
     return [...new Set(blocosDoDia(lista ?? [], desovas, diaDe(quandoSai)).filter((b) => b.id !== menos && b.doca && b.inicio <= h && h < b.inicio + b.horas).map((b) => b.doca))];
   };
+  if (termo) return <><Cabecalho titulo="Termo de avaria" subtitulo={`${termo.placa}, ${termo.agendamento}`} /><main className="usr-page dsv"><TermoAvaria token={token} codigo={termo.agendamento} podeEntregar={podeConduzir && termo.status !== 'AGENDADO'} onVoltar={() => setTermo(null)} onErro={erro} onFeito={(texto) => { setTermo(null); ok(texto); }} /></main><AvisoCentral texto={aviso?.texto} tom={aviso?.tom} onFechar={() => setAviso(null)} /></>;
   if (visto) return <><Cabecalho titulo={cabVisto.titulo ?? 'Carregamento'} subtitulo={cabVisto.subtitulo} /><div className="ag-visto"><VisaoDetalhe token={token} codigo={visto} onTitulo={onTitulo} onVoltar={() => { setVisto(null); carregar(); }} onErro={erro} onResultado={(r) => setAviso({ tom: r.ok ? 'ok' : 'erro', texto: r.texto })} /></div><AvisoCentral texto={aviso?.texto} tom={aviso?.tom} onFechar={() => setAviso(null)} /></>;
   const escolher = (b) => { setEscolhido(b.id); requestAnimationFrame(() => detalhe.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })); };
 

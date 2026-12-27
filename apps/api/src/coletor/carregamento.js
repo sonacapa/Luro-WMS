@@ -5,6 +5,7 @@ import { pool } from '../db.js';
 import { DomainError } from '../http/problem.js';
 import { inTransaction } from '../layout/service.js';
 import { unidadeEmLotePendente } from '../desova/pendencias.js';
+import { AVARIADA_SQL, SEM_TERMO_SQL, TRAVADA_PARA_SAIR_SQL, impedimentoDeSaida } from '../estoque/saidaAvariada.js';
 import { impedimentoAduaneiroDaEtiqueta } from '../aduana/service.js';
 import {
   CODIGO_CURTO_SQL, auditar, guardarResultado, negado, permitido, resultadoGuardado, unidadePorLpn,
@@ -78,7 +79,7 @@ export async function detalheAgendamento(codigo) {
   );
   if (cabecalho.length === 0) throw naoEncontrado(codigo);
   const { rows: etiquetas } = await pool.query(
-    `SELECT u.lpn AS etiqueta, u.lote_codigo AS lote, u.volumes, u.embalagem, ${CODIGO_CURTO_SQL} AS endereco, s.slot_code AS lugar, u.active_locks_count > 0 AS travada,
+    `SELECT u.lpn AS etiqueta, u.lote_codigo AS lote, u.volumes, u.embalagem, ${CODIGO_CURTO_SQL} AS endereco, s.slot_code AS lugar, ${TRAVADA_PARA_SAIR_SQL} AS travada, ${AVARIADA_SQL} AS avariada, ${AVARIADA_SQL} AND ${SEM_TERMO_SQL} AS "semTermo",
             u.status AS "statusUnidade",
             (z.zone_type = 'SEPARACAO' OR u.status = 'EXPEDIDA') AS separada,
             (ai.picked_qty >= ai.expected_qty) AS coletada,
@@ -208,7 +209,8 @@ async function validarColeta(client, agenda, lpn, ator) {
   if (Number(itens[0].picked_qty) >= Number(itens[0].expected_qty)) {
     return negado('ETIQUETA_JA_COLETADA', 'lpn', `Esta etiqueta já foi coletada${itens[0].picked_by ? ` por ${itens[0].picked_by}` : ''}.`);
   }
-  if (Number(unidade.active_locks_count) > 0) return negado('UNIDADE_BLOQUEADA', 'lpn', 'Etiqueta bloqueada. Não pode ser carregada.');
+  const trava = await impedimentoDeSaida(client, unidade);
+  if (trava) return negado(trava.motivo, 'lpn', trava.mensagem);
   if (await unidadeEmLotePendente(client, unidade.id)) return negado('LOTE_PENDENTE', 'lpn', 'Lote pendente de regularização (carga não identificada). Não pode sair.');
   const aduana = await impedimentoAduaneiroDaEtiqueta(client, unidade.id);
   if (aduana) return negado('SEM_LIBERACAO_ADUANEIRA', 'lpn', aduana);

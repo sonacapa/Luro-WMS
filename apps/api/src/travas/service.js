@@ -83,7 +83,7 @@ export async function listarTravasAtivas() {
      LEFT JOIN warehouse_slots s ON s.id = u.current_slot_id
      LEFT JOIN LATERAL (SELECT la.plate AS placa, la.dock_code AS doca FROM appointment_items ai JOIN load_appointments la ON la.id = ai.appointment_id
                         WHERE ai.unit_id = u.id AND la.status NOT IN ('FINALIZADO', 'NO_SHOW', 'CANCELADO') ORDER BY la.scheduled_window_at LIMIT 1) saida ON TRUE
-     WHERE l.is_active
+     WHERE l.is_active AND u.status <> 'EXPEDIDA'
      ORDER BY l.applied_at DESC`,
   );
   return rows;
