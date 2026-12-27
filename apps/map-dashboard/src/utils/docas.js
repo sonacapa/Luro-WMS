@@ -72,7 +72,7 @@ export function linhasDeDoca(blocos, docas) {
   });
 }
 
-export const USOS_DOCA = { CARREGAMENTO: 'Carregamento', DESOVA: 'Desova', MISTA: 'Mista' };
+export const USOS_DOCA = { CARREGAMENTO: 'Carregamento', DESOVA: 'Desova', MISTA: 'Mista (carregamento e desova)' };
 export const docasDeCarregamento = (docas) => docas.filter((d) => d.uso !== 'DESOVA');
 export const docasDeDesova = (docas) => docas.filter((d) => d.uso !== 'CARREGAMENTO');
 // "DOCA-01, doca-02" vira dois nomes, sem repetir.

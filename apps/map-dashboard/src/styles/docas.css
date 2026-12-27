@@ -129,7 +129,7 @@
 .veic__motivo { display: grid; gap: 10px; }
 
 /* Cadastro de docas (screens/DocasScreen.jsx) */
-.dc-nova { display: grid; grid-template-columns: minmax(0, 1fr) 220px auto; gap: 8px 14px; align-items: end; }
+.dc-nova { display: grid; grid-template-columns: minmax(0, 1fr) 290px auto; gap: 8px 14px; align-items: end; }
 .dc-nova .usr-nota { grid-column: 1 / -1; }
 .dc-tabela th:nth-child(2) { width: 22%; }
 .dc-tabela th:last-child { width: 250px; }
