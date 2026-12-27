@@ -20,13 +20,13 @@ O motorista entra com a placa e o celular informados no agendamento. A partir da
 
 
 A tela do motorista muda junto com o LuRo (dados de exemplo)\
-ABC1D23 · 1. Agendado · Hoje, 14:00 · No horário · Volumes · 120 · Avaria · 2 volumes · Doca · Na liberação · Como chegar\
+ABC1D23 · 1. Pendente para carregar · Hoje, 14:00 · No horário · Volumes · 120 · Avaria · 2 volumes · Doca · Na liberação · Como chegar\
 ABC1D23 · 2. Liberado · Vá para a Doca 3 · Liberado às 14:20 · Volumes · 120 · Avaria · 2 volumes · Espera · 35 min · Estou indo\
 ABC1D23 · 3. Concluído · 120 de 120 · volumes carregados · Espera · 35 min · Carregamento · 1 h 10 min · Avaria · 2 volumes · Ver resumo
 
 | O que a equipe faz no LuRo | O que o motorista vê | Aviso no celular |
 | --- | --- | --- |
-| Cria o agendamento | Dia, hora, placa, volumes e endereço do terminal | Novo agendamento, se ele já usa o aplicativo |
+| Cria o agendamento | “Pendente para carregar”, com dia, hora, placa, volumes e endereço do terminal | Novo agendamento, se ele já usa o aplicativo |
 | Muda a data ou a hora | Novo horário, com o antigo riscado | Horário mudou |
 | Registra a chegada | “Você está no terminal. Aguarde ser chamado.” e o tempo de espera | Não precisa |
 | Libera com doca | “Liberado. Vá para a Doca 3.” | Toca e vibra, com botão “Estou indo” |
@@ -48,6 +48,8 @@ A placa e o celular informados pela transportadora no agendamento fazem o papel 
 3. Ele digita a placa e o celular. Se os dois baterem com um agendamento ativo, a página abre.
 4. O primeiro aparelho que entrar fica ligado ao agendamento e recebe os avisos.
 5. Na próxima viagem com o mesmo celular, o agendamento novo aparece sozinho.
+
+**O acesso vale assim que o agendamento é feito.** O motorista não precisa esperar chegar ao terminal: entra com a placa e o celular e vê o agendamento como pendente para carregar.
 
 **Se os dados não baterem**, a página pede para conferir com a transportadora. A equipe também consegue corrigir a placa e o celular no LuRo.
 
