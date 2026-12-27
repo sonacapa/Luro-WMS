@@ -216,12 +216,13 @@ describe('separação (conferente)', () => {
     assert.equal(r.body.motivo, 'JA_SEPARADA');
   });
 
-  test('posição de separação ocupada é DENY', async () => {
+  test('posição de separação com limite também pergunta antes', async () => {
     const ocupada = await slotSeparacaoLivre();
     await criarUnidade(lpn('SP4a'), { slot: ocupada, status: 'RESERVADA_CARGA' });
     await agendar([await criarUnidade(lpn('SP4'), { slot: null, status: 'DISPONIVEL' })]);
     const r = await post('/collector/separacao', { lpn: lpn('SP4'), destino: await codigoDoSlot(ocupada) });
-    assert.equal(r.body.motivo, 'DESTINO_OCUPADO');
+    assert.equal(r.body.motivo, 'POSICAO_COM_CARGA');
+    assert.equal((await post('/collector/separacao', { lpn: lpn('SP4'), destino: await codigoDoSlot(ocupada), confirmado: r.body.etiquetas })).body.resultado, 'ALLOW');
   });
 
   test('Heap aceita quantas etiquetas forem preciso (sem limite no local)', async () => {
@@ -427,12 +428,37 @@ describe('endereçamento e transferência (operador)', () => {
     assert.equal(rows[0].tem, true);
   });
 
-  test('endereçar para posição ocupada é DENY', async () => {
+  test('posição com carga pergunta antes, mostra lote e quantidade, e registra quem confirmou', async () => {
     const ocupada = await slotLivre();
-    await criarUnidade(lpn('E2a'), { slot: ocupada, status: 'DISPONIVEL' });
-    await criarUnidade(lpn('E2'), { slot: null, status: 'DESOVA_PENDENTE' });
-    const r = await post('/collector/enderecamento', { lpn: lpn('E2'), destino: await codigoDoSlot(ocupada) });
-    assert.equal(r.body.motivo, 'DESTINO_OCUPADO');
+    const destino = await codigoDoSlot(ocupada);
+    await pool.query("UPDATE inventory_units SET lote_codigo = 'L-A', volumes = 3 WHERE id = $1", [await criarUnidade(lpn('E2a'), { slot: ocupada, status: 'DISPONIVEL' })]);
+    await pool.query("UPDATE inventory_units SET lote_codigo = 'L-B' WHERE id = $1", [await criarUnidade(lpn('E2'), { slot: null, status: 'DESOVA_PENDENTE' })]);
+    const onde = async () => (await pool.query('SELECT current_slot_id FROM inventory_units WHERE lpn = $1', [lpn('E2')])).rows[0].current_slot_id;
+    const guardar = (confirmado) => post('/collector/enderecamento', { lpn: lpn('E2'), destino, confirmado });
+
+    const { body: pergunta } = await guardar();
+    assert.equal(pergunta.resultado, 'CONFIRMAR');
+    assert.deepEqual(pergunta.jaTem, [{ lote: 'L-A', etiquetas: 1, volumes: 3 }]);
+    assert.match(pergunta.mensagem, /já tem 1 etiqueta do lote L-A \(3 volumes\)\..*esta carga é do lote L-B/);
+    assert.equal(await onde(), null, 'sem confirmar, nada muda');
+    // Entre a pergunta e a resposta entrou outra etiqueta: pergunta de novo.
+    assert.equal((await guardar(5)).body.resultado, 'CONFIRMAR');
+    assert.equal((await guardar(true)).body.resultado, 'CONFIRMAR');
+
+    assert.equal((await guardar(pergunta.etiquetas)).body.resultado, 'ALLOW');
+    assert.equal(await onde(), ocupada);
+    const { rows } = await pool.query("SELECT actor_user, details FROM audit_logs WHERE action = 'POSICAO_COM_MAIS_DE_UMA_ETIQUETA' AND entity_id = $1", [lpn('E2')]);
+    assert.equal(rows.length, 1);
+    assert.ok(rows[0].actor_user);
+    const { posicao, ...registro } = rows[0].details;
+    assert.ok(posicao);
+    assert.deepEqual(registro, { lote: 'L-B', jaTinha: '1 etiqueta do lote L-A (3 volumes)', outroLote: 'sim' });
+
+    const { listarOcupacao } = await import('../src/mapa/ocupacao.js');
+    const slot = (await listarOcupacao()).slots.find((s) => s.cargas?.some((c) => c.lpn === lpn('E2')));
+    assert.deepEqual([slot?.etiquetas, slot?.cargas.map((c) => c.lote).sort()], [2, ['L-A', 'L-B']]);
+    const { listarAcoes } = await import('../src/auditoria/service.js');
+    assert.ok((await listarAcoes({ acao: 'posicoes', antes: null })).acoes.some((x) => x.item === lpn('E2')));
   });
 
   test('carga DTA para zona não alfandegada é DENY (R-03)', async () => {

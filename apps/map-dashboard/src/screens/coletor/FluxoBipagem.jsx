@@ -5,6 +5,7 @@ import { sinal } from '../../utils/sinal.js';
 import { mensagemDe } from '../ColetorCarregamento.jsx';
 import { useLeitor } from './leitor.js';
 import { BotaoCamera } from '../../components/BotaoCamera.jsx';
+import { confirmar } from '../../components/Dialogo.jsx';
 import { useVoltar } from '../../utils/voltar.js';
 
 const INICIO = { indice: 0, valores: {}, dados: {} };
@@ -36,14 +37,21 @@ export function FluxoBipagem({ passos, enviar, Cartao, bloqueado, onErro, onFeit
   function negar(motivo) { sinal(false); onErro(motivo); }
 
   // Se a rede cair, repetir a mesma leitura usa a mesma chave: o servidor não grava duas vezes.
-  async function gravar(valores) {
-    const assinatura = JSON.stringify(valores);
+  async function gravar(valores, confirmado) {
+    const assinatura = JSON.stringify([valores, confirmado]);
     if (chave.current?.assinatura !== assinatura) chave.current = { assinatura, id: globalThis.crypto.randomUUID() };
     try {
-      const r = await enviar(valores, chave.current.id, fluxo.dados);
+      const r = await enviar(valores, chave.current.id, fluxo.dados, confirmado);
       chave.current = null;
       if (!vivo.current) return;
       if (r.resultado === 'ALLOW') { sinal(true); setFeito(r.mensagem); setFluxo(INICIO); onFeito?.(); return; }
+      // A posição já tem carga: nada foi gravado. A pessoa vê o lote e a quantidade e decide. Se cancelar, bipa outra posição.
+      if (r.resultado === 'CONFIRMAR') {
+        sinal(false);
+        const sim = await confirmar(r.mensagem, r.outroLote ? 'Posição com carga de outro lote' : 'Esta posição já tem carga', 'Guardar aqui');
+        if (sim && vivo.current) await gravar(valores, r.etiquetas);
+        return;
+      }
       // Problema na carga (e não na posição): volta para bipar a etiqueta e ver a situação atual.
       if (r.campo !== passo.chave) irPara(0);
       negar(r.mensagem);

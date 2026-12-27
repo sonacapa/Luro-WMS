@@ -28,16 +28,17 @@ export const semPosicao = (token) => request('/collector/sem-posicao', { token }
 export const sugestaoParaEtiqueta = (token, lpn) => request(`/collector/sugestao/${encodeURIComponent(lpn)}`, { token });
 export const listarQuadras = (token) => request('/collector/quadras', { token });
 export const sugestoesSeparacao = (token) => request('/collector/sugestao?area=SEPARACAO', { token });
+// `confirmado`: quantas etiquetas a pessoa viu na posição antes de aceitar guardar mais uma.
 // Consultas usadas para o ✓ do campo (só marca quando o servidor confirma).
 export const consultarPosicao = (token, codigo) =>
   request(`/collector/posicao?codigo=${encodeURIComponent(codigo)}`, { token });
 export const buscarColetor = (token, termo) =>
   request(`/collector/busca?q=${encodeURIComponent(termo)}`, { token });
 
-export const enderecarLpn = (token, { lpn, destino }, chave) => escrita(token, '/collector/enderecamento', { lpn, destino }, chave);
-export const transferirLpn = (token, { lpn, origem, destino }, chave) =>
-  escrita(token, '/collector/transferencia', { lpn, origem, destino }, chave);
+export const enderecarLpn = (token, { lpn, destino }, chave, confirmado) => escrita(token, '/collector/enderecamento', { lpn, destino, confirmado }, chave);
+export const transferirLpn = (token, { lpn, origem, destino }, chave, confirmado) =>
+  escrita(token, '/collector/transferencia', { lpn, origem, destino, confirmado }, chave);
 export const consultarTroca = (token, etiqueta) => request(`/collector/troca-etiqueta/${encodeURIComponent(etiqueta)}`, { token });
 export const trocarEtiqueta = (token, dados) => escrita(token, '/collector/troca-etiqueta', dados);
 export const listaDeSeparacao = (token) => request('/collector/separacao', { token });
-export const separarEtiqueta = (token, { lpn, destino }, chave) => escrita(token, '/collector/separacao', { lpn, destino }, chave);
+export const separarEtiqueta = (token, { lpn, destino }, chave, confirmado) => escrita(token, '/collector/separacao', { lpn, destino, confirmado }, chave);

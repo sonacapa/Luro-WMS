@@ -27,9 +27,10 @@ async function apagarExemploAnterior(client) {
     `DELETE FROM warehouse_streets WHERE zone_id IN (SELECT id FROM warehouse_zones WHERE zone_code = ANY($1))`, [ZONAS]);
 }
 
-export async function criarArmazemExemplo(actor) {
+// `substituir` é só para o script de desenvolvimento (infra/db/carregar-armazem-10k.mjs).
+export async function criarArmazemExemplo(actor, { substituir = false } = {}) {
   // Só num armazém vazio: o exemplo apaga e refaz as zonas em que o editor desenha.
-  if ((await layoutAtual())?.ruas?.length > 0) {
+  if (!substituir && (await layoutAtual())?.ruas?.length > 0) {
     throw new DomainError({ status: 409, code: 'ARMAZEM_COM_LAYOUT', title: 'O armazém já tem corredores. O exemplo só pode ser criado num armazém vazio.' });
   }
   await inTransaction(actor, apagarExemploAnterior);

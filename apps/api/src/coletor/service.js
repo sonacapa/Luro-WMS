@@ -14,6 +14,7 @@ export const CODIGO_CURTO_SQL = "CASE WHEN r.id IS NULL OR NOT r.is_active OR (S
 const STATUS_PARA_ENDERECAR = ['DESOVA_PENDENTE', 'DISPONIVEL'];
 const STATUS_PARA_TRANSFERIR = ['DISPONIVEL', 'RESERVADA_CARGA'];
 const RESULTADO_NEGADO = 'DENY';
+export const RESULTADO_CONFIRMAR = 'CONFIRMAR'; // Nada foi gravado: falta a pessoa dizer que quer continuar.
 // Carga já embarcada não ocupa mais a posição, mesmo antes de o agendamento ser fechado.
 export const OCUPA_POSICAO_SQL = "u.status NOT IN ('CARREGADA', 'EXPEDIDA', 'CANCELADA')";
 
@@ -88,20 +89,42 @@ export async function auditar(client, entidade, entidadeId, acao, ator, disposit
   );
 }
 
-// Por que a posição não pode receber este lote, ou null se pode. Uma posição guarda um lote só, com quantas etiquetas couberem.
-// A trava na posição impede dois coletores de guardar lotes diferentes ao mesmo tempo, e impede guardar numa posição que o layout acabou de tirar.
-export async function recusaDaPosicao(client, slotId, lote) {
+const quantos = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+const descrever = (jaTem) => jaTem.map((g) => `${quantos(g.etiquetas, 'etiqueta', 'etiquetas')} ${g.lote ? `do lote ${g.lote}` : 'sem lote'}${g.volumes ? ` (${quantos(g.volumes, 'volume', 'volumes')})` : ''}`).join(' e ');
+
+// O que falta para a posição receber esta carga. O normal é uma etiqueta por posição. Se já há carga, a pessoa vê o lote e a quantidade
+// e decide se continua: `confirmado` é quantas etiquetas ela viu, e se mudou nesse meio-tempo a pergunta volta. Área sem limite (Heap) não pergunta.
+// Devolve { recusa } para negar ou perguntar, ou { jaTem } com o que a pessoa aceitou.
+// A trava na posição faz dois coletores passarem um de cada vez, e impede guardar numa posição que o layout acabou de tirar.
+export async function conferirPosicao(client, posicao, lote, confirmado = null) {
   const { rows: zona } = await client.query(
     'SELECT z.sem_limite_posicao, s.is_active FROM warehouse_slots s JOIN warehouse_zones z ON z.id = s.zone_id WHERE s.id = $1 FOR NO KEY UPDATE OF s',
-    [slotId],
+    [posicao.id],
   );
-  if (!zona[0]?.is_active) return negado('DESTINO_INVALIDO', 'destino', 'Posição de destino não existe.');
-  if (zona[0].sem_limite_posicao) return null;
-  const { rowCount } = await client.query(
-    `SELECT 1 FROM inventory_units u WHERE u.current_slot_id = $1 AND ${OCUPA_POSICAO_SQL} AND ($2::text IS NULL OR u.lote_codigo IS DISTINCT FROM $2) LIMIT 1`,
-    [slotId, lote ?? null],
+  if (!zona[0]?.is_active) return { recusa: negado('DESTINO_INVALIDO', 'destino', 'Posição de destino não existe.') };
+  if (zona[0].sem_limite_posicao) return { jaTem: [] };
+  const { rows: jaTem } = await client.query(
+    `SELECT u.lote_codigo AS lote, COUNT(*)::int AS etiquetas, SUM(u.volumes)::float AS volumes
+     FROM inventory_units u WHERE u.current_slot_id = $1 AND ${OCUPA_POSICAO_SQL} GROUP BY u.lote_codigo ORDER BY u.lote_codigo NULLS LAST`,
+    [posicao.id],
   );
-  return rowCount > 0 ? negado('DESTINO_OCUPADO', 'destino', 'Esta posição já tem carga de outro lote.') : null;
+  const etiquetas = jaTem.reduce((soma, g) => soma + g.etiquetas, 0);
+  if (etiquetas === 0 || confirmado === etiquetas) return { jaTem };
+  const outroLote = jaTem.some((g) => g.lote !== (lote ?? null));
+  return {
+    recusa: {
+      resultado: RESULTADO_CONFIRMAR, motivo: 'POSICAO_COM_CARGA', campo: 'destino', etiquetas, jaTem, outroLote,
+      mensagem: `A posição ${posicao.codigo_curto} já tem ${descrever(jaTem)}.${outroLote ? ` Vai misturar lotes: esta carga é ${lote ? `do lote ${lote}` : 'sem lote'}.` : ''} Quer guardar aqui mesmo assim?`,
+    },
+  };
+}
+
+// Fica no registro de ações e na trilha da etiqueta quem guardou numa posição que já tinha carga, e o que havia nela.
+export async function registrarPosicaoDividida(client, { lpn, lote, posicao, jaTem }, ator, dispositivo) {
+  if (jaTem.length === 0) return;
+  await auditar(client, 'inventory_units', lpn, 'POSICAO_COM_MAIS_DE_UMA_ETIQUETA', ator, dispositivo, {
+    posicao: posicao.codigo_curto, lote, jaTinha: descrever(jaTem), outroLote: jaTem.some((g) => g.lote !== (lote ?? null)) ? 'sim' : 'não',
+  });
 }
 
 // Sugestões de posição: até `limite` posições livres do tipo pedido, na ordem do código.
@@ -168,17 +191,17 @@ export async function consultarPosicao(codigo) {
   return rows[0] ? { existe: rows[0].ativa, ...rows[0] } : { existe: false };
 }
 // Endereçamento: unidade sem posição vai para uma posição vazia. A regra do alfandegado fica no banco (R-03).
-export function enderecamento({ lpn, destino }, ator, chave, dispositivo) {
-  return moverUnidade('ENDERECAMENTO', { lpn: normalizar(lpn), destino: normalizar(destino) }, ator, chave, dispositivo, {
+export function enderecamento({ lpn, destino, confirmado }, ator, chave, dispositivo) {
+  return moverUnidade('ENDERECAMENTO', { lpn: normalizar(lpn), destino: normalizar(destino), confirmado }, ator, chave, dispositivo, {
     origemObrigatoria: false,
     movimento: 'PUTAWAY',
   });
 }
 
 // Transferência: a unidade sai da origem bipada e vai para uma posição vazia.
-export function transferencia({ lpn, origem, destino }, ator, chave, dispositivo) {
+export function transferencia({ lpn, origem, destino, confirmado }, ator, chave, dispositivo) {
   return moverUnidade('TRANSFERENCIA', {
-    lpn: normalizar(lpn), origem: normalizar(origem), destino: normalizar(destino),
+    lpn: normalizar(lpn), origem: normalizar(origem), destino: normalizar(destino), confirmado,
   }, ator, chave, dispositivo, { origemObrigatoria: true, movimento: 'TRANSFERENCIA' });
 }
 
@@ -188,6 +211,7 @@ async function moverUnidade(operacao, entrada, ator, chave, dispositivo, { orige
     if (guardado) return guardado;
 
     const resultado = await validarMovimento(client, entrada, origemObrigatoria);
+    if (resultado.resultado === RESULTADO_CONFIRMAR) return resultado;
     if (resultado.resultado === RESULTADO_PERMITIDO) {
       const ehEnderecamento = movimento === 'PUTAWAY';
       await client.query(
@@ -204,14 +228,15 @@ async function moverUnidade(operacao, entrada, ator, chave, dispositivo, { orige
         [resultado.unidadeId, resultado.origemId, resultado.destinoId, movimento, chave, ator.login, dispositivo],
       );
       await auditar(client, 'inventory_units', entrada.lpn, movimento === 'PUTAWAY' ? 'ENDERECADA' : 'TRANSFERIDA', ator, dispositivo, { destino: entrada.destino });
+      await registrarPosicaoDividida(client, { lpn: entrada.lpn, ...resultado.divisao }, ator, dispositivo);
     }
-    const { unidadeId, origemId, destinoId, ...publico } = resultado;
+    const { unidadeId, origemId, destinoId, divisao, ...publico } = resultado;
     await guardarResultado(client, chave, operacao, ator, dispositivo, publico);
     return publico;
   });
 }
 
-async function validarMovimento(client, { lpn, origem, destino }, origemObrigatoria) {
+async function validarMovimento(client, { lpn, origem, destino, confirmado }, origemObrigatoria) {
   if (!lpn || !destino || (origemObrigatoria && !origem)) {
     return negado('CAMPOS_VAZIOS', null, origemObrigatoria ? 'Bipe a origem, o LPN e o destino.' : 'Bipe o LPN e o destino.');
   }
@@ -238,17 +263,18 @@ async function validarMovimento(client, { lpn, origem, destino }, origemObrigato
   const destinoPosicao = await posicaoPorCodigo(client, destino);
   if (!destinoPosicao || !destinoPosicao.is_active) return negado('DESTINO_INVALIDO', 'destino', 'Posição de destino não existe.');
   if (destinoPosicao.id === unidade.current_slot_id) return negado('MESMO_ENDERECO', 'destino', 'O destino é a própria posição do LPN.');
-  const recusa = await recusaDaPosicao(client, destinoPosicao.id, unidade.lote);
-  if (recusa) return recusa;
   if (REGIMES_ALFANDEGADOS.includes(unidade.regime) && !(await zonaAlfandegada(client, destinoPosicao.id))) {
     return negado('REGIME_EXIGE_ZONA_ALFANDEGADA', 'destino', 'Carga alfandegada só pode ir para zona alfandegada.');
   }
+  const { recusa, jaTem } = await conferirPosicao(client, destinoPosicao, unidade.lote, confirmado);
+  if (recusa) return recusa;
 
   return {
     ...permitido(`LPN ${lpn} movido para ${destinoPosicao.codigo_curto}.`),
     unidadeId: unidade.id,
     origemId: unidade.current_slot_id,
     destinoId: destinoPosicao.id,
+    divisao: { lote: unidade.lote, posicao: destinoPosicao, jaTem },
   };
 }
 

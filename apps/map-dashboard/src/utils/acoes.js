@@ -10,7 +10,7 @@ export const ACOES = {
   ETIQUETA_GERADA_DESOVA: 'Gerada na desova', ETIQUETA_CONFERIDA_DESOVA: 'Conferida na desova', ETIQUETA_CANCELADA_DESOVA: 'Cancelada na desova',
   ETIQUETA_GERADA_NA_TROCA: 'Gerada na troca', ETIQUETA_DIVIDIDA_NA_TROCA: 'Dividida na troca',
   AVARIA_NO_ARMAZEM: 'Avaria registrada no armazém', AVARIADOS_SEPARADOS: 'Volumes avariados separados', ETIQUETA_GERADA_PARA_AVARIA: 'Gerada para os avariados',
-  ETIQUETA_SEPARADA: 'Separada (Heap)', ETIQUETA_COLETADA: 'Coletada no carregamento', ENDERECADA: 'Endereçada', TRANSFERIDA: 'Transferida', STATUS_CHANGED: 'Mudança de status',
+  ETIQUETA_SEPARADA: 'Separada (Heap)', ETIQUETA_COLETADA: 'Coletada no carregamento', ENDERECADA: 'Endereçada', POSICAO_COM_MAIS_DE_UMA_ETIQUETA: 'Guardada em posição que já tinha carga', TRANSFERIDA: 'Transferida', STATUS_CHANGED: 'Mudança de status',
   INSERT: 'Trava aplicada', UPDATE: 'Trava baixada',
   AGENDAMENTO_ALTERADO: 'Agendamento alterado', AGENDAMENTO_CANCELADO: 'Agendamento cancelado', LAYOUT_IMPORTADO: 'Layout salvo', CENARIO_EXEMPLO_CRIADO: 'Exemplo criado',
   AGENDAMENTO_CRIADO: 'Agendamento criado', VEICULO_CHEGOU: 'Veículo chegou', CHAMADO_PARA_DOCA: 'Chamado para doca', NAO_COMPARECEU: 'Não compareceu', CARREGAMENTO_INICIADO: 'Carregamento iniciado',

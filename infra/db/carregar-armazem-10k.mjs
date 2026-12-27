@@ -74,7 +74,7 @@ async function criarAgendamentos(client) {
 }
 
 async function main() {
-  const importacao = await criarArmazemExemplo(ATOR);
+  const importacao = await criarArmazemExemplo(ATOR, { substituir: true });
   console.log('Layout importado:', JSON.stringify(importacao));
 
   const client = await pool.connect();

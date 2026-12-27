@@ -69,10 +69,10 @@ export const APRESENTACAO = {
     {
       id: 'armazenagem',
       titulo: 'Ao guardar, o operador bipa a etiqueta e a posição, e o mapa mostra a carga',
-      itens: ['Lista de posições livres por quadra', 'Um lote por posição nas prateleiras', 'Busca por lote ou endereço', 'Mapa em 2D e 3D, com cor por situação'],
+      itens: ['Lista de posições livres por quadra', 'Uma etiqueta por posição, com aviso antes de guardar mais', 'Busca por lote ou endereço', 'Mapa em 2D e 3D, com cor por situação'],
       imagem: tela('armazem3d'),
       alt: 'Mapa do armazém em 3D, com a cor de cada carga mostrando a situação',
-      nota: 'O sistema recusa uma posição de prateleira que já tem outro lote. A área de separação aceita vários. O armazém da tela é de demonstração.',
+      nota: 'Se a posição já tem carga, o sistema mostra o lote e a quantidade e pergunta antes de guardar. Quem confirmou fica registrado. A área Heap não tem limite. O armazém da tela é de demonstração.',
     },
     {
       id: 'docas',

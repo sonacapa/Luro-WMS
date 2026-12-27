@@ -4,7 +4,7 @@ import { pool } from '../db.js';
 import { inTransaction } from '../layout/service.js';
 import { AGENDA_ATIVA_SQL } from './agendaAtiva.js';
 import {
-  CODIGO_CURTO_SQL, REGIMES_ALFANDEGADOS, auditar, guardarResultado, negado, permitido, posicaoPorCodigo, recusaDaPosicao,
+  CODIGO_CURTO_SQL, REGIMES_ALFANDEGADOS, auditar, guardarResultado, negado, permitido, RESULTADO_CONFIRMAR, conferirPosicao, posicaoPorCodigo, registrarPosicaoDividida,
   resultadoGuardado, unidadePorLpn, zonaAlfandegada,
 } from './service.js';
 import { unidadeEmLotePendente } from '../desova/pendencias.js';
@@ -54,11 +54,12 @@ async function temAgendamentoAtivo(client, unidadeId) {
   return rowCount > 0;
 }
 
-export function separarEtiqueta({ lpn, destino }, ator, chave, dispositivo) {
+export function separarEtiqueta({ lpn, destino, confirmado }, ator, chave, dispositivo) {
   return inTransaction(ator, async (client) => {
     const guardado = await resultadoGuardado(client, chave);
     if (guardado) return guardado;
-    const resultado = await validarSeparacao(client, lpn, destino);
+    const resultado = await validarSeparacao(client, lpn, destino, confirmado);
+    if (resultado.resultado === RESULTADO_CONFIRMAR) return resultado;
     if (resultado.resultado === 'ALLOW') {
       await client.query(
         `UPDATE inventory_units SET current_slot_id = $2, status = 'RESERVADA_CARGA', last_movement_at = NOW(), updated_at = NOW()
@@ -73,14 +74,15 @@ export function separarEtiqueta({ lpn, destino }, ator, chave, dispositivo) {
     }
     if (resultado.resultado === 'ALLOW') {
       await auditar(client, 'inventory_units', lpn, 'ETIQUETA_SEPARADA', ator, dispositivo, { destino: destino });
+      await registrarPosicaoDividida(client, { lpn: lpn.trim().toUpperCase(), ...resultado.divisao }, ator, dispositivo);
     }
-    const { unidadeId, origemId, destinoId, ...publico } = resultado;
+    const { unidadeId, origemId, destinoId, divisao, ...publico } = resultado;
     await guardarResultado(client, chave, 'SEPARACAO', ator, dispositivo, publico);
     return publico;
   });
 }
 
-async function validarSeparacao(client, lpnBipado, destinoBipado) {
+async function validarSeparacao(client, lpnBipado, destinoBipado, confirmado) {
   const lpn = lpnBipado.trim().toUpperCase();
   const destino = destinoBipado.trim().toUpperCase();
   if (!lpn || !destino) return negado('CAMPOS_VAZIOS', null, 'Bipe a etiqueta e a posição da área de separação.');
@@ -105,16 +107,17 @@ async function validarSeparacao(client, lpnBipado, destinoBipado) {
   if (!(await estaNaSeparacao(client, posicao.id))) {
     return negado('DESTINO_NAO_E_SEPARACAO', 'destino', 'O destino precisa ser uma posição da área de separação.');
   }
-  const recusa = await recusaDaPosicao(client, posicao.id, unidade.lote);
-  if (recusa) return recusa;
   if (REGIMES_ALFANDEGADOS.includes(unidade.regime) && !(await zonaAlfandegada(client, posicao.id))) {
     return negado('REGIME_EXIGE_ZONA_ALFANDEGADA', 'destino', 'Carga alfandegada só pode ficar em área alfandegada.');
   }
+  const { recusa, jaTem } = await conferirPosicao(client, posicao, unidade.lote, confirmado);
+  if (recusa) return recusa;
 
   return {
     ...permitido(`Etiqueta ${lpn} separada em ${posicao.codigo_curto}.`),
     unidadeId: unidade.id,
     origemId: unidade.current_slot_id,
     destinoId: posicao.id,
+    divisao: { lote: unidade.lote, posicao, jaTem },
   };
 }

@@ -181,4 +181,10 @@ export function corredoresParaOMapa(layout, slots) {
   }))).map((c) => ({ ...c, nome: nomes.get(c.codigo) ?? c.nome }));
 }
 
+// Até onde o corredor com carga pode diminuir: a última posição e o último nível ocupados.
+export function minimoDoCorredor(codigo, slots) {
+  const comCarga = slots.filter((s) => s.rua === codigo && s.lpn !== null);
+  return { vaos: Math.max(1, ...comCarga.map((s) => Math.ceil(s.posicao / POSICOES_POR_VAO))), niveis: Math.max(1, ...comCarga.map((s) => s.nivel)) };
+}
+
 export const cargasDoCorredor = (codigo, slots) => slots.filter((s) => s.rua === codigo && s.lpn !== null).length;

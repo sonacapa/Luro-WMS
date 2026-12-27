@@ -1,7 +1,7 @@
 // Salva o layout desenhado no editor no banco (ADM). Compara cada prateleira com o que já existe:
 // - nova: cria o rack e gera as posições;
-// - alterada sem carga: atualiza a geometria e, se mudou o tamanho, regenera as posições;
-// - com carga: não muda de tamanho (R-08) e não pode ser removida;
+// - alterada: atualiza a geometria e, se mudou o tamanho, cria ou tira posições;
+// - com carga: pode crescer, e só diminui se as posições que saem estão vazias (V040). Não pode ser removida;
 // - prateleira ou corredor que sumiu do editor: sai só se estiver vazio. Posição com histórico fica desativada.
 // Tudo numa transação. A versão salva também fica guardada para o editor reabrir.
 import { DomainError } from '../http/problem.js';
@@ -14,11 +14,12 @@ const mesmo = (a, b) => Math.abs(Number(a) - Number(b)) < TOLERANCIA;
 
 // Trava as posições antes de olhar: quem está guardando carga agora termina primeiro, e depois só encontra a posição como ela ficou.
 // Devolve o motivo em palavras, ou null se a prateleira está vazia.
-async function motivoOcupada(client, rackId) {
+// `ficam`: níveis e posições que continuam. Sem ele, olha a prateleira inteira.
+async function motivoOcupada(client, rackId, ficam = { niveis: 0, posicoes: 0 }) {
   await client.query('SELECT 1 FROM warehouse_slots WHERE rack_id = $1 ORDER BY id FOR UPDATE', [rackId]);
   const { rows: [u] } = await client.query(
     `SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE ${OCUPA_POSICAO_SQL})::int AS guardadas
-     FROM inventory_units u JOIN warehouse_slots s ON s.id = u.current_slot_id WHERE s.rack_id = $1`, [rackId]);
+     FROM inventory_units u JOIN warehouse_slots s ON s.id = u.current_slot_id WHERE s.rack_id = $1 AND (s.level_no > $2 OR s.position_no > $3)`, [rackId, ficam.niveis, ficam.posicoes]);
   if (u.total === 0) return null;
   return u.guardadas > 0 ? ['tem carga', 'Tire a carga antes'] : ['tem carga já embarcada num agendamento que ainda está aberto', 'Feche o agendamento antes'];
 }
@@ -55,8 +56,8 @@ async function atualizarPrateleira(client, existente, shelf, totais) {
   const mudouGeometria = mudouDeLugar(existente, shelf);
   if (!mudouTamanho && !mudouGeometria && existente.is_active) return;
 
-  const motivo = mudouTamanho ? await motivoOcupada(client, existente.id) : null;
-  if (motivo) throw conflito('Prateleira com carga não pode mudar de tamanho', `A prateleira ${shelf.nome} ${motivo[0]}. ${motivo[1]} de mudar vãos ou níveis.`);
+  const motivo = mudouTamanho ? await motivoOcupada(client, existente.id, shelf) : null;
+  if (motivo) throw conflito('Há carga nas posições que sairiam', `A prateleira ${shelf.nome} ${motivo[0]} nas posições que sairiam. ${motivo[1]} de diminuir vãos ou níveis.`);
   await client.query(
     `UPDATE warehouse_racks
      SET pos_x = $2, pos_y = $3, rotation_deg = $4, width_m = $5, depth_m = $6, height_m = $7,

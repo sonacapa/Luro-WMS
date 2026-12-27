@@ -26,7 +26,7 @@ function Detalhe({ slot, corredor, lado, achados, onEscolher, onHistorico, onFec
   const lugar = (s) => (corredor?.codigo === s.rua ? `${corredor.nome}, ${lugarEmPalavras(s.endereco)[1]}` : lugarEmLinha(s.endereco));
   const situacao = SITUACOES[situacaoDe(slot)];
   const dados = slot.lpn === null ? [] : [
-    ['Etiqueta', slot.etiquetas > 1 ? `${slot.lpn} e mais ${slot.etiquetas - 1}` : slot.lpn], ['Lote', slot.lote ?? 'Sem lote'], ['Volumes', slot.volumes ? numero(slot.volumes) : 'Não informado'],
+    ...(slot.cargas ? [['Etiquetas', slot.etiquetas]] : [['Etiqueta', slot.lpn], ['Lote', slot.lote ?? 'Sem lote']]), ['Volumes', slot.volumes ? numero(slot.volumes) : 'Não informado'],
     ['Regime', NOME_REGIME[slot.regime] ?? slot.regime], ['Carregamento', slot.agendamento ? `${slot.placa ?? slot.agendamento}, ${saida(slot.agendaEm)}` : 'Sem agendamento'],
   ];
   return (
@@ -34,6 +34,11 @@ function Detalhe({ slot, corredor, lado, achados, onEscolher, onHistorico, onFec
       <header><h2>{lugar(slot)}</h2><button type="button" onClick={onFechar}>Fechar</button></header>
       <div className="mp__selos"><span className={`selo selo--${situacao.tom}`}>{situacao.nome}</span><small>Código {slot.codigoCurto}</small></div>
       {dados.length > 0 && <dl>{dados.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+      {slot.cargas && (
+        <div className="mp__achados"><small>O que está nesta posição</small>
+          {slot.cargas.map((c) => <button key={c.lpn} type="button" onClick={() => onHistorico(c.lpn)}>{c.lpn}, {c.lote ? `lote ${c.lote}` : 'sem lote'}{c.volumes ? `, ${numero(c.volumes)} ${c.volumes === 1 ? 'volume' : 'volumes'}` : ''}</button>)}
+        </div>
+      )}
       {lado?.niveis > 1 && (
         <div className="mp__niveis" role="group" aria-label="Outros níveis desta posição">
           <small>Níveis desta posição</small>
@@ -50,7 +55,7 @@ function Detalhe({ slot, corredor, lado, achados, onEscolher, onHistorico, onFec
           {achados.slice(0, MAX_ACHADOS).map((s) => <button key={s.endereco} type="button" aria-pressed={s.endereco === slot.endereco} onClick={() => onEscolher(s)}>{lugar(s)}</button>)}
         </div>
       )}
-      {slot.lpn && <button type="button" className="usr-btn usr-btn--secundario" onClick={() => onHistorico(slot.lpn)}>Ver histórico</button>}
+      {slot.lpn && !slot.cargas && <button type="button" className="usr-btn usr-btn--secundario" onClick={() => onHistorico(slot.lpn)}>Ver histórico</button>}
     </section>
   );
 }
@@ -124,7 +129,7 @@ export function MapaScreen({ session, onAbrir, onSessionExpired }) {
   }, [escolhido?.endereco, foco, em3d]);
 
   const baixarEstoque = () => baixarPlanilha(`estoque-${new Date().toISOString().slice(0, 10)}.csv`, [['Posição', 'Código', 'Etiqueta', 'Lote', 'Volumes', 'Regime', 'Situação', 'Agendamento', 'Placa'],
-    ...slots.filter((s) => s.lpn !== null).map((s) => [s.endereco, s.codigoCurto, s.lpn, s.lote, s.volumes, NOME_REGIME[s.regime] ?? s.regime, SITUACOES[situacaoDe(s)].nome, s.agendamento, s.placa])]);
+    ...slots.filter((s) => s.lpn !== null).flatMap((s) => (s.cargas ?? [s]).map((c) => ({ ...s, ...c }))).map((s) => [s.endereco, s.codigoCurto, s.lpn, s.lote, s.volumes, NOME_REGIME[s.regime] ?? s.regime, SITUACOES[situacaoDe(s)].nome, s.agendamento, s.placa])]);
   if (editando) return <EditorLayout session={session} onSair={() => setEditando(false)} onSessionExpired={onSessionExpired} />;
   const podeTelaCheia = typeof document.documentElement.requestFullscreen === 'function';
   return (

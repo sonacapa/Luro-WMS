@@ -6,7 +6,7 @@ const POR_PAGINA = 100;
 // Grupos do filtro de ação. Acessos: entrar, sair e senha. Negadas: o que o sistema recusou.
 const ACESSOS = "(a.action LIKE 'LOGIN%' OR a.action IN ('LOGOUT', 'SENHA_TROCADA', 'SENHA_REDEFINIDA'))";
 const NEGADAS = "a.action IN ('OPERACAO_NEGADA', 'LOGIN_FAILED', 'LOGIN_BLOQUEADO', 'RETIDO_POR_TRAVA')";
-const GRUPOS = { operacoes: `NOT ${ACESSOS} AND NOT ${NEGADAS}`, negadas: NEGADAS, acessos: ACESSOS };
+const GRUPOS = { operacoes: `NOT ${ACESSOS} AND NOT ${NEGADAS}`, negadas: NEGADAS, acessos: ACESSOS, posicoes: "a.action = 'POSICAO_COM_MAIS_DE_UMA_ETIQUETA'" };
 
 export async function listarAcoes({ busca, antes, acao, data }) {
   const filtro = busca ? `%${busca.replace(/[\\%_]/g, '\\$&')}%` : null;

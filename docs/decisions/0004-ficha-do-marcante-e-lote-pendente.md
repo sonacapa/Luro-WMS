@@ -20,7 +20,9 @@ Data: 2026-12-24. Definido pelo dono do produto.
 - Não é tarefa do conferente. Continua com coordenador e administrador; não há setor nem perfil próprio no sistema.
 
 ## Posição, travas e documentação
-- Uma posição guarda um lote só, com quantas etiquetas couberem. É liberada quando a carga é carregada.
+- Cada vão tem 2 posições, e o normal é uma etiqueta por posição. Se a posição já tem carga, o coletor mostra o lote e a quantidade e pergunta se a pessoa quer continuar. Quem confirma fica no Registro de ações (filtro Mais de 1 etiqueta). A área Heap não tem limite e não pergunta. (Mudado em 26/12/2026; antes, era um lote só por posição, sem aviso.)
+- A posição é liberada quando a carga é carregada.
+- O corredor é só localização: com carga, ele pode crescer. Diminuir só tira posição vazia (migração V040).
 - Travas de avaria e de lacre só são baixadas por coordenador ou administrador, com evidência, como as de órgão.
 - Antes de romper o lacre, a coordenação confirma que não há bloqueio e que a desconsolidação foi concluída, ou que a carga é direta (IN RFB 800/2007, art. 36). Contêiner só com carga nacional não depende disso. Desconsolidar um BL antes de abrir pede nova confirmação.
 

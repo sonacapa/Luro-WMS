@@ -125,21 +125,21 @@ export function coletorRouter() {
 
   router.post('/collector/separacao', ...proteger, async (req, res) => {
     const chave = chaveDeIdempotencia(req);
-    const { lpn, destino } = req.body ?? {};
-    res.json(await separarEtiqueta({ lpn: texto(lpn), destino: texto(destino) }, atorDe(req), chave, dispositivoDe(req)));
+    const { lpn, destino, confirmado } = req.body ?? {};
+    res.json(await separarEtiqueta({ lpn: texto(lpn), destino: texto(destino), confirmado }, atorDe(req), chave, dispositivoDe(req)));
   });
 
   router.post('/collector/enderecamento', ...proteger, async (req, res) => {
     const chave = chaveDeIdempotencia(req);
-    const { lpn, destino } = req.body ?? {};
-    res.json(await enderecamento({ lpn: texto(lpn).toUpperCase(), destino: texto(destino).toUpperCase() }, atorDe(req), chave, dispositivoDe(req)));
+    const { lpn, destino, confirmado } = req.body ?? {};
+    res.json(await enderecamento({ lpn: texto(lpn).toUpperCase(), destino: texto(destino).toUpperCase(), confirmado }, atorDe(req), chave, dispositivoDe(req)));
   });
 
   router.post('/collector/transferencia', ...proteger, async (req, res) => {
     const chave = chaveDeIdempotencia(req);
-    const { lpn, origem, destino } = req.body ?? {};
+    const { lpn, origem, destino, confirmado } = req.body ?? {};
     res.json(await transferencia({
-      lpn: texto(lpn).toUpperCase(), origem: texto(origem).toUpperCase(), destino: texto(destino).toUpperCase(),
+      lpn: texto(lpn).toUpperCase(), origem: texto(origem).toUpperCase(), destino: texto(destino).toUpperCase(), confirmado,
     }, atorDe(req), chave, dispositivoDe(req)));
   });
 

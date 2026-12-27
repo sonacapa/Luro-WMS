@@ -5,7 +5,7 @@ import { after, before, describe, test } from 'node:test';
 import { createApp } from '../src/app.js';
 import { pool } from '../src/db.js';
 import { codeFromName } from '../src/layout/importar.js';
-import { posicaoPorCodigo, recusaDaPosicao } from '../src/coletor/service.js';
+import { conferirPosicao, posicaoPorCodigo } from '../src/coletor/service.js';
 import { layoutAtual } from '../src/layout/service.js';
 import { adicionarCorredor, mudarCorredor, mudarPrateleira, removerCorredor } from '../../map-dashboard/src/layout/plano.js';
 
@@ -103,27 +103,31 @@ describe('POST /api/v1/layout/salvar', () => {
     assert.equal(body.racksRemoved, 0);
   });
 
-  test('prateleira com carga não muda de tamanho (409)', async () => {
-    const login = await createUser('ADMIN');
-    const snapshot = await ultimoSnapshot();
-    const { rows } = await pool.query(
-      `SELECT DISTINCT r.rack_code FROM warehouse_racks r
-       JOIN warehouse_slots s ON s.rack_id = r.id
-       JOIN inventory_units u ON u.current_slot_id = s.id
-       LIMIT 1`,
-    );
-    if (!snapshot || rows.length === 0) return;
-
-    const alvo = snapshot.prateleiras.find((shelf) => codeFromName(shelf.nome) === rows[0].rack_code);
-    if (!alvo) return;
-    const alterado = {
-      ...snapshot,
-      prateleiras: snapshot.prateleiras.map((shelf) =>
-        shelf === alvo ? { ...shelf, posicoes: shelf.posicoes + 1 } : shelf),
-    };
-    const { status, body } = await salvar(await signIn(login), alterado);
-    assert.equal(status, 409);
-    assert.equal(body.code, 'RACK_COM_UNIDADE');
+  test('corredor com carga cresce; diminuir só tira posição vazia (409 se a carga ficaria de fora)', async () => {
+    const token = await signIn(await createUser('ADMIN'));
+    const base = (await ultimoSnapshot()) ?? { versao: 1, zonas: [], ruas: [], prateleiras: [] };
+    const nome = `Cresce ${RUN_ID}`;
+    const nomes = [`CR${RUN_ID}`];
+    const com = adicionarCorredor(base, { nome, nomes, alfandegado: true, lados: 1, vaos: 2, niveis: 2 });
+    const id = com.ruas.at(-1).id;
+    assert.equal((await salvar(token, com)).status, 201);
+    const { rows: [unidade] } = await pool.query("SELECT id, current_slot_id FROM inventory_units WHERE status = 'DISPONIVEL' AND current_slot_id IS NOT NULL LIMIT 1");
+    const cheia = await posicaoPorCodigo(pool, `${codeFromName(nomes[0])}-0301`);
+    await pool.query('UPDATE inventory_units SET current_slot_id = $2 WHERE id = $1', [unidade.id, cheia.id]);
+    try {
+      assert.equal((await salvar(token, mudarCorredor(com, id, { vaos: 5, niveis: 4 }))).status, 201);
+      const { rows: [{ total }] } = await pool.query('SELECT COUNT(*)::int AS total FROM warehouse_slots WHERE street_code = $1 AND is_active', [codeFromName(nome)]);
+      assert.equal(total, 40);
+      assert.equal((await posicaoPorCodigo(pool, `${codeFromName(nomes[0])}-0301`)).id, cheia.id, 'a carga continua na mesma posição');
+      assert.equal((await salvar(token, mudarCorredor(com, id, { vaos: 2, niveis: 1 }))).status, 201);
+      const { status, body } = await salvar(token, mudarCorredor(com, id, { vaos: 1, niveis: 1 }));
+      assert.equal(status, 409);
+      assert.equal(body.code, 'RACK_COM_UNIDADE');
+      assert.match(body.detail, /posições que sairiam/);
+    } finally {
+      await pool.query('UPDATE inventory_units SET current_slot_id = $2 WHERE id = $1', [unidade.id, unidade.current_slot_id]);
+    }
+    assert.equal((await salvar(token, base)).status, 201);
   });
 
   test('corredor: cria, encolhe, troca de zona, sai do armazém e volta', async () => {
@@ -206,8 +210,8 @@ describe('POST /api/v1/layout/salvar', () => {
     const agora = await posicaoPorCodigo(pool, curto);
     assert.equal(agora.slot_code, `${codeFromName(outro)}-${codeFromName(nomes[0])}-N01-P01`);
     assert.equal(agora.is_active, true);
-    assert.equal((await recusaDaPosicao(pool, antiga.id, 'X')).motivo, 'DESTINO_INVALIDO');
-    assert.equal(await recusaDaPosicao(pool, agora.id, 'X'), null);
+    assert.equal((await conferirPosicao(pool, antiga, 'X')).recusa.motivo, 'DESTINO_INVALIDO');
+    assert.equal((await conferirPosicao(pool, agora, 'X')).recusa, undefined);
 
     // Mesmo nome de antes, agora alfandegado: a posição com histórico volta junto.
     assert.equal((await salvar(token, adicionarCorredor(base, { ...dados, alfandegado: true }))).status, 201);

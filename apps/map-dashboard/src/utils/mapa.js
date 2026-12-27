@@ -82,7 +82,7 @@ const limpar = (t) => (t ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 export function procurar(slots, termo) {
   const t = limpar(termo);
   if (t.length < 2) return [];
-  const campos = (s) => [s.lpn, s.lote, s.placa, s.endereco, s.codigoCurto].map(limpar);
+  const campos = (s) => [s.lpn, s.lote, s.placa, s.endereco, s.codigoCurto, ...(s.cargas ?? []).flatMap((c) => [c.lpn, c.lote])].map(limpar);
   const exatos = slots.filter((s) => campos(s).includes(t));
   return exatos.length > 0 ? exatos : slots.filter((s) => campos(s).some((c) => c.startsWith(t)));
 }

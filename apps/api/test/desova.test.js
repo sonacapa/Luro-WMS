@@ -872,12 +872,12 @@ describe('cadeia completa com o mesmo código de etiqueta', () => {
     await vistoriar(id);
     assert.equal((await chamar(coord, 'POST', `/devanning/${id}/close`, {})).body.resultado, 'ALLOW', 'desova exata fecha sem justificativa');
 
-    // Endereçamento em posição alfandegada livre (carga DTA): as duas etiquetas do lote cabem na mesma posição.
+    // Endereçamento em posição alfandegada livre (carga DTA): a segunda etiqueta na mesma posição precisa de confirmação.
     const { rows } = await pool.query(`SELECT s.slot_code FROM warehouse_slots s JOIN warehouse_zones z ON z.id = s.zone_id
         WHERE z.is_bonded AND s.slot_type = 'RACK' AND s.is_active AND NOT EXISTS (SELECT 1 FROM inventory_units u WHERE u.current_slot_id = s.id)
         ORDER BY s.slot_code LIMIT 1`);
-    for (const lpn of [e1, e2]) {
-      const r = await chamar(conferente, 'POST', '/collector/enderecamento', { lpn, destino: rows[0].slot_code }, true);
+    for (const [i, lpn] of [e1, e2].entries()) {
+      const r = await chamar(conferente, 'POST', '/collector/enderecamento', { lpn, destino: rows[0].slot_code, confirmado: i }, true);
       assert.equal(r.body.resultado, 'ALLOW', r.body.mensagem);
     }
 
@@ -886,7 +886,7 @@ describe('cadeia completa com o mesmo código de etiqueta', () => {
     const outra = await aberta([{ houseBl: 'OUTRO', ceHouse: 'C', consignatario: 'X', regime: 'DTA', quantidade: 1 }]);
     await coletor(outra.id, 'conferencia', { etiqueta: outra.etiquetas[0] });
     const guardarOutro = () => chamar(conferente, 'POST', '/collector/enderecamento', { lpn: outra.etiquetas[0], destino: rows[0].slot_code }, true);
-    assert.equal((await guardarOutro()).body.motivo, 'DESTINO_OCUPADO', 'outro lote não divide a posição');
+    assert.equal((await guardarOutro()).body.motivo, 'POSICAO_COM_CARGA', 'com carga na posição, pergunta antes');
 
     // Agendamento pelo lote: reserva exatamente as etiquetas da desova.
     const ag = await chamar(coord, 'POST', '/appointments', { placa: 'XYZ1A23', agendadoPara: new Date().toISOString(), lotes: [lote.lote] });

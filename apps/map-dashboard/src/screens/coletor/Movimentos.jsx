@@ -114,21 +114,21 @@ const FLUXOS = {
   armazenar: (token) => ({
     passos: [
       passoEtiqueta(token, 'ARMAZENAR', 'Carga que ainda não tem posição, como a que acabou de sair da desova.'),
-      { chave: 'destino', curto: 'Posição', rotulo: 'Bipe a posição onde vai guardar', ajuda: 'Cada posição recebe um lote só.',
+      { chave: 'destino', curto: 'Posição', rotulo: 'Bipe a posição onde vai guardar', ajuda: 'Uma etiqueta por posição. Se já houver carga, o sistema avisa antes.',
         conferir: (v) => conferirPosicao(token, v, { tipos: ['RACK'], recusa: 'Esta posição não é de armazenagem.' }),
         Destaque: (p) => <SugestaoDePosicao token={token} {...p} />,
         Extra: (p) => <PosicoesLivres token={token} {...p} /> },
     ],
-    enviar: (valores, chave) => enderecarLpn(token, valores, chave),
+    enviar: (valores, chave, _, confirmado) => enderecarLpn(token, valores, chave, confirmado),
   }),
   transferir: (token) => ({
     passos: [
       passoEtiqueta(token, 'TRANSFERIR', 'Carga que já está guardada e vai mudar de lugar.'),
-      { chave: 'destino', curto: 'Nova posição', rotulo: 'Bipe a nova posição', ajuda: ({ carga }) => `Sai de ${carga.endereco}. Cada posição recebe um lote só.`,
+      { chave: 'destino', curto: 'Nova posição', rotulo: 'Bipe a nova posição', ajuda: ({ carga }) => `Sai de ${carga.endereco}. Se a nova posição já tiver carga, o sistema avisa antes.`,
         conferir: (v, { carga }) => conferirPosicao(token, v, { atual: carga.endereco }), Extra: (p) => <PosicoesLivres token={token} {...p} /> },
     ],
     // A origem é a que o sistema mostrou: se alguém moveu a carga nesse meio tempo, o servidor nega.
-    enviar: (valores, chave, { carga }) => transferirLpn(token, { ...valores, origem: carga.endereco }, chave),
+    enviar: (valores, chave, { carga }, confirmado) => transferirLpn(token, { ...valores, origem: carga.endereco }, chave, confirmado),
   }),
   separar: (token, recusar) => ({
     passos: [
@@ -137,7 +137,7 @@ const FLUXOS = {
         conferir: (v) => conferirPosicao(token, v, { tipos: ['SEPARACAO'], recusa: 'Esta posição não é da área de separação.' }),
         Extra: (p) => <AreaDeSeparacao token={token} {...p} /> },
     ],
-    enviar: (valores, chave) => separarEtiqueta(token, valores, chave),
+    enviar: (valores, chave, _, confirmado) => separarEtiqueta(token, valores, chave, confirmado),
   }),
 };
 

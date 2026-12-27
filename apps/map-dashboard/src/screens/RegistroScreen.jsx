@@ -10,10 +10,13 @@ import '../styles/usuarios.css';
 
 const MAX_DETALHE = 220;
 const valor = (v) => (v !== null && typeof v === 'object' ? JSON.stringify(v) : String(v));
-const detalhe = (d) => Object.entries(d ?? {}).filter(([c, v]) => v !== null && v !== '' && !c.endsWith('_id')).map(([c, v]) => `${c}: ${valor(v)}`).join(', ').slice(0, MAX_DETALHE);
+const NOMES = { jaTinha: 'já tinha', outroLote: 'outro lote', posicao: 'posição' };
+const detalhe = (d) => Object.entries(d ?? {}).filter(([c, v]) => v !== null && v !== '' && !c.endsWith('_id')).map(([c, v]) => `${NOMES[c] ?? c}: ${valor(v)}`).join(', ').slice(0, MAX_DETALHE);
 
 const NEGADAS = ['OPERACAO_NEGADA', 'LOGIN_FAILED', 'LOGIN_BLOQUEADO', 'RETIDO_POR_TRAVA'];
-const GRUPOS = [['', 'Todas'], ['operacoes', 'Operações'], ['negadas', 'Negadas'], ['acessos', 'Acessos']];
+const GRUPOS = [['', 'Todas'], ['operacoes', 'Operações'], ['negadas', 'Negadas'], ['acessos', 'Acessos'], ['posicoes', 'Mais de 1 etiqueta']];
+const POSICOES = 'posicoes';
+const MAX_PAGINAS = 100;
 const ESPERA_DIGITACAO = 400;
 const quem = (a) => a.nome ?? a.quem ?? 'Sistema';
 
@@ -24,6 +27,7 @@ export function RegistroScreen({ session, onSessionExpired }) {
   const [data, setData] = useState('');
   const [dados, setDados] = useState(null);
   const [erro, setErro] = useState('');
+  const [baixando, setBaixando] = useState(false);
 
   useEffect(() => { const t = setTimeout(() => setBusca(campo.trim()), ESPERA_DIGITACAO); return () => clearTimeout(t); }, [campo]);
   const pedido = useRef(0);
@@ -44,13 +48,28 @@ export function RegistroScreen({ session, onSessionExpired }) {
   }, [session.token, busca, acao, data, onSessionExpired]);
   useEffect(() => { carregar(); }, [carregar]);
 
-  const baixar = () => baixarPlanilha('registro-de-acoes.csv', [['Data e hora', 'Quem', 'Login', 'Ação', 'Item', 'Detalhe'],
+  // Relatório das posições com mais de uma etiqueta: tudo o que o filtro alcança, não só o que já está na tela.
+  async function baixarPosicoes() {
+    setBaixando(true);
+    try {
+      let { acoes, temMais } = dados;
+      for (let i = 0; temMais && i < MAX_PAGINAS; i += 1) {
+        const r = await request(`/auditoria?${new URLSearchParams({ busca, acao, ...(data ? { data } : {}), antes: acoes.at(-1).id })}`, { token: session.token });
+        acoes = [...acoes, ...r.acoes];
+        temMais = r.temMais;
+      }
+      baixarPlanilha('posicoes-com-mais-de-uma-etiqueta.csv', [['Data e hora', 'Quem confirmou', 'Login', 'Etiqueta', 'Lote', 'Posição', 'O que já tinha', 'Outro lote'],
+        ...acoes.map((a) => [new Date(a.quando).toLocaleString('pt-BR'), quem(a), a.quem, a.item, a.detalhes.lote, a.detalhes.posicao, a.detalhes.jaTinha, a.detalhes.outroLote])]);
+    } catch (error) { setErro(error instanceof ApiError ? error.message : 'Não foi possível baixar. Tente de novo.'); } finally { setBaixando(false); }
+  }
+  const baixar = () => (acao === POSICOES && dados.acoes.every((a) => a.detalhes?.posicao) ? baixarPosicoes() : baixarTudo());
+  const baixarTudo = () => baixarPlanilha('registro-de-acoes.csv', [['Data e hora', 'Quem', 'Login', 'Ação', 'Item', 'Detalhe'],
     ...dados.acoes.map((a) => [new Date(a.quando).toLocaleString('pt-BR'), quem(a), a.quem, ACOES[a.acao] ?? a.acao, a.item, detalhe(a.detalhes)])]);
 
   return (
     <>
       <Cabecalho titulo="Registro de ações" subtitulo="Quem fez o quê e quando. Só consulta."
-        acoes={dados?.acoes.length > 0 && <button type="button" onClick={baixar}>Baixar planilha</button>} />
+        acoes={dados?.acoes.length > 0 && <button type="button" disabled={baixando} onClick={baixar}>{baixando ? 'Baixando…' : 'Baixar planilha'}</button>} />
       <main className="usr-page">
         <div className="usr-filtros">
           <label className="usr-field usr-field--busca">Buscar<input className="usr-input" type="search" placeholder="Pessoa, etiqueta, contêiner ou placa" value={campo} onChange={(e) => setCampo(e.target.value)} /></label>

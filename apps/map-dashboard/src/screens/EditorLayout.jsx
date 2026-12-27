@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ApiError, request } from '../api/client.js';
 import { AvisoCentral, confirmar } from '../components/Dialogo.jsx';
-import { LIMITES, MEDIDAS, adicionarVarios, cargasDoCorredor, contarMudancas, corredoresDoLayout, corredoresParaOMapa, medidasDe, mudarCorredor, mudarPrateleira, problemas, proximoNome, removerCorredor, repetirCorredor } from '../layout/plano.js';
+import { LIMITES, MEDIDAS, adicionarVarios, cargasDoCorredor, contarMudancas, corredoresDoLayout, corredoresParaOMapa, medidasDe, minimoDoCorredor, mudarCorredor, mudarPrateleira, problemas, proximoNome, removerCorredor, repetirCorredor } from '../layout/plano.js';
 import { codeFromName, emptyLayout, exportLayout, parseLayout } from '../layout/model.js';
 import { POSICOES_POR_VAO } from '../utils/mapa.js';
 import { useTituloDaAba } from '../utils/titulo.js';
@@ -21,32 +21,33 @@ const numero = (n) => n.toLocaleString('pt-BR');
 const plural = (n, um, varios) => `${numero(n)} ${n === 1 ? um : varios}`;
 
 // `aoVivo`: o desenho acompanha enquanto a pessoa digita. Sem ele, o valor entra ao sair do campo.
-function Contador({ rotulo, ajuda, valor, max, bloqueado, aoVivo = false, onMudar }) {
+function Contador({ rotulo, ajuda, valor, min = 1, max, bloqueado, aoVivo = false, onMudar }) {
   const id = useId();
   const [texto, setTexto] = useState(String(valor));
-  const [passou, setPassou] = useState(false);
+  const [aviso, setAviso] = useState('');
+  const limite = (n) => (n > max ? `O máximo é ${max}.` : n < min ? `O mínimo é ${min}: há carga até ali.` : '');
   const digitando = useRef(false);
   useEffect(() => { if (!digitando.current) setTexto(String(valor)); }, [valor]);
-  const usar = (n) => { const v = Math.min(max, Math.max(1, n)); if (v !== valor) onMudar(v); return v; };
+  const usar = (n) => { const v = Math.min(max, Math.max(min, n)); if (v !== valor) onMudar(v); return v; };
   function digitar(t) {
     const limpo = t.replace(/[^0-9]/g, '').slice(0, 4);
     digitando.current = true;
     setTexto(limpo);
-    setPassou(Number(limpo) > max);
+    setAviso(Number(limpo) > max ? limite(Number(limpo)) : '');
     if (aoVivo && Number(limpo) >= 1) usar(Number(limpo));
   }
   // Campo vazio ou zero volta ao valor que estava.
-  const terminar = () => { digitando.current = false; setTexto(String(Number(texto) >= 1 ? usar(Number(texto)) : valor)); };
-  const passo = (d) => { setPassou(false); setTexto(String(usar(valor + d))); };
+  const terminar = () => { digitando.current = false; if (Number(texto) >= 1) setAviso((a) => limite(Number(texto)) || a); setTexto(String(Number(texto) >= 1 ? usar(Number(texto)) : valor)); };
+  const passo = (d) => { setAviso(''); setTexto(String(usar(valor + d))); };
   return (
     <div className="ed-campo">
       <label htmlFor={id}>{rotulo}</label>
       <span className="ed-contador">
-        <button type="button" aria-label={`Diminuir ${rotulo.toLowerCase()}`} disabled={bloqueado || valor <= 1} onClick={() => passo(-1)}>−</button>
+        <button type="button" aria-label={`Diminuir ${rotulo.toLowerCase()}`} disabled={bloqueado || valor <= min} onClick={() => passo(-1)}>−</button>
         <input id={id} type="text" inputMode="numeric" autoComplete="off" value={texto} disabled={bloqueado} onFocus={(e) => e.target.select()} onChange={(e) => digitar(e.target.value)} onBlur={terminar} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); terminar(); e.target.select(); } }} />
         <button type="button" aria-label={`Aumentar ${rotulo.toLowerCase()}`} disabled={bloqueado || valor >= max} onClick={() => passo(1)}>+</button>
       </span>
-      {passou ? <small className="ed-erro" role="alert">O máximo é {max}.</small> : ajuda && <small>{ajuda}</small>}
+      {aviso ? <small className="ed-erro" role="alert">{aviso}</small> : ajuda && <small>{ajuda}</small>}
     </div>
   );
 }
@@ -126,20 +127,20 @@ function PainelNovo({ form, setForm, nomesUsados, previa, onAdicionar, onFechar 
   );
 }
 
-function PainelCorredor({ c, layout, cargas, nomesUsados, prateleirasUsadas, onMudar, onRepetir, onExcluir, onFechar }) {
+function PainelCorredor({ c, layout, cargas, minimo, nomesUsados, prateleirasUsadas, onMudar, onRepetir, onExcluir, onFechar }) {
   const preso = cargas > 0;
   return (
     <div>
       <header><h2 tabIndex={-1}>{c.nome}</h2><button type="button" className="ed-fechar" onClick={onFechar}>Fechar</button></header>
       <div className="ed-painel__corpo">
         <p className="ed-resumo">{plural(c.total, 'posição', 'posições')}, {cargas > 0 ? `${numero(cargas)} com carga` : 'nenhuma com carga'}</p>
-        {preso && <p className="ed-nota">Este corredor tem carga. Para mudar ou excluir, tire a carga antes. Repetir pode.</p>}
+        {preso && <p className="ed-nota">Este corredor tem carga. Pode aumentar, e diminuir só até a última posição ocupada. Para trocar o nome ou excluir, tire a carga antes.</p>}
         <CampoNome rotulo="Nome" valor={c.nome} outros={nomesUsados} bloqueado={preso} onMudar={(nome) => onMudar(mudarCorredor(layout, c.id, { nome }))} />
         <Escolha rotulo="É alfandegado?" opcoes={SIM_NAO} valor={c.alfandegado} bloqueado={preso} onMudar={(alfandegado) => alfandegado !== c.alfandegado && onMudar(mudarCorredor(layout, c.id, { alfandegado }))} />
         {c.prateleiras.length > 0 && (
           <>
-            <Contador rotulo="Vãos por lado" ajuda={vaosEmPosicoes(c.vaos)} valor={c.vaos} max={LIMITES.vaos} bloqueado={preso} onMudar={(vaos) => onMudar(mudarCorredor(layout, c.id, { vaos }))} />
-            <Contador rotulo="Níveis" valor={c.niveis} max={LIMITES.niveis} bloqueado={preso} onMudar={(niveis) => onMudar(mudarCorredor(layout, c.id, { niveis }))} />
+            <Contador rotulo="Vãos por lado" ajuda={vaosEmPosicoes(c.vaos)} valor={c.vaos} min={minimo.vaos} max={LIMITES.vaos} onMudar={(vaos) => onMudar(mudarCorredor(layout, c.id, { vaos }))} />
+            <Contador rotulo="Níveis" valor={c.niveis} min={minimo.niveis} max={LIMITES.niveis} onMudar={(niveis) => onMudar(mudarCorredor(layout, c.id, { niveis }))} />
             <div className="ed-dupla">
               {c.prateleiras.map((p, i) => <CampoNome key={p.id} rotulo={c.prateleiras.length > 1 ? `Prateleira ${i + 1}` : 'Prateleira'} maximo={LIMITES.letrasPrateleira} valor={p.nome} outros={prateleirasUsadas.filter((n) => n !== codeFromName(p.nome))} bloqueado={preso} onMudar={(nome) => onMudar(mudarPrateleira(layout, p.id, nome))} />)}
             </div>
@@ -388,7 +389,7 @@ export function EditorLayout({ session, onSair, onSessionExpired }) {
         )}
         {escolhido && (
           <aside className="ed-painel" aria-label="Corredor escolhido" key={escolhido.id}>
-            <PainelCorredor c={escolhido} layout={layout} cargas={cargasDoCorredor(escolhido.codigo, slots)} nomesUsados={corredores.filter((c) => c !== escolhido).map((c) => c.codigo)}
+            <PainelCorredor c={escolhido} layout={layout} cargas={cargasDoCorredor(escolhido.codigo, slots)} minimo={minimoDoCorredor(escolhido.codigo, slots)} nomesUsados={corredores.filter((c) => c !== escolhido).map((c) => c.codigo)}
               prateleirasUsadas={[...corredores.flatMap((c) => c.nomes.map(codeFromName)), ...foraDoDesenho]} onMudar={mudar} onFechar={fecharPainel}
               onRepetir={() => { const novo = repetirCorredor(layout, escolhido.id, foraDoDesenho); mudar(novo); setPainel(novo.ruas.at(-1).id); }}
               onExcluir={() => { document.activeElement?.blur?.(); mudar(removerCorredor(layout, escolhido.id)); fecharPainel(); }} />

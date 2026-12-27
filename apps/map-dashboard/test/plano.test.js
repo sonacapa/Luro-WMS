@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { MEDIDAS, adicionarCorredor, adicionarVarios, contarMudancas, corredoresDoLayout, corredoresParaOMapa, mudarCorredor, problemas, proximasPrateleiras, proximoNome, removerCorredor, repetirCorredor } from '../src/layout/plano.js';
+import { MEDIDAS, adicionarCorredor, adicionarVarios, contarMudancas, corredoresDoLayout, corredoresParaOMapa, minimoDoCorredor, mudarCorredor, problemas, proximasPrateleiras, proximoNome, removerCorredor, repetirCorredor } from '../src/layout/plano.js';
 import { shelfCorners } from '../src/layout/geo.js';
 import { validateLayout } from '../src/layout/model.js';
 import { gerarArmazemExemplo } from '../../api/src/layout/exemplo.js';
@@ -68,6 +68,11 @@ test('arquivo estragado não derruba o editor', () => {
   const bom = adicionarCorredor(null, BASE);
   const sem = structuredClone(bom); delete sem.prateleiras[0].alturaNivel;
   for (const ruim of [sem, { ...bom, zonas: 'x' }, { ...bom, prateleiras: [null] }]) assert.equal(validateLayout(ruim).ok, false);
+});
+test('corredor com carga diminui só até a última posição ocupada', () => {
+  const slots = [{ rua: 'C1', posicao: 7, nivel: 2, lpn: 'L' }, { rua: 'C1', posicao: 20, nivel: 6, lpn: null }, { rua: 'C2', posicao: 30, nivel: 5, lpn: 'M' }];
+  assert.deepEqual(minimoDoCorredor('C1', slots), { vaos: 4, niveis: 2 });
+  assert.deepEqual(minimoDoCorredor('C9', slots), { vaos: 1, niveis: 1 });
 });
 test('no mapa: posição com carga mantém a carga, e a nova aparece livre', () => {
   const l = adicionarCorredor(null, { ...BASE, vaos: 1, niveis: 1, medidas: MEDIDAS });
