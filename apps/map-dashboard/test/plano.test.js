@@ -59,6 +59,11 @@ test('vários corredores seguem o nome escrito', () => {
   assert.deepEqual(nomes('Rua 09'), ['Rua 09', 'Rua 10', 'Rua 11']);
   assert.equal(nomes('10000000000000000').length, 3, 'código bipado por engano não trava');
 });
+test('repetir segue o nome do corredor repetido', () => {
+  const l = adicionarVarios(gerarArmazemExemplo(), { ...BASE, nome: 'Câmara 1', quantos: 1 });
+  assert.equal(repetirCorredor(l, l.ruas.at(-1).id).ruas.at(-1).nome, 'Câmara 2');
+  assert.equal(repetirCorredor(l, 'R1').ruas.at(-1).nome, 'Corredor 05');
+});
 test('arquivo estragado não derruba o editor', () => {
   const bom = adicionarCorredor(null, BASE);
   const sem = structuredClone(bom); delete sem.prateleiras[0].alturaNivel;

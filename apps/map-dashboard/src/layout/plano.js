@@ -105,7 +105,7 @@ export function medidasDe(layout, id) {
 
 export function repetirCorredor(layout, id, outros) {
   const c = corredoresDoLayout(layout).find((x) => x.id === id);
-  return adicionarCorredor(layout, { alfandegado: c.alfandegado ?? false, lados: Math.max(1, c.prateleiras.length), vaos: c.vaos || 1, niveis: c.niveis || 1, medidas: medidasDe(layout, id), outros });
+  return adicionarCorredor(layout, { nome: nomesEmSequencia(layout, c.nome, 2)[1], alfandegado: c.alfandegado ?? false, lados: Math.max(1, c.prateleiras.length), vaos: c.vaos || 1, niveis: c.niveis || 1, medidas: medidasDe(layout, id), outros });
 }
 
 export function removerCorredor(layout, id) {
