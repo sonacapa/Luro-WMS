@@ -18,6 +18,7 @@ import { rastreioRouter } from './routes/rastreio.js';
 import { desovaRouter } from './routes/desova.js';
 import { dossieRouter } from './routes/dossie.js';
 import { aduanaRouter } from './routes/aduana.js';
+import { terminalRouter } from './routes/terminal.js';
 
 const JSON_BODY_LIMIT = '2mb';
 // Painel já compilado (npm run build -w apps/map-dashboard). Quando existe, a API serve o painel na mesma origem.
@@ -71,6 +72,7 @@ export function createApp() {
   app.use('/api/v1', desovaRouter());
   app.use('/api/v1', dossieRouter());
   app.use('/api/v1', aduanaRouter());
+  app.use('/api/v1', terminalRouter());
 
   if (existsSync(DASHBOARD_DIR)) {
     app.use(express.static(DASHBOARD_DIR));

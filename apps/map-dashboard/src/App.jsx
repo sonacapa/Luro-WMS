@@ -16,6 +16,7 @@ import { LoginScreen } from './screens/LoginScreen.jsx';
 import { RastreioScreen } from './screens/RastreioScreen.jsx';
 import { RegistroScreen } from './screens/RegistroScreen.jsx';
 import { SituacaoScreen } from './screens/SituacaoScreen.jsx';
+import { TerminalScreen } from './screens/TerminalScreen.jsx';
 import { TravasScreen } from './screens/TravasScreen.jsx';
 import { TrocarSenhaScreen } from './screens/TrocarSenhaScreen.jsx';
 import { TvScreen } from './screens/TvScreen.jsx';
@@ -39,7 +40,7 @@ const TV_ACCOUNT = 'GESTOR_TV';
 
 const TELAS = {
   home: InicioScreen, coletor: ColetorScreen, agendamentos: AgendamentosScreen, documentacao: DocumentacaoScreen, desovas: DesovaScreen,
-  layout: MapaScreen, situacao: SituacaoScreen, travas: TravasScreen, rastreio: RastreioScreen, registro: RegistroScreen, usuarios: UsuariosScreen,
+  layout: MapaScreen, situacao: SituacaoScreen, travas: TravasScreen, rastreio: RastreioScreen, registro: RegistroScreen, usuarios: UsuariosScreen, terminal: TerminalScreen,
   apresentacao: VideoScreen, dossie: DossieScreen,
 };
 const telaInicial = (papel) => (papel === 'COLETOR' ? 'coletor' : 'home');

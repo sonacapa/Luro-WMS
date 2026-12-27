@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ApiError, request } from '../../api/client.js';
 import { lerFotoAvaria } from '../../api/avarias.js';
 import { contarVolumes } from '../../utils/carga.js';
+import { formatarCnpj } from '../../utils/terminal.js';
 import { useVoltar } from '../../utils/voltar.js';
 import { kg } from '../desova/comum.jsx';
 import { AVARIAS } from '../desova/FichaMarcante.jsx';
@@ -40,6 +41,24 @@ function Carga({ token, i, origem }) {
   );
 }
 
+// Quem emite é o terminal. Sem os dados dele, fica o espaço para o carimbo.
+export function TopoDoTermo({ titulo, terminal }) {
+  const { nome, cnpj, endereco, logo } = terminal ?? {};
+  return (
+    <header>
+      <div><h1>{titulo}</h1><p>Emitido em {dataHora(new Date())}</p></div>
+      {nome || cnpj || endereco || logo ? (
+        <div className="termo__terminal">
+          {logo && <img src={logo} alt="Logo do terminal" />}
+          {nome && <b>{nome}</b>}
+          {cnpj && <p>CNPJ {formatarCnpj(cnpj)}</p>}
+          {endereco && <p>{endereco}</p>}
+        </div>
+      ) : <span>Identificação ou carimbo do terminal</span>}
+    </header>
+  );
+}
+
 // Uma folha por lote: o cliente recebe só o que é dele. Quem emite é o terminal, não o sistema.
 function Folha({ token, t, l }) {
   const com = (origem) => l.itens.filter((i) => i.avarias.some((a) => (a.origem === 'DESOVA') === origem));
@@ -49,7 +68,7 @@ function Folha({ token, t, l }) {
   const dados = [['Lote', l.lote], ['BL', houseBl], ['Contêiner', conteiner], ['Cliente', consignatario], ['Mercadoria', mercadoria], ['Volumes avariados', String(total)], ['Placa', t.placa], ['Veículo', t.veiculo], ['Transportadora', t.transportadora]].filter(([, v]) => v);
   return (
     <article className="termo__folha" aria-label={`Termo de avaria do lote ${l.lote}`}>
-      <header><div><h1>{doArmazem.length === 0 ? 'Termo de avaria de origem' : 'Termo de avaria'}</h1><p>Emitido em {dataHora(new Date())}</p></div><span>Identificação ou carimbo do terminal</span></header>
+      <TopoDoTermo titulo={doArmazem.length === 0 ? 'Termo de avaria de origem' : 'Termo de avaria'} terminal={t.terminal} />
       <dl>{dados.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {daOrigem.length > 0 && (
         <>

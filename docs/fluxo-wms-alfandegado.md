@@ -137,3 +137,5 @@ O cliente agenda o lote inteiro. Se uma etiqueta do lote está travada, sem conf
 ## Carga avariada sai com o termo de avaria de origem
 
 Quem emite é o terminal: o termo não leva o nome do sistema. Ele vai com o motorista para o cliente saber que a avaria veio no contêiner e foi identificada na desova, não na armazenagem nem no transporte. A avariada com registro completo sai junto com o lote. Na separação e no carregamento aparece só um alerta no lote, com a opção de ver e imprimir; nada é impedido. É uma folha por lote, porque cada cliente recebe só o que é dele. Avaria identificada no armazém não é de origem e aparece numa parte separada do termo.
+
+O nome, o CNPJ, o endereço e o logo no topo do termo vêm da tela **Dados do terminal**, que só o administrador altera. Sem eles, o termo traz um espaço para o carimbo. Assim cada empresa que usa o sistema emite o termo com a própria identificação.

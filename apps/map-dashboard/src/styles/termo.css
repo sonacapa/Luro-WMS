@@ -34,3 +34,19 @@
 @media print { .termo__declaracao { break-after: avoid; } }
 @media print { html, body { background: #fff !important; } .usr-page:has(.termo), .col-conteudo:has(.termo) { max-width: none; margin: 0; padding: 0; background: #fff; } }
 @media (max-width: 640px) { .termo__folha { padding: 18px; } .termo__folha dl { grid-template-columns: 1fr 1fr; } }
+/* Identificação do terminal no topo do termo */
+.termo__terminal { display: grid; gap: 2px; flex: 0 1 340px; min-width: 0; text-align: right; justify-items: end; overflow-wrap: anywhere; }
+.termo__terminal img { max-width: 200px; max-height: 76px; margin-bottom: 6px; object-fit: contain; }
+@media (max-width: 640px) { .termo__terminal { flex-basis: 100%; text-align: left; justify-items: start; } }
+
+/* Tela Dados do terminal */
+.ter-form { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; }
+.ter-inteiro { grid-column: 1 / -1; }
+.ter-acoes { display: flex; flex-wrap: wrap; gap: 10px; }
+.ter-acoes [type='submit'] { margin-left: auto; }
+.ter-arquivo { position: relative; display: inline-flex; align-items: center; }
+.ter-arquivo input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.ter-arquivo:focus-within { outline: 3px solid var(--focus); outline-offset: 1px; }
+.ter-previa { margin-bottom: 12px; padding: 20px; }
+.ter-previa header { padding-bottom: 0; border-bottom: 0; }
+@media (max-width: 640px) { .ter-form { grid-template-columns: 1fr; } .ter-acoes .usr-btn { flex: 1 1 100%; justify-content: center; min-height: 48px; } }

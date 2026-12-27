@@ -18,6 +18,17 @@ export async function reduzirFoto(arquivo, { lado, qualidade } = NITIDA) {
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Foto inválida'))), 'image/jpeg', qualidade);
   });
 }
+// Logo: PNG, para não perder o fundo transparente. O tamanho basta para o cabeçalho impresso.
+export async function reduzirLogo(arquivo) {
+  const bitmap = await createImageBitmap(arquivo);
+  const escala = Math.min(1, 600 / bitmap.width, 240 / bitmap.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * escala));
+  canvas.height = Math.max(1, Math.round(bitmap.height * escala));
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return new Promise((resolve, reject) => { canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Imagem inválida'))), 'image/png'); });
+}
 export const criarMiniatura = (jpeg) => reduzirFoto(jpeg, MINIATURA);
 
 export function emBase64(blob) {

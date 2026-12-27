@@ -16,6 +16,7 @@ export const ICONES = {
   rastreio: 'M6 20a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM18 9a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8.500 17.500H15a3.500 3.500 0 0 0 0-7H9a3.500 3.500 0 0 1 0-7h6',
   registro: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.500 2',
   usuarios: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a7 7 0 0 1 14 0v1M16 3.500a4 4 0 0 1 0 7M18.500 14.500A7 7 0 0 1 22 20.500V21',
+  terminal: 'M4 21V4h11v17M15 10h5v11M2 21h20M8 8h3M8 12h3M8 16h3',
   tv: 'M2.500 4h19v13h-19zM8 21h8',
   apresentacao: 'M3 5h18v13H3zM10 8.500v6l5-3zM8 21h8',
   dossie: 'M6 2.500h9l4 4V21.500H6zM14.500 2.500V7H19M9 12h7M9 15.500h7M9 19h4',
@@ -44,6 +45,7 @@ export const GRUPOS = [
   ['Gestão', [
     ['registro', 'Registro de ações', 'Registro', ['COORDENADOR', 'ADMIN', 'AUDITOR', 'GESTOR']],
     ['usuarios', 'Usuários', 'Usuários', ['ADMIN']],
+    ['terminal', 'Dados do terminal', 'Terminal', ['ADMIN']],
     ['tv', 'Modo TV', 'TV', ['GESTOR', 'ADMIN']],
     ['apresentacao', 'Apresentação', 'Vídeo', ['ADMIN', 'GESTOR']],
     ['dossie', 'Dossiê do sistema', 'Dossiê', ['ADMIN']],

@@ -5,6 +5,7 @@ import { inTransaction } from '../layout/service.js';
 import { auditar } from '../coletor/service.js';
 import { impedimentoDaTrava } from '../coletor/avariada.js';
 import { avariasDaEtiqueta } from './avaria.js';
+import { dadosDoTerminal } from '../terminal/service.js';
 
 const REGISTRADA_SQL = `(EXISTS (SELECT 1 FROM unit_damages d WHERE d.unit_id = u.id) OR EXISTS (SELECT 1 FROM devanning_scans d WHERE d.unit_id = u.id AND d.divergence_type = 'AVARIA' AND NOT d.cancelada))`;
 // Alias `u`. Toda trava impede a saída, menos a de avaria já registrada.
@@ -35,7 +36,7 @@ export async function termoDeAvaria(codigo, lote = null) {
   const itens = await Promise.all(rows.map(async (i) => ({ ...i, avarias: await avariasDaEtiqueta(i.etiqueta) })));
   const { id, ...cabecalho } = a;
   const lotes = [...new Set(itens.map((i) => i.lote))].map((l) => ({ lote: l, itens: itens.filter((i) => i.lote === l) }));
-  return { ...cabecalho, lotes };
+  return { ...cabecalho, terminal: await dadosDoTerminal(), lotes };
 }
 
 // Só para o histórico: quem abriu a impressão do termo e quando. Não libera nem impede nada.
