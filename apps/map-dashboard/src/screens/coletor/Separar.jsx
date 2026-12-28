@@ -1,6 +1,6 @@
 // Separar: escolhe o veículo e segue o caminho, um endereço por vez. Etiqueta de outro veículo é recusada na hora.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { avisarNaoAchei, buscarColetor, consultarPosicao, listaDeSeparacao, separarEtiqueta, sugestoesSeparacao } from '../../api/coletor.js';
+import { buscarColetor, consultarPosicao, listaDeSeparacao, registrarNaoAchei, separarEtiqueta, sugestoesSeparacao } from '../../api/coletor.js';
 import { Folha, confirmar } from '../../components/Dialogo.jsx';
 import { recusaDaCarga } from '../../utils/carga.js';
 import { lugarEmLinha } from '../../utils/mapa.js';
@@ -14,8 +14,8 @@ import { Endereco, Etiqueta, Feito, Leitura, Prateleira, Tela, Traco, contarCarg
 const MAX_DEPOIS = 4;
 const onde = (e) => e.lugar ?? e.endereco;
 
-function NaoAchei({ etiqueta, onFechar, onAvisar, onAvaria, onDepois }) {
-  const opcoes = [['vazia', 'A posição está vazia', () => onAvisar('POSICAO_VAZIA')], ['caixa', 'Tem outra carga no lugar', () => onAvisar('OUTRA_CARGA')], ['avaria', 'Está com avaria', onAvaria], ['fim', 'Deixar para o fim', onDepois]];
+function NaoAchei({ etiqueta, onFechar, onAnotar, onAvaria, onDepois }) {
+  const opcoes = [['vazia', 'A posição está vazia', () => onAnotar('POSICAO_VAZIA')], ['caixa', 'Tem outra carga no lugar', () => onAnotar('OUTRA_CARGA')], ['avaria', 'Está com avaria', onAvaria], ['fim', 'Deixar para o fim', onDepois]];
   return (
     <Folha titulo="O que aconteceu?" texto={`${etiqueta.etiqueta}, ${lugarEmLinha(onde(etiqueta))}`} onFechar={onFechar} botoes={[{ rotulo: 'Achei, voltar', onClick: onFechar }]}>
       <ul className="folha-col__opcoes">{opcoes.map(([icone, nome, f]) => <li key={nome}><button type="button" onClick={f}><Traco nome={icone} /><span>{nome}</span><Traco nome="seta" /></button></li>)}</ul>
@@ -106,8 +106,8 @@ export function VisaoSeparar({ token, bloqueado, onErro, onTitulo, onAvaria }) {
   const caminho = [...livres.filter((e) => !adiadas.includes(e.etiqueta)), ...livres.filter((e) => adiadas.includes(e.etiqueta))];
   const [proxima, ...depois] = caminho;
   const adiar = () => { setAdiadas((a) => [...a.filter((e) => e !== proxima.etiqueta), proxima.etiqueta]); setFolha(null); window.scrollTo(0, 0); };
-  async function avisar(motivo) {
-    try { const r = await avisarNaoAchei(token, proxima.etiqueta, motivo); if (r.resultado !== 'ALLOW') { setFolha(null); negar(r.mensagem); return; } setFeito('A coordenação foi avisada. Siga para a próxima'); adiar(); } catch (error) { setFolha(null); negar(mensagemDe(error)); }
+  async function anotar(motivo) {
+    try { const r = await registrarNaoAchei(token, proxima.etiqueta, motivo); if (r.resultado !== 'ALLOW') { setFolha(null); negar(r.mensagem); return; } setFeito('Anotado. Siga para a próxima'); adiar(); } catch (error) { setFolha(null); negar(mensagemDe(error)); }
   }
   return (
     <Tela nome="Próximo endereço" duas rodape={<Leitura key="etiqueta" rotulo="Bipe a etiqueta" bloqueado={parado} aoLer={aoLer}>{proxima && <button type="button" className="cl-botao cl-botao--texto" onClick={() => setFolha({ tipo: 'nao-achei' })}>Não achei</button>}</Leitura>}>
@@ -122,7 +122,7 @@ export function VisaoSeparar({ token, bloqueado, onErro, onTitulo, onAvaria }) {
         {avisos}
         {depois.length > 0 && <section><h2 className="cl-s cl-acima">Depois</h2><ul className="cl-linhas">{depois.slice(0, MAX_DEPOIS).map((e) => <li key={e.etiqueta}><b>{lugarEmLinha(onde(e))}</b><small>{contarCarga(e)}</small></li>)}</ul>{depois.length > MAX_DEPOIS && <p className="cl-s cl-abaixo">E mais {depois.length - MAX_DEPOIS}.</p>}</section>}
       </div>
-      {folha?.tipo === 'nao-achei' && proxima && <NaoAchei etiqueta={proxima} onFechar={() => setFolha(null)} onAvisar={avisar} onDepois={adiar} onAvaria={() => onAvaria(proxima.etiqueta)} />}
+      {folha?.tipo === 'nao-achei' && proxima && <NaoAchei etiqueta={proxima} onFechar={() => setFolha(null)} onAnotar={anotar} onDepois={adiar} onAvaria={() => onAvaria(proxima.etiqueta)} />}
       {folha?.tipo === 'outro' && <OutroVeiculo etiqueta={folha.etiqueta} saida={folha.saida} placa={veiculo.placa} onFechar={() => setFolha(null)} />}
     </Tela>
   );

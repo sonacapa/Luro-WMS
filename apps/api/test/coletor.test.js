@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { createApp } from '../src/app.js';
 import { pool } from '../src/db.js';
+import { gerarRelatorio } from '../src/relatorios/service.js';
 import { etiquetaTeste } from './_etiquetas.js';
 
 const SENHA = 'Teste@Coletor2026';
@@ -591,17 +592,20 @@ describe('lote junto e carga não encontrada', () => {
     assert.equal((await get('/collector/prateleira?codigo=HEAP')).body.prateleira, null);
   });
 
-  test('não achei fica registrado, aparece para a coordenação e some quando a carga é movida', async () => {
+  test('não achei sai no relatório, com o motivo, e conta como encontrada quando a carga é movida', async () => {
     const e = lpn('NA1');
     await criarUnidade(e, { slot: await slotLivre(), status: 'DISPONIVEL' });
     assert.equal((await post('/collector/nao-achei', { lpn: e, motivo: 'X' })).body.resultado, 'DENY');
     assert.equal((await post('/collector/nao-achei', { lpn: e, motivo: 'POSICAO_VAZIA' })).body.resultado, 'ALLOW');
-    const pendente = async () => (await get('/inicio/pendencias')).body.some((p) => p.id === `nao-achei-${e}`);
-    assert.equal(await pendente(), true);
-    const { sugestao } = (await get(`/collector/sugestao/${e}`)).body;
+    const relatorio = async () => (await gerarRelatorio({ assunto: 'naoEncontradas', colunas: ['posicao', 'motivo', 'encontrada', 'encontradaPara'], filtros: [{ coluna: 'etiqueta', regra: 'igual', valor: e }] })).linhas;
     const { rows: [{ endereco }] } = await pool.query('SELECT s.slot_code AS endereco FROM inventory_units u JOIN warehouse_slots s ON s.id = u.current_slot_id WHERE u.lpn = $1', [e]);
+    const [[posicao, motivo, achada]] = await relatorio();
+    assert.ok(posicao);
+    assert.deepEqual([motivo, achada], ['POSICAO_VAZIA', false]);
+    const { sugestao } = (await get(`/collector/sugestao/${e}`)).body;
     assert.equal((await post('/collector/transferencia', { lpn: e, origem: endereco, destino: sugestao.endereco })).body.resultado, 'ALLOW');
-    assert.equal(await pendente(), false);
+    assert.deepEqual(await relatorio(), [[posicao, 'POSICAO_VAZIA', true, sugestao.endereco]]);
+    assert.equal((await get('/inicio/pendencias')).body.some((p) => p.titulo.includes(e)), false, 'não vai para o Início');
   });
 });
 

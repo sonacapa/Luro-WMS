@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { createApp } from '../src/app.js';
 import { pool } from '../src/db.js';
-import { pendenciaDaDesova, pendenciaDaNaoEncontrada, pendenciaDoCarregamento, pendenciaDoLotePelaMetade } from '../src/tv/pendencias.js';
+import { pendenciaDaDesova, pendenciaDoCarregamento, pendenciaDoLotePelaMetade } from '../src/tv/pendencias.js';
 
 const SENHA = 'Teste@Pendencia2026';
 const RUN = Date.now().toString(36);
@@ -39,7 +39,7 @@ describe('GET /api/v1/inicio/pendencias', () => {
   test('a lista tem o mesmo tamanho do número da tela inicial', async () => {
     const [lista, resumo] = [await ler('COORDENADOR', '/inicio/pendencias'), await ler('COORDENADOR', '/inicio/resumo')];
     assert.equal(lista.status, 200);
-    assert.equal(lista.body.filter((p) => !/^(prazo|nao-achei|metade)-/.test(p.id)).length, resumo.body.carregamentosAtencao + resumo.body.desovasAtencao);
+    assert.equal(lista.body.filter((p) => !/^(prazo|metade)-/.test(p.id)).length, resumo.body.carregamentosAtencao + resumo.body.desovasAtencao);
     assert.equal(typeof resumo.body.semPosicao, 'number');
     for (const p of lista.body) assert.ok(p.titulo && p.texto && p.tela && p.acao, JSON.stringify(p));
   });
@@ -65,10 +65,7 @@ test('no horário não é pendência; retido leva às travas; sem documento leva
   assert.equal(pendenciaDaDesova({ ...desova, previsto: null }, agora), null);
 });
 
-test('carga não encontrada e lote pela metade dizem o que falta e há quanto tempo', () => {
+test('lote pela metade diz o que falta e há quanto tempo', () => {
   const agora = new Date('2026-12-26T15:00:00Z');
-  const sumida = pendenciaDaNaoEncontrada({ etiqueta: 'L1', posicao: 'A-0101', motivo: 'POSICAO_VAZIA', quando: '2026-12-26T14:50:00Z', quem: 'Ana' }, agora);
-  assert.equal(sumida.titulo, 'L1 não estava em A-0101');
-  assert.equal(sumida.texto, 'A posição estava vazia. Ana avisou há 10 min.');
   assert.equal(pendenciaDoLotePelaMetade({ lote: '10', faltam: 6, total: 10, ultimo: '2026-12-26T13:00:00Z' }, agora).texto, '6 de 10 etiquetas sem posição. A última foi guardada há 2 h.');
 });

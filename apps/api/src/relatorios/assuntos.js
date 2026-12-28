@@ -70,6 +70,21 @@ export const ASSUNTOS = {
       observacao: texto('Observação', 'o.notes'), bl: LOTE.bl, consignatario: LOTE.consignatario, conteiner: texto('Contêiner', 'd.container_no'), quem: texto('Registrada por', 'o.quem'),
     },
   },
+  // O que o conferente marcou em Separar > Não achei. A carga conta como encontrada quando alguém registra um movimento dela depois disso.
+  naoEncontradas: {
+    nome: 'Cargas não encontradas', linha: 'registro', periodo: 'quando', padrao: ['quando', 'etiqueta', 'lote', 'posicao', 'motivo', 'placa', 'quem', 'encontrada', 'encontradaEm', 'encontradaPara'], chave: 'a.id',
+    de: `(SELECT x.id, x.entity_id AS lpn, x.occurred_at, x.details, x.actor_name, x.actor_user FROM audit_logs x WHERE x.entity = 'inventory_units' AND x.action = 'CARGA_NAO_ENCONTRADA') a
+         JOIN inventory_units u ON u.lpn = a.lpn ${DO_LOTE}
+         LEFT JOIN LATERAL (SELECT y.occurred_at, y.to_slot_id, y.actor_user FROM unit_movements y WHERE y.unit_id = u.id AND y.occurred_at > a.occurred_at ORDER BY y.occurred_at LIMIT 1) m ON TRUE
+         LEFT JOIN warehouse_slots s ON s.id = m.to_slot_id LEFT JOIN warehouse_racks r ON r.id = s.rack_id`,
+    colunas: {
+      quando: quando('Data e hora', 'a.occurred_at'), ...CARGA, posicao: texto('Posição onde deveria estar', "a.details->>'posicao'"), motivo: opcao('O que aconteceu', "a.details->>'motivo'", 'naoAchei'),
+      agendamento: texto('Agendamento', "a.details->>'agendamento'"), placa: texto('Placa', "a.details->>'placa'"), quem: texto('Quem procurou', 'COALESCE(a.actor_name, a.actor_user)'),
+      encontrada: simNao('Encontrada', 'm.occurred_at IS NOT NULL'), encontradaEm: quando('Encontrada em', 'm.occurred_at'), encontradaPara: texto('Movida para', `CASE WHEN s.id IS NOT NULL THEN ${posicao('s', 'r')} END`), encontradaPor: texto('Movida por', 'm.actor_user'),
+      horas: numero('Horas até encontrar', 'ROUND(EXTRACT(EPOCH FROM m.occurred_at - a.occurred_at)::numeric / 3600, 1)'),
+      bl: LOTE.bl, consignatario: LOTE.consignatario, conteiner: texto('Contêiner', 'd.container_no'),
+    },
+  },
   travas: {
     nome: 'Travas', linha: 'trava', periodo: 'aplicadaEm', padrao: ['etiqueta', 'lote', 'tipo', 'ativa', 'motivo', 'aplicadaPor', 'aplicadaEm'], chave: 'k.id',
     de: `unit_locks k JOIN inventory_units u ON u.id = k.unit_id ${DO_LOTE}`,

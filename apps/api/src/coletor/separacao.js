@@ -53,15 +53,20 @@ export async function listaDeSeparacao() {
   return rows.map((x) => ({ ...x, lotesAvariados: avarias.filter((a) => a.agendamento === x.agendamento).map(({ lote, etiquetas }) => ({ lote, etiquetas })) }));
 }
 
-// A pessoa foi ao endereço e a carga não estava lá. Fica registrado, e a coordenação vê no Início até alguém mover a etiqueta.
+// A pessoa foi ao endereço e a carga não estava lá. Fica registrado, com o veículo que esperava a carga, e sai em Relatórios > Cargas não encontradas.
 export const MOTIVOS_NAO_ACHEI = ['POSICAO_VAZIA', 'OUTRA_CARGA'];
 export function registrarNaoAchei({ lpn, motivo }, ator, dispositivo) {
   return inTransaction(ator, async (client) => {
     const unidade = await unidadePorLpn(client, lpn);
     const resultado = !unidade ? negado('LPN_DESCONHECIDO', 'lpn', 'Etiqueta não encontrada no sistema.')
       : !MOTIVOS_NAO_ACHEI.includes(motivo) ? negado('MOTIVO_INVALIDO', 'motivo', 'Escolha o que aconteceu.')
-        : permitido('A coordenação foi avisada.');
-    if (resultado.resultado === 'ALLOW') await auditar(client, 'inventory_units', unidade.lpn, 'CARGA_NAO_ENCONTRADA', ator, dispositivo, { posicao: unidade.endereco, motivo });
+        : permitido('Anotado.');
+    if (resultado.resultado === 'ALLOW') {
+      const { rows: [saida] } = await client.query(
+        `SELECT la.appointment_code AS agendamento, la.plate AS placa FROM appointment_items ai JOIN load_appointments la ON la.id = ai.appointment_id
+         WHERE ai.unit_id = $1 AND ${AGENDA_ATIVA_SQL} ORDER BY la.scheduled_window_at LIMIT 1`, [unidade.id]);
+      await auditar(client, 'inventory_units', unidade.lpn, 'CARGA_NAO_ENCONTRADA', ator, dispositivo, { posicao: unidade.endereco, motivo, ...saida });
+    }
     return resultado;
   });
 }

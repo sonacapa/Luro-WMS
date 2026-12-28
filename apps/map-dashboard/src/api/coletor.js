@@ -27,7 +27,7 @@ export const sugestaoParaEtiqueta = (token, lpn, fora = []) =>
   request(`/collector/sugestao/${encodeURIComponent(lpn)}${fora.length ? `?fora=${encodeURIComponent(fora.join(','))}` : ''}`, { token }).then((r) => r.sugestao);
 export const prateleiraDaPosicao = (token, codigo, lote) =>
   request(`/collector/prateleira?codigo=${encodeURIComponent(codigo)}${lote ? `&lote=${encodeURIComponent(lote)}` : ''}`, { token }).then((r) => r.prateleira);
-export const avisarNaoAchei = (token, lpn, motivo) => escrita(token, '/collector/nao-achei', { lpn, motivo });
+export const registrarNaoAchei = (token, lpn, motivo) => escrita(token, '/collector/nao-achei', { lpn, motivo });
 export const sugestoesSeparacao = (token) => request('/collector/sugestao?area=SEPARACAO', { token });
 // `confirmado`: quantas etiquetas a pessoa viu na posição antes de aceitar guardar mais uma.
 // Consultas usadas para o ✓ do campo (só marca quando o servidor confirma).

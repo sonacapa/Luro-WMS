@@ -48,20 +48,6 @@ export function pendenciaDoPrazo(l) {
     texto: [l.consignatario, plural(l.etiquetas, 'etiqueta', 'etiquetas')].filter(Boolean).join(', ') + '.', acao: 'Ver situação' };
 }
 
-// Carga que alguém procurou e não estava na posição. Sai da lista quando a etiqueta é movida.
-const DIAS_NAO_ACHEI = 7;
-async function naoEncontradas() {
-  const { rows } = await pool.query(
-    `SELECT DISTINCT ON (a.entity_id) a.entity_id AS etiqueta, a.details->>'posicao' AS posicao, a.details->>'motivo' AS motivo, a.occurred_at AS quando, a.actor_name AS quem
-     FROM audit_logs a JOIN inventory_units u ON u.lpn = a.entity_id
-     WHERE a.action = 'CARGA_NAO_ENCONTRADA' AND a.entity = 'inventory_units' AND a.occurred_at > NOW() - INTERVAL '${DIAS_NAO_ACHEI} days'
-       AND u.status IN ('DISPONIVEL', 'RESERVADA_CARGA') AND (u.last_movement_at IS NULL OR u.last_movement_at < a.occurred_at)
-     ORDER BY a.entity_id, a.occurred_at DESC`);
-  return rows;
-}
-export const pendenciaDaNaoEncontrada = (e, agora) => ({ id: `nao-achei-${e.etiqueta}`, tela: 'rastreio', ordem: 1, tipo: 'Não achada', titulo: `${e.etiqueta} não estava em ${e.posicao ?? 'nenhuma posição'}`,
-  texto: `${e.motivo === 'OUTRA_CARGA' ? 'Havia outra carga no lugar' : 'A posição estava vazia'}. ${e.quem} avisou há ${ha(e.quando, agora)}.`, acao: 'Ver rastreio' });
-
 // Lote que ficou pela metade: uma parte tem posição e a outra foi esquecida sem guardar.
 const ESQUECIDO_MIN = 60;
 async function lotesPelaMetade() {
@@ -76,7 +62,7 @@ export const pendenciaDoLotePelaMetade = (l, agora) => ({ id: `metade-${l.lote}`
   texto: `${l.faltam} de ${plural(l.total, 'etiqueta', 'etiquetas')} sem posição. A última foi guardada há ${ha(l.ultimo, agora)}.`, acao: 'Abrir Tarefas' });
 
 export async function pendenciasDoInicio(agora = new Date()) {
-  const [cargas, { desovas }, prazos, sumidas, metade] = await Promise.all([getTodayLoads(), getTodayDevanning(), prazosPerto(agora), naoEncontradas(), lotesPelaMetade()]);
-  return [...cargas.map((l) => pendenciaDoCarregamento(l, agora)), ...desovas.map((d) => pendenciaDaDesova(d, agora)), ...prazos.map(pendenciaDoPrazo), ...sumidas.map((e) => pendenciaDaNaoEncontrada(e, agora)), ...metade.map((l) => pendenciaDoLotePelaMetade(l, agora))]
+  const [cargas, { desovas }, prazos, metade] = await Promise.all([getTodayLoads(), getTodayDevanning(), prazosPerto(agora), lotesPelaMetade()]);
+  return [...cargas.map((l) => pendenciaDoCarregamento(l, agora)), ...desovas.map((d) => pendenciaDaDesova(d, agora)), ...prazos.map(pendenciaDoPrazo), ...metade.map((l) => pendenciaDoLotePelaMetade(l, agora))]
     .filter(Boolean).sort((a, b) => a.ordem - b.ordem).map(({ ordem, ...p }) => p);
 }
