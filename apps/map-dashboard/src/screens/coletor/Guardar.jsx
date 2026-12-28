@@ -17,7 +17,8 @@ function porQue(s, armazenar) {
   const livre = armazenar ? 'Posição livre' : 'A livre mais perto de onde ela está';
   if (!s.lote) return livre;
   const { outras, faltam } = s.lote;
-  if (s.pertoDoLote) return 'Ao lado das outras do mesmo lote';
+  if (s.encostada) return 'Encostada nas outras do mesmo lote';
+  if (s.pertoDoLote) return 'Na mesma quadra das outras do lote';
   if (s.mesmaRua) return 'Na mesma rua das outras do lote';
   if (outras > 0) return 'A livre mais perto do lote';
   return armazenar && faltam > 1 ? `Aqui o lote de ${faltam} fica junto` : livre;

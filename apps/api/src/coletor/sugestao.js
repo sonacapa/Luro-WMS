@@ -4,8 +4,13 @@ import { pool } from '../db.js';
 import { CODIGO_CURTO_SQL, OCUPA_POSICAO_SQL, REGIMES_ALFANDEGADOS } from './service.js';
 
 // Distância em metros, do ponto de vista de quem anda: ao longo da rua, atravessar para o outro lado, subir um nível, trocar de rua.
-const OUTRO_LADO = 4;
-const POR_NIVEL = 1;
+const OUTRO_LADO = 10; // A outra quadra da rua só vale a pena quando a do lote não tem vaga a até três posições.
+// Subir um nível. Ao armazenar vale o mesmo que andar uma posição, e o lote novo fica compacto em vez de virar uma fileira comprida.
+// Ao transferir pesa mais: primeiro a vaga encostada no lote, no mesmo nível.
+const POR_NIVEL = 2.7;
+const POR_NIVEL_AO_TRANSFERIR = 4;
+const ENCOSTADA = 2.8;
+const MESMO_GRUPO = 12; // Até quatro posições de distância, as cargas do lote contam como um grupo só.
 const OUTRA_RUA = 40;
 const PERTO = 3; // Suaviza a conta: a vizinha pesa muito, a de longe quase nada. Assim a carga vai para onde o lote está em maior número.
 const ESPERANDO = ['DESOVA_PENDENTE', 'EM_DESOVA', 'DISPONIVEL'];
@@ -17,38 +22,57 @@ function agrupar(lista, chave) {
   return grupos;
 }
 
-export function distancia(a, b) {
+export function distancia(a, b, porNivel = POR_NIVEL) {
   const aoLongo = Math.abs(a.metro - b.metro);
-  const subir = Math.abs(a.nivel - b.nivel) * POR_NIVEL;
+  const subir = Math.abs(a.nivel - b.nivel) * porNivel;
   if (a.rua !== b.rua) return OUTRA_RUA + Math.hypot(a.ruaX - b.ruaX, a.ruaY - b.ruaY) + aoLongo + subir;
   return aoLongo + (a.rack === b.rack ? 0 : OUTRO_LADO) + subir;
 }
 
-const ordem = (a, b) => a.nivel - b.nivel || a.metro - b.metro || a.lugar.localeCompare(b.lugar, 'pt-BR', { numeric: true });
+const comparar = new Intl.Collator('pt-BR', { numeric: true }).compare;
+const doCaminho = (livres) => [...livres].sort((a, b) => comparar(a.rua, b.rua) || a.metro - b.metro || ordem(a, b));
+const ordem = (a, b) => a.nivel - b.nivel || a.metro - b.metro || comparar(a.lugar, b.lugar);
 
-// A posição mais perto das que o lote já usa.
-function maisPerto(livres, usadas) {
-  let melhor = null;
-  let nota = -1;
-  for (const s of livres) {
-    let n = 0;
-    for (const u of usadas) n += 1 / (PERTO + distancia(s, u));
-    if (n > nota + 1e-9 || (n > nota - 1e-9 && ordem(s, melhor) < 0)) { melhor = s; nota = n; }
+// Onde o lote está em maior número. Uma etiqueta perdida longe das outras não puxa a carga para lá.
+function maiorGrupo(usadas) {
+  let maior = [];
+  const falta = new Set(usadas);
+  while (falta.size > maior.length) {
+    const grupo = [falta.values().next().value];
+    falta.delete(grupo[0]);
+    for (let i = 0; i < grupo.length; i += 1) for (const u of falta) if (distancia(grupo[i], u) <= MESMO_GRUPO) { grupo.push(u); falta.delete(u); }
+    if (grupo.length > maior.length) maior = grupo;
   }
-  return melhor;
+  return maior;
+}
+
+// A vaga mais perto do lote: primeiro a menor distância até uma carga dele. Empatou, a que tem mais cargas do lote em volta.
+function maisPerto(livres, grupo, porNivel) {
+  let melhor = null;
+  for (const s of livres) {
+    let perto = Infinity;
+    let volta = 0;
+    for (const u of grupo) { const d = distancia(s, u, porNivel); perto = Math.min(perto, d); volta += 1 / (PERTO + d); }
+    const dif = melhor ? perto - melhor.perto : -1;
+    if (dif < -0.05 || (dif <= 0.05 && (volta > melhor.volta + 1e-9 || (volta > melhor.volta - 1e-9 && ordem(s, melhor.s) < 0)))) melhor = { s, perto, volta };
+  }
+  return melhor?.s ?? null;
 }
 
 // Lote que ainda não tem lugar: o menor trecho de rua onde cabem todas as etiquetas dele. Sem trecho para todas, a rua com mais espaço.
+// `livres` chega na ordem do caminho: rua e, dentro dela, metro a metro.
 function trechoParaOLote(livres, quantas) {
-  const ruas = agrupar(livres, (s) => s.rua);
   let melhor = null;
   let maior = [];
-  for (const rua of [...ruas.keys()].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }))) {
-    const lista = ruas.get(rua).sort((a, b) => a.metro - b.metro || ordem(a, b));
-    if (lista.length > maior.length) maior = lista;
-    for (let i = 0; i + quantas <= lista.length; i += 1) {
-      const tamanho = lista[i + quantas - 1].metro - lista[i].metro;
-      if (!melhor || tamanho < melhor.tamanho - 1e-9) melhor = { tamanho, posicoes: lista.slice(i, i + quantas) };
+  // Primeiro numa quadra só; se nenhuma tem vagas para o lote inteiro, nos dois lados da mesma rua.
+  for (const chave of [(s) => s.rack, (s) => s.rua]) {
+    if (melhor) break;
+    for (const lista of agrupar(livres, chave).values()) {
+      if (lista.length > maior.length) maior = lista;
+      for (let i = 0; i + quantas <= lista.length; i += 1) {
+        const tamanho = lista[i + quantas - 1].metro - lista[i].metro;
+        if (!melhor || tamanho < melhor.tamanho - 1e-9) melhor = { tamanho, posicoes: lista.slice(i, i + quantas) };
+      }
     }
   }
   const trecho = melhor?.posicoes ?? maior;
@@ -60,12 +84,12 @@ function trechoParaOLote(livres, quantas) {
 // `livres`: posições vazias. `esperando`: etiquetas sem lugar. `guardadas`: onde cada lote já está, por código do lote.
 // Devolve o plano: etiqueta -> posição. Lote já começado escolhe primeiro, para não perder o espaço ao lado dele.
 export function planejar({ livres, esperando, guardadas }) {
-  const vagas = new Set(livres);
+  const vagas = new Set(doCaminho(livres));
   const plano = new Map();
   const lotes = [...agrupar(esperando, (e) => e.lote ?? `\u0000${e.etiqueta}`)]
     .sort(([a], [b]) => Number(guardadas.has(b)) - Number(guardadas.has(a)) || a.localeCompare(b, 'pt-BR', { numeric: true }));
   for (const [lote, etiquetas] of lotes) {
-    const usadas = [...(guardadas.get(lote) ?? [])];
+    const usadas = maiorGrupo(guardadas.get(lote) ?? []);
     for (const [i, e] of etiquetas.sort((a, b) => a.etiqueta.localeCompare(b.etiqueta)).entries()) {
       const servem = [...vagas].filter((s) => s.alfandegada || !e.alfandegada);
       const lugar = usadas.length > 0 ? maisPerto(servem, usadas) : trechoParaOLote(servem, etiquetas.length - i);
@@ -85,13 +109,15 @@ export function escolher({ livres, esperando, guardadas, carga, fora = [] }) {
   const doPlano = plano.get(carga.etiqueta);
   if (doPlano && !recusadas.has(doPlano.endereco)) return doPlano;
   const servem = livres.filter((s) => (s.alfandegada || !carga.alfandegada) && !recusadas.has(s.endereco));
-  const prometidas = new Set(plano.values());
+  // Quem está transferindo tem a carga na mão: só respeita o lugar prometido ao próprio lote. O que outro lote esperava é replanejado depois.
+  const deQuem = new Map(esperando.map((e) => [e.etiqueta, e.lote]));
+  const prometidas = new Set([...plano].filter(([e]) => !carga.posicao || (carga.lote && deQuem.get(e) === carga.lote)).map(([, s]) => s));
   const soltas = servem.filter((s) => !prometidas.has(s));
   const doLote = (guardadas.get(carga.lote) ?? []).filter((s) => s.lugar !== carga.posicao?.lugar);
   const perto = doLote.length > 0 ? doLote : [carga.posicao ?? doPlano].filter(Boolean);
   // Com o armazém cheio, a posição prometida a outro lote também serve: ela está vazia agora.
   const opcoes = soltas.length > 0 ? soltas : servem;
-  return perto.length > 0 ? maisPerto(opcoes, perto) : trechoParaOLote(opcoes, 1);
+  return perto.length > 0 ? maisPerto(opcoes, maiorGrupo(perto), carga.posicao ? POR_NIVEL_AO_TRANSFERIR : POR_NIVEL) : trechoParaOLote(doCaminho(opcoes), 1);
 }
 
 const POSICAO_SQL = `s.id, ${CODIGO_CURTO_SQL} AS endereco, s.slot_code AS lugar, s.street_code AS rua, s.rack_id AS rack, s.level_no AS nivel, z.is_bonded AS alfandegada,
@@ -122,7 +148,7 @@ export async function sugerirParaEtiqueta(lpn, fora = []) {
   const faltam = esperando.filter((e) => carga.lote && e.lote === carga.lote).length;
   return {
     endereco: lugar.endereco, lugar: lugar.lugar,
-    pertoDoLote: doLote.some((o) => o.rack === lugar.rack), mesmaRua: doLote.some((o) => o.rua === lugar.rua),
+    encostada: doLote.some((o) => distancia(o, lugar) <= ENCOSTADA), pertoDoLote: doLote.some((o) => o.rack === lugar.rack), mesmaRua: doLote.some((o) => o.rua === lugar.rua),
     lote: carga.lote && { codigo: carga.lote, guardadas: doLote.length + Number(Boolean(posicao)), outras: doLote.length, faltam },
   };
 }

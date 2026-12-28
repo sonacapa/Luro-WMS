@@ -68,6 +68,26 @@ describe('sugestão de posição', () => {
     assert.ok(s.metro > 35);
   });
 
+  test('vaga encostada no lote, no mesmo nível, vem antes de subir para o meio dele', () => {
+    const p = (posicao, nivel) => ({ lugar: `C1-A-N0${nivel}-P${String(posicao).padStart(2, '0')}`, endereco: `A-${posicao}-${nivel}`, rua: 'C1', rack: 'A', nivel, metro: (posicao - 1) * 2.7, ruaX: 0, ruaY: 0, alfandegada: true });
+    const saida = p(2, 1);
+    const guardadas = new Map([['L1', [saida, p(3, 1), p(4, 1), ...Array.from({ length: 12 }, (_, i) => p(8 + i, 1)), p(100, 1)]]]);
+    const livres = [p(1, 1), p(5, 1), p(6, 1), p(7, 1), p(15, 3), p(10, 3), p(16, 5), p(101, 1)];
+    const carga = { etiqueta: 'X', lote: 'L1', posicao: saida };
+    const ordem = [];
+    for (let i = 0; i < 4; i += 1) ordem.push(escolher({ livres, esperando: [], guardadas, carga, fora: ordem }).endereco);
+    assert.deepEqual(ordem, ['A-7-1', 'A-5-1', 'A-6-1', 'A-1-1']);
+  });
+
+  test('transferir não perde a vaga ao lado do lote para um lote que ainda nem foi guardado', () => {
+    const todas = armazem();
+    const guardadas = todas.filter((s) => s.rack === 'RUA1A' && s.nivel === 1 && s.metro < 8);
+    const vagas = todas.filter((s) => s.rack === 'RUA1A' && s.nivel === 1 && s.metro >= 8 && s.metro < 16);
+    const carga = { etiqueta: 'X', lote: 'L1', posicao: guardadas[0] };
+    const s = escolher({ livres: [...vagas, ...todas.filter((x) => x.rack === 'RUA2B' && x.nivel === 4)], esperando: lote('NOVO', 3), guardadas: new Map([['L1', guardadas]]), carga });
+    assert.equal(s, vagas[0]);
+  });
+
   test('pedir outra sugestão não repete a recusada nem tira o lugar de outra etiqueta', () => {
     const base = { livres: armazem(), esperando: lote('L1', 10), guardadas: new Map() };
     const plano = planejar(base);
