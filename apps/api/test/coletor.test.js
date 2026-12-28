@@ -590,6 +590,11 @@ describe('lote junto e carga não encontrada', () => {
     const { prateleira } = (await get(`/collector/prateleira?codigo=${mudar.endereco}&lote=LJ${RUN}`)).body;
     assert.equal(prateleira.celulas.find((c) => c.nivel === prateleira.nivel && c.posicao === prateleira.posicao).ocupada, false);
     assert.equal((await get('/collector/prateleira?codigo=HEAP')).body.prateleira, null);
+    const { rows: [{ antes }] } = await pool.query('SELECT s.slot_code AS antes FROM inventory_units u JOIN warehouse_slots s ON s.id = u.current_slot_id WHERE u.lpn = $1', [etiquetas[1]]);
+    const nova = (await get(`/collector/sugestao/${etiquetas[1]}`)).body.sugestao;
+    assert.equal((await post('/collector/transferencia', { lpn: etiquetas[1], origem: antes, destino: nova.endereco, semBipe: true })).body.resultado, 'ALLOW');
+    const { rows: [{ details }] } = await pool.query("SELECT details FROM audit_logs WHERE entity_id = $1 AND action = 'TRANSFERIDA'", [etiquetas[1]]);
+    assert.match(details.posicao, /sem bipe/);
   });
 
   test('não achei sai no relatório, com o motivo, e conta como encontrada quando a carga é movida', async () => {

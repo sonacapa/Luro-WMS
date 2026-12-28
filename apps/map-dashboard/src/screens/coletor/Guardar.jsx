@@ -1,4 +1,5 @@
-// Armazenar e Transferir: bipa a etiqueta, o sistema diz a posição mais perto do mesmo lote e a pessoa bipa a posição ao guardar.
+// Armazenar e Transferir: bipa a etiqueta e o sistema diz a posição mais perto do mesmo lote.
+// Em Armazenar a pessoa bipa a posição ao guardar. Em Transferir basta confirmar a sugestão; bipar uma posição também vale.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { buscarColetor, consultarPosicao, enderecarLpn, resumoColetor, semPosicao, sugestaoParaEtiqueta, transferirLpn } from '../../api/coletor.js';
 import { Folha } from '../../components/Dialogo.jsx';
@@ -67,6 +68,7 @@ export function VisaoGuardar({ tipo, token, bloqueado, onErro, onTitulo, inicial
   const [recusadas, setRecusadas] = useState([]);
   const [aviso, setAviso] = useState(null);
   const [feito, setFeito] = useState(null);
+  const [confirmando, setConfirmando] = useState(false);
   const gravar = useGravar();
   const pedido = useRef(0);
 
@@ -104,10 +106,10 @@ export function VisaoGuardar({ tipo, token, bloqueado, onErro, onTitulo, inicial
     pedirSugestao(achada.lpn, []);
     window.scrollTo(0, 0);
   }
-  async function guardar(destino, confirmado) {
-    const r = await gravar([carga.lpn, destino, confirmado], (chave) => (armazenar
+  async function guardar(destino, confirmado, semBipe = false) {
+    const r = await gravar([carga.lpn, destino, confirmado, semBipe], (chave) => (armazenar
       ? enderecarLpn(token, { lpn: carga.lpn, destino }, chave, confirmado)
-      : transferirLpn(token, { lpn: carga.lpn, origem: carga.endereco, destino }, chave, confirmado))); // A origem é a que o sistema mostrou: se alguém moveu a carga antes, o servidor nega.
+      : transferirLpn(token, { lpn: carga.lpn, origem: carga.endereco, destino, semBipe }, chave, confirmado))); // A origem é a que o sistema mostrou: se alguém moveu a carga antes, o servidor nega.
     if (r.resultado === 'ALLOW') {
       sinal(true);
       const { itens: [depois] } = await buscarColetor(token, carga.lpn).catch(() => ({ itens: [] }));
@@ -118,7 +120,7 @@ export function VisaoGuardar({ tipo, token, bloqueado, onErro, onTitulo, inicial
     }
     if (r.resultado === 'CONFIRMAR') {
       sinal(false);
-      setAviso({ ...r, posicao: destino });
+      setAviso({ ...r, posicao: destino, semBipe });
       // Alguém guardou antes na posição sugerida: o sistema já procura outra.
       if (destino === sugestao?.endereco || destino === sugestao?.lugar) pedirSugestao(carga.lpn, recusadas);
       return;
@@ -138,6 +140,12 @@ export function VisaoGuardar({ tipo, token, bloqueado, onErro, onTitulo, inicial
   const abriu = useRef(false);
   useEffect(() => { if (inicial && !abriu.current) { abriu.current = true; aoLer(inicial); } }, [inicial]);
 
+  async function confirmarSugestao() {
+    if (confirmando) return;
+    setConfirmando(true);
+    try { await guardar(sugestao.endereco, undefined, true); } catch (error) { negar(mensagemDe(error)); } finally { setConfirmando(false); }
+  }
+
   const parado = bloqueado || Boolean(aviso);
   if (!carga) {
     return (
@@ -156,7 +164,12 @@ export function VisaoGuardar({ tipo, token, bloqueado, onErro, onTitulo, inicial
   }
   const outra = () => { const fora = [...recusadas, sugestao.endereco]; setRecusadas(fora); pedirSugestao(carga.lpn, fora); };
   return (
-    <Tela key="posicao" nome="Onde guardar" duas rodape={<Leitura rotulo="Bipe ao guardar" bloqueado={parado} aoLer={aoLer} />}>
+    <Tela key="posicao" nome="Onde guardar" duas rodape={armazenar ? <Leitura rotulo="Bipe ao guardar" bloqueado={parado} aoLer={aoLer} /> : (
+      <>
+        <Leitura rotulo={sugestao === null ? 'Bipe a posição' : 'Ou bipe outra posição'} bloqueado={parado} aoLer={aoLer} />
+        {sugestao !== null && <div className="cl-dois"><button type="button" className="cl-botao cl-botao--claro" disabled={!sugestao || confirmando} onClick={outra}>Sugerir outra</button><button type="button" className="cl-botao" disabled={!sugestao || confirmando || parado} onClick={confirmarSugestao}>{confirmando ? 'Gravando…' : 'Confirmar'}</button></div>}
+      </>
+    )}>
       <div className="cl-coluna">
         {!armazenar && <p className="cl-saide"><span className="cl-s">Sai de</span> <b>{lugarEmLinha(carga.lugar ?? carga.endereco)}</b></p>}
         {sugestao === undefined && <Aguarde>Procurando a posição mais perto do lote…</Aguarde>}
@@ -164,9 +177,9 @@ export function VisaoGuardar({ tipo, token, bloqueado, onErro, onTitulo, inicial
         {sugestao && <Endereco acima={armazenar ? null : 'Leve para'} lugar={sugestao.lugar} codigo={sugestao.endereco} nota={porQue(sugestao, armazenar)} />}
       </div>
       {sugestao && <Prateleira token={token} codigo={sugestao.endereco} lote={carga.lote} />}
-      {sugestao && <button type="button" className="cl-cartao cl-acao" onClick={outra}><b>Sugerir outra posição</b><Traco nome="outra" /></button>}
+      {armazenar && sugestao && <button type="button" className="cl-cartao cl-acao" onClick={outra}><b>Sugerir outra posição</b><Traco nome="outra" /></button>}
       {aviso && <PosicaoComCarga aviso={aviso} carga={carga} sugestao={sugestao} onSugerida={() => setAviso(null)}
-        onGuardar={() => { const { posicao, etiquetas } = aviso; setAviso(null); guardar(posicao, etiquetas).catch((error) => negar(mensagemDe(error))); }} />}
+        onGuardar={() => { const { posicao, etiquetas, semBipe } = aviso; setAviso(null); guardar(posicao, etiquetas, semBipe).catch((error) => negar(mensagemDe(error))); }} />}
     </Tela>
   );
 }

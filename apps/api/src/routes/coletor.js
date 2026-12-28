@@ -148,9 +148,9 @@ export function coletorRouter() {
 
   router.post('/collector/transferencia', ...proteger, async (req, res) => {
     const chave = chaveDeIdempotencia(req);
-    const { lpn, origem, destino, confirmado } = req.body ?? {};
+    const { lpn, origem, destino, confirmado, semBipe } = req.body ?? {};
     res.json(await transferencia({
-      lpn: texto(lpn).toUpperCase(), origem: texto(origem).toUpperCase(), destino: texto(destino).toUpperCase(), confirmado,
+      lpn: texto(lpn).toUpperCase(), origem: texto(origem).toUpperCase(), destino: texto(destino).toUpperCase(), confirmado, semBipe: semBipe === true,
     }, atorDe(req), chave, dispositivoDe(req)));
   });
 

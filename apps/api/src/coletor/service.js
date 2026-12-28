@@ -185,9 +185,10 @@ export function enderecamento({ lpn, destino, confirmado }, ator, chave, disposi
 }
 
 // Transferência: a unidade sai da origem bipada e vai para uma posição vazia.
-export function transferencia({ lpn, origem, destino, confirmado }, ator, chave, dispositivo) {
+// `semBipe`: a pessoa confirmou a posição sugerida na tela, sem ler a etiqueta da prateleira. Fica no registro de ações.
+export function transferencia({ lpn, origem, destino, confirmado, semBipe = false }, ator, chave, dispositivo) {
   return moverUnidade('TRANSFERENCIA', {
-    lpn: normalizar(lpn), origem: normalizar(origem), destino: normalizar(destino), confirmado,
+    lpn: normalizar(lpn), origem: normalizar(origem), destino: normalizar(destino), confirmado, semBipe,
   }, ator, chave, dispositivo, { origemObrigatoria: true, movimento: 'TRANSFERENCIA' });
 }
 
@@ -213,7 +214,7 @@ async function moverUnidade(operacao, entrada, ator, chave, dispositivo, { orige
          VALUES ($1, $2, $3, $4, $5, $6, $7)`,
         [resultado.unidadeId, resultado.origemId, resultado.destinoId, movimento, chave, ator.login, dispositivo],
       );
-      await auditar(client, 'inventory_units', entrada.lpn, movimento === 'PUTAWAY' ? 'ENDERECADA' : 'TRANSFERIDA', ator, dispositivo, { destino: entrada.destino });
+      await auditar(client, 'inventory_units', entrada.lpn, movimento === 'PUTAWAY' ? 'ENDERECADA' : 'TRANSFERIDA', ator, dispositivo, { destino: entrada.destino, ...(entrada.semBipe ? { posicao: 'confirmada na tela, sem bipe' } : {}) });
       await registrarPosicaoDividida(client, { lpn: entrada.lpn, ...resultado.divisao }, ator, dispositivo);
     }
     const { unidadeId, origemId, destinoId, divisao, ...publico } = resultado;

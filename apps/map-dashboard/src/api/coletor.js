@@ -37,8 +37,8 @@ export const buscarColetor = (token, termo) =>
   request(`/collector/busca?q=${encodeURIComponent(termo)}`, { token });
 
 export const enderecarLpn = (token, { lpn, destino }, chave, confirmado) => escrita(token, '/collector/enderecamento', { lpn, destino, confirmado }, chave);
-export const transferirLpn = (token, { lpn, origem, destino }, chave, confirmado) =>
-  escrita(token, '/collector/transferencia', { lpn, origem, destino, confirmado }, chave);
+export const transferirLpn = (token, { lpn, origem, destino, semBipe }, chave, confirmado) =>
+  escrita(token, '/collector/transferencia', { lpn, origem, destino, confirmado, semBipe }, chave);
 export const consultarTroca = (token, etiqueta) => request(`/collector/troca-etiqueta/${encodeURIComponent(etiqueta)}`, { token });
 export const trocarEtiqueta = (token, dados) => escrita(token, '/collector/troca-etiqueta', dados);
 export const listaDeSeparacao = (token) => request('/collector/separacao', { token });
