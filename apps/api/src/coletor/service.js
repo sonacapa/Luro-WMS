@@ -177,15 +177,15 @@ export async function consultarPosicao(codigo) {
   return rows[0] ? { existe: rows[0].ativa, ...rows[0] } : { existe: false };
 }
 // Endereçamento: unidade sem posição vai para uma posição vazia. A regra do alfandegado fica no banco (R-03).
-export function enderecamento({ lpn, destino, confirmado }, ator, chave, dispositivo) {
-  return moverUnidade('ENDERECAMENTO', { lpn: normalizar(lpn), destino: normalizar(destino), confirmado }, ator, chave, dispositivo, {
+// `semBipe`: a pessoa confirmou a posição sugerida na tela, sem ler a etiqueta da prateleira. Fica no registro de ações.
+export function enderecamento({ lpn, destino, confirmado, semBipe = false }, ator, chave, dispositivo) {
+  return moverUnidade('ENDERECAMENTO', { lpn: normalizar(lpn), destino: normalizar(destino), confirmado, semBipe }, ator, chave, dispositivo, {
     origemObrigatoria: false,
     movimento: 'PUTAWAY',
   });
 }
 
 // Transferência: a unidade sai da origem bipada e vai para uma posição vazia.
-// `semBipe`: a pessoa confirmou a posição sugerida na tela, sem ler a etiqueta da prateleira. Fica no registro de ações.
 export function transferencia({ lpn, origem, destino, confirmado, semBipe = false }, ator, chave, dispositivo) {
   return moverUnidade('TRANSFERENCIA', {
     lpn: normalizar(lpn), origem: normalizar(origem), destino: normalizar(destino), confirmado, semBipe,

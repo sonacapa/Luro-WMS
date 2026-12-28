@@ -1,6 +1,6 @@
 // Separar: escolhe o veículo e segue o caminho, um endereço por vez. Etiqueta de outro veículo é recusada na hora.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { buscarColetor, consultarPosicao, listaDeSeparacao, registrarNaoAchei, separarEtiqueta, sugestoesSeparacao } from '../../api/coletor.js';
+import { buscarColetor, listaDeSeparacao, registrarNaoAchei, separarEtiqueta, sugestoesSeparacao } from '../../api/coletor.js';
 import { Folha, confirmar } from '../../components/Dialogo.jsx';
 import { recusaDaCarga } from '../../utils/carga.js';
 import { lugarEmLinha } from '../../utils/mapa.js';
@@ -12,6 +12,7 @@ import { EscolherVeiculo, agruparPorVeiculo, livresDe } from './ListaSeparar.jsx
 import { Endereco, Etiqueta, Feito, Leitura, Prateleira, Tela, Traco, contarCarga, mensagemDe, useGravar } from './Pecas.jsx';
 
 const MAX_DEPOIS = 4;
+const AREA = 'HEAP'; // Tudo o que é separado vai para cá.
 const onde = (e) => e.lugar ?? e.endereco;
 
 function NaoAchei({ etiqueta, onFechar, onAnotar, onAvaria, onDepois }) {
@@ -35,16 +36,17 @@ export function OutroVeiculo({ etiqueta, saida, placa, onFechar }) {
 
 export function VisaoSeparar({ token, bloqueado, onErro, onTitulo, onAvaria }) {
   const [itens, setItens] = useState(null);
-  const [areas, setAreas] = useState([]);
+  const [area, setArea] = useState(null);
   const [aberto, setAberto] = useState(null); // Guarda o veículo inteiro: quando a última etiqueta sai, ele some da lista.
   const [adiadas, setAdiadas] = useState([]);
-  const [naMao, setNaMao] = useState(null); // Etiqueta bipada que espera a área, quando há mais de uma.
+  const [naMao, setNaMao] = useState(null); // Etiqueta bipada, a caminho da área de separação.
+  const [gravando, setGravando] = useState(false);
   const [termo, setTermo] = useState(null);
   const [folha, setFolha] = useState(null);
   const [feito, setFeito] = useState('');
   const gravar = useGravar();
   const carregar = useCallback(() => listaDeSeparacao(token).then(setItens).catch(() => setItens((atual) => atual ?? [])), [token]);
-  useEffect(() => { carregar(); sugestoesSeparacao(token).then((r) => setAreas(r.enderecos)).catch(() => {}); }, [carregar, token]);
+  useEffect(() => { carregar(); sugestoesSeparacao(token).then((r) => setArea(r.enderecos.includes(AREA) ? AREA : r.enderecos[0] ?? null)).catch(() => {}); }, [carregar, token]);
   const veiculos = useMemo(() => agruparPorVeiculo(itens ?? []), [itens]);
   const naLista = veiculos.find((v) => v.agendamento === aberto?.agendamento);
   const veiculo = aberto && (naLista ?? { ...aberto, etiquetas: [], separadas: aberto.total });
@@ -68,7 +70,7 @@ export function VisaoSeparar({ token, bloqueado, onErro, onTitulo, onAvaria }) {
     if (r.resultado !== 'ALLOW') { if (r.campo !== 'destino') setNaMao(null); negar(r.mensagem); return; }
     sinal(true);
     setNaMao(null);
-    setFeito(`${etiqueta} separada. Leve para a área de separação`);
+    setFeito(`${etiqueta} separada na ${destino}`);
     await carregar();
     window.scrollTo(0, 0);
   }
@@ -79,14 +81,17 @@ export function VisaoSeparar({ token, bloqueado, onErro, onTitulo, onAvaria }) {
     if (carga.saida?.agendamento !== veiculo.agendamento) { sinal(false); setFolha({ tipo: 'outro', etiqueta: valor, saida: carga.saida }); return; }
     const motivo = recusaDaCarga('SEPARAR', carga);
     if (motivo) { negar(motivo); return; }
-    if (areas.length === 1) await separar(valor, areas[0]); else { sinal(true); setNaMao(valor); }
+    if (!area) { negar('A área de separação (HEAP) não está no layout. Avise a coordenação.'); return; }
+    sinal(true);
+    setNaMao({ etiqueta: valor, carga: contarCarga(carga) });
+    window.scrollTo(0, 0);
   }
-  async function lerArea(valor) {
-    const p = await consultarPosicao(token, valor);
-    if (!p.existe || p.tipo !== 'SEPARACAO') { negar(p.existe ? 'Esta posição não é da área de separação.' : `Posição ${valor} não existe.`); return; }
-    await separar(naMao, valor);
+  async function confirmarHeap() {
+    if (gravando) return;
+    setGravando(true);
+    try { await separar(naMao.etiqueta, area); } catch (error) { negar(mensagemDe(error)); } finally { setGravando(false); }
   }
-  const aoLer = async (valor) => { setFeito(''); try { await (naMao ? lerArea(valor) : lerEtiqueta(valor)); } catch (error) { negar(mensagemDe(error)); } };
+  const aoLer = async (valor) => { setFeito(''); try { await lerEtiqueta(valor); } catch (error) { negar(mensagemDe(error)); } };
 
   if (!veiculo) return <EscolherVeiculo veiculos={itens === null ? null : veiculos} onEscolher={(codigo) => setAberto(veiculos.find((v) => v.agendamento === codigo))} />;
   if (termo) return <section className="col-conteudo"><TermoAvaria token={token} codigo={veiculo.agendamento} lote={termo} onVoltar={() => setTermo(null)} onErro={onErro} /></section>;
@@ -95,9 +100,9 @@ export function VisaoSeparar({ token, bloqueado, onErro, onTitulo, onAvaria }) {
   const parado = bloqueado || Boolean(folha);
   if (naMao) {
     return (
-      <Tela nome="Área de separação" rodape={<Leitura key="area" rotulo="Bipe a área" bloqueado={parado} aoLer={aoLer} />}>
-        <div className="cl-endereco"><p className="cl-s">{naMao}</p><div><h2>Leve para a separação</h2></div><p className="cl-s">Bipe a área onde deixar, ou toque nela.</p></div>
-        <ul className="cl-cartao cl-lista">{areas.map((a) => <li key={a}><button type="button" onClick={() => aoLer(a)}><b>{a}</b><Traco nome="seta" /></button></li>)}</ul>
+      <Tela nome="Levar para a separação" rodape={<button type="button" className="cl-botao" disabled={gravando || parado} onClick={confirmarHeap}>{gravando ? 'Gravando…' : 'Confirmar'}</button>}>
+        <div className="cl-endereco"><p className="cl-s">Leve para</p><div><h2>{area}</h2><strong>Área de separação</strong></div><p className="cl-s">Confirme quando a carga estiver lá.</p></div>
+        <Etiqueta codigo={naMao.etiqueta} carga={naMao.carga} />
       </Tela>
     );
   }

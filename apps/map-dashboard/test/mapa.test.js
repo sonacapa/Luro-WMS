@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { lugarEmLinha, mesmoLote, soEstas, montarCorredores, nomeDaRua, procurar, resumoDoMapa, situacaoDaColuna, situacaoDe, slotDaColuna } from '../src/utils/mapa.js';
+import { lugarEmLinha, mesmoLote, soEstas, montarCorredores, nomeDaRua, procurar, inicioDoGrupo, resumoDoMapa, resumoDoPlano, situacaoDaColuna, situacaoDe, slotDaColuna } from '../src/utils/mapa.js';
 
 const slot = (rua, rack, nivel, posicao, extra = {}) => ({ zona: 'Z', rua, rack, nivel, posicao, endereco: `${rua}-${rack}-N0${nivel}-P0${posicao}`, codigoCurto: `${rack}-0${posicao}0${nivel}`, lpn: null, regime: null, agendamento: null, bloqueada: false, lote: null, placa: null, ...extra });
 const DADOS = [
@@ -51,4 +51,15 @@ test('só o lote: as outras posições ficam vazias no desenho, sem mexer nas or
   assert.equal(situacaoDe(dois), 'livre');
   assert.equal(dois.foraDoLote, true);
   assert.equal(c[0].lados[0].celulas.get('b').lpn, 'L2');
+});
+
+test('plano do lote em poucas palavras, por quadra, e quantas ficaram sem lugar', () => {
+  assert.deepEqual(resumoDoPlano(['CORREDOR02-D-N01-P61', 'CORREDOR02-D-N03-P59', 'CORREDOR02-D-N02-P100']), { quadras: ['Corredor 02, D, P59 a P100, níveis 1 a 3'], semLugar: 0 });
+  assert.deepEqual(resumoDoPlano(['RUA1-A-N01-P01', 'RUA1-B-N01-P01'], 3), { quadras: ['Rua 1, A, P01, nível 1', 'Rua 1, B, P01, nível 1'], semLugar: 1 });
+});
+
+test('o desenho da prateleira começa onde o grupo do lote começa', () => {
+  assert.equal(inicioDoGrupo('C2-D-N01-P13', ['C2-D-N03-P12', 'C2-D-N02-P13', 'C2-C-N01-P11']), 12);
+  assert.equal(inicioDoGrupo('C2-D-N01-P13', ['C2-D-N03-P40']), null);
+  assert.equal(inicioDoGrupo('HEAP', []), null);
 });

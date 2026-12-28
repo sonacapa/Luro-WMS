@@ -39,6 +39,31 @@ export function lugarEmPalavras(endereco) {
 }
 export const lugarEmLinha = (endereco) => lugarEmPalavras(endereco).filter(Boolean).join(', ');
 
+// Onde começar o desenho da prateleira para caberem as posições reservadas ao lado desta, na mesma quadra.
+export function inicioDoGrupo(lugar, reservadas, largura = 4) {
+  const partes = (l) => /^(.+)-N[0-9]+-P0*([0-9]+)$/.exec(l ?? '');
+  const aqui = partes(lugar);
+  if (!aqui) return null;
+  const p = Number(aqui[2]);
+  const perto = reservadas.map(partes).filter((m) => m && m[1] === aqui[1]).map((m) => Number(m[2])).filter((n) => Math.abs(n - p) < largura);
+  return perto.length > 0 ? Math.min(p, ...perto) : null;
+}
+
+// Um grupo de posições em poucas palavras: "Corredor 02, D, P59 a P62, níveis 1 a 3". Uma frase por quadra. `total`: quantas eram esperadas.
+export function resumoDoPlano(lugares, total = lugares.length) {
+  const quadras = new Map();
+  for (const l of lugares) {
+    const m = /^(.+)-([^-]+)-N0*([0-9]+)-P0*([0-9]+)$/.exec(l);
+    if (!m) continue;
+    const nome = `${nomeDaRua(m[1])}, ${m[2]}`;
+    if (!quadras.has(nome)) quadras.set(nome, { niveis: [], posicoes: [] });
+    quadras.get(nome).niveis.push(Number(m[3])); quadras.get(nome).posicoes.push(Number(m[4]));
+  }
+  const faixa = (n, um, varios, f = String) => { const [a, b] = [Math.min(...n), Math.max(...n)]; return a === b ? `${um}${f(a)}` : `${varios}${f(a)} a ${f(b)}`; };
+  const p2 = (n) => `P${String(n).padStart(2, '0')}`;
+  return { quadras: [...quadras].map(([nome, q]) => `${nome}, ${faixa(q.posicoes, '', '', p2)}, ${faixa(q.niveis, 'nível ', 'níveis ')}`), semLugar: Math.max(0, total - lugares.length) };
+}
+
 // Corredores, com os lados e, em cada lado, as posições em [nível][posição]. Índices começam em 1.
 // `nomes`: como cada corredor foi escrito no layout, porque o código não tem espaço nem acento.
 export function montarCorredores(slots, nomes = {}) {

@@ -91,14 +91,15 @@ export function Endereco({ acima, lugar, codigo, nota }) {
 }
 
 // A prateleira em volta da posição. O desenho é uma ajuda: se não carregar, o endereço em letra grande já basta.
-export function Prateleira({ token, codigo, lote }) {
+// `reservadas`: onde vão ficar as outras etiquetas do lote que ainda esperam.
+export function Prateleira({ token, codigo, lote, desde, reservadas = [] }) {
   const [dados, setDados] = useState(undefined);
   useEffect(() => {
     let ativo = true;
     if (!codigo) { setDados(null); return undefined; }
-    prateleiraDaPosicao(token, codigo, lote).then((r) => ativo && setDados(r)).catch(() => ativo && setDados(null));
+    prateleiraDaPosicao(token, codigo, lote, desde).then((r) => ativo && setDados(r)).catch(() => ativo && setDados(null));
     return () => { ativo = false; };
-  }, [token, codigo, lote]);
+  }, [token, codigo, lote, desde]);
   if (dados === null) return null;
   if (!dados) return <div className="cl-cartao cl-prat cl-prat--espera" aria-hidden="true" />;
   const niveis = [...new Set(dados.celulas.map((c) => c.nivel))];
@@ -106,6 +107,8 @@ export function Prateleira({ token, codigo, lote }) {
   const celula = (n, p) => dados.celulas.find((c) => c.nivel === n && c.posicao === p);
   const p2 = (n) => `P${String(n).padStart(2, '0')}`;
   const doLote = dados.celulas.filter((c) => c.mesmoLote && !(c.nivel === dados.nivel && c.posicao === dados.posicao)).length;
+  const vai = (c) => reservadas.includes(c.lugar);
+  const temReserva = dados.celulas.some(vai);
   return (
     <section className="cl-cartao cl-prat" role="img" aria-label={`Prateleira ${dados.quadra} vista de frente: nível ${dados.nivel}, posição ${p2(dados.posicao)}.${doLote ? ` ${doLote} do mesmo lote por perto.` : ''}`}>
       {dados.quadras.length > 1 && dados.quadras.length <= 8 && <div className="cl-prat__quadras">{dados.quadras.map((q) => <span key={q} className={q === dados.quadra ? 'cl-aqui' : ''}>{q}</span>)}</div>}
@@ -115,13 +118,13 @@ export function Prateleira({ token, codigo, lote }) {
           ...colunas.map((p) => {
             const c = celula(n, p);
             const aqui = n === dados.nivel && p === dados.posicao;
-            return <i key={`${n}-${p}`} className={!c ? 'cl-vao' : aqui ? 'cl-vaga cl-vaga--aqui' : c.mesmoLote ? 'cl-vaga cl-vaga--lote' : c.ocupada ? 'cl-vaga cl-vaga--cheia' : 'cl-vaga'}>{aqui && p2(p)}</i>;
+            return <i key={`${n}-${p}`} className={!c ? 'cl-vao' : aqui ? 'cl-vaga cl-vaga--aqui' : c.mesmoLote ? 'cl-vaga cl-vaga--lote' : vai(c) ? 'cl-vaga cl-vaga--vai' : c.ocupada ? 'cl-vaga cl-vaga--cheia' : 'cl-vaga'}>{aqui && p2(p)}</i>;
           }),
           <hr key={`h${n}`} />,
         ])}
         <span />{colunas.map((p) => <small key={p}>{p2(p)}</small>)}
       </div>
-      {doLote > 0 && <p className="cl-prat__legenda"><i />Mesmo lote</p>}
+      {(doLote > 0 || temReserva) && <p className="cl-prat__legenda">{doLote > 0 && <span><i className="cl-vaga--lote" />{temReserva ? 'Lote já guardado' : 'Mesmo lote'}</span>}{temReserva && <span><i className="cl-vaga--vai" />Próximas do lote</span>}</p>}
     </section>
   );
 }

@@ -95,7 +95,7 @@ export function coletorRouter() {
   });
 
   router.get('/collector/prateleira', ...proteger, async (req, res) => {
-    res.json({ prateleira: await prateleiraDaPosicao(texto(req.query.codigo).toUpperCase(), texto(req.query.lote).toUpperCase() || null) });
+    res.json({ prateleira: await prateleiraDaPosicao(texto(req.query.codigo).toUpperCase(), texto(req.query.lote).toUpperCase() || null, Number.parseInt(texto(req.query.desde), 10)) });
   });
 
   router.get('/collector/quadras', ...proteger, async (req, res) => {
@@ -142,8 +142,8 @@ export function coletorRouter() {
 
   router.post('/collector/enderecamento', ...proteger, async (req, res) => {
     const chave = chaveDeIdempotencia(req);
-    const { lpn, destino, confirmado } = req.body ?? {};
-    res.json(await enderecamento({ lpn: texto(lpn).toUpperCase(), destino: texto(destino).toUpperCase(), confirmado }, atorDe(req), chave, dispositivoDe(req)));
+    const { lpn, destino, confirmado, semBipe } = req.body ?? {};
+    res.json(await enderecamento({ lpn: texto(lpn).toUpperCase(), destino: texto(destino).toUpperCase(), confirmado, semBipe: semBipe === true }, atorDe(req), chave, dispositivoDe(req)));
   });
 
   router.post('/collector/transferencia', ...proteger, async (req, res) => {

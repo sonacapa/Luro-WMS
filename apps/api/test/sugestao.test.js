@@ -1,7 +1,9 @@
 // Sugestão de posição: o lote fica junto, nunca em cima de carga, e dois coletores não recebem o mesmo lugar.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { distancia, escolher, planejar } from '../src/coletor/sugestao.js';
+import { distancia, escolher as escolherTudo, planejar } from '../src/coletor/sugestao.js';
+
+const escolher = (x) => escolherTudo(x).lugar;
 
 // Duas ruas com dois lados, `posicoes` vãos e 4 níveis.
 function armazem(posicoes = 20) {
@@ -21,6 +23,19 @@ describe('sugestão de posição', () => {
     assert.equal(new Set(plano.values()).size, 10);
     assert.equal(new Set([...plano.values()].map((s) => s.rua)).size, 1);
     assert.ok(espalhamento([...plano.values()]) <= 12, String(espalhamento([...plano.values()])));
+  });
+
+  test('com vagas espalhadas, o lote vai para onde há um conjunto de vagas juntas', () => {
+    const todas = armazem(40);
+    const juntas = todas.filter((s) => s.rack === 'RUA2B' && s.metro >= 54 && s.metro < 64);
+    const soltas = todas.filter((s, i) => i % 9 === 0 && !juntas.includes(s));
+    const plano = planejar({ livres: [...soltas, ...juntas], esperando: lote('L1', 10), guardadas: new Map() });
+    assert.ok([...plano.values()].every((s) => juntas.includes(s)));
+  });
+
+  test('lote maior que qualquer quadra ainda recebe lugar para todas as etiquetas', () => {
+    const plano = planejar({ livres: armazem(3), esperando: lote('L1', 30), guardadas: new Map() });
+    assert.equal(new Set(plano.values()).size, 30);
   });
 
   test('lote novo procura um trecho onde cabe inteiro, e não a primeira vaga solta', () => {

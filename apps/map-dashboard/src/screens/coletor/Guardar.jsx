@@ -1,10 +1,10 @@
 // Armazenar e Transferir: bipa a etiqueta e o sistema diz a posição mais perto do mesmo lote.
-// Em Armazenar a pessoa bipa a posição ao guardar. Em Transferir basta confirmar a sugestão; bipar uma posição também vale.
+// Basta confirmar a sugestão ou pedir outra. Bipar uma posição também vale. Em Armazenar, o lote inteiro aparece: quantas etiquetas e onde elas vão ficar.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { buscarColetor, consultarPosicao, enderecarLpn, resumoColetor, semPosicao, sugestaoParaEtiqueta, transferirLpn } from '../../api/coletor.js';
 import { Folha } from '../../components/Dialogo.jsx';
 import { pareceEtiqueta, recusaDaCarga } from '../../utils/carga.js';
-import { lugarEmLinha } from '../../utils/mapa.js';
+import { inicioDoGrupo, lugarEmLinha, resumoDoPlano } from '../../utils/mapa.js';
 import { sinal } from '../../utils/sinal.js';
 import { useVoltar } from '../../utils/voltar.js';
 import { Aguarde, Endereco, Feito, Leitura, Prateleira, Tela, Traco, contarCarga, mensagemDe, useGravar } from './Pecas.jsx';
@@ -21,7 +21,21 @@ function porQue(s, armazenar) {
   if (s.pertoDoLote) return 'Na mesma quadra das outras do lote';
   if (s.mesmaRua) return 'Na mesma rua das outras do lote';
   if (outras > 0) return 'A livre mais perto do lote';
-  return armazenar && faltam > 1 ? `Aqui o lote de ${faltam} fica junto` : livre;
+  return armazenar && faltam > 1 ? 'Primeira posição do lote' : livre;
+}
+
+// O lote inteiro: quantas etiquetas, quantas posições e entre quais elas ficam.
+function PlanoDoLote({ sugestao }) {
+  const { codigo, guardadas: ja, faltam, reservadas } = sugestao.lote;
+  if (ja + faltam < 2) return null;
+  const { quadras, semLugar } = resumoDoPlano([sugestao.lugar, ...reservadas], faltam);
+  return (
+    <section className="cl-cartao cl-plano">
+      <div><b>Lote {codigo}</b><span className="cl-s">{ja} de {ja + faltam} guardadas</span></div>
+      <p className="cl-m">{plural(faltam, 'etiqueta vai ocupar', 'etiquetas vão ocupar')} {plural(faltam - semLugar, 'posição', 'posições')}: {quadras.join(' e ')}</p>
+      {semLugar > 0 && <p className="cl-atencao">Falta posição livre para {plural(semLugar, 'etiqueta', 'etiquetas')} deste lote.</p>}
+    </section>
+  );
 }
 
 const guardadas = (e) => (e.totalDoLote > 1 ? `, ${e.guardadas} de ${e.totalDoLote} guardadas` : '');
@@ -109,7 +123,7 @@ export function VisaoGuardar({ tipo, token, bloqueado, onErro, onTitulo, inicial
   }
   async function guardar(destino, confirmado, semBipe = false) {
     const r = await gravar([carga.lpn, destino, confirmado, semBipe], (chave) => (armazenar
-      ? enderecarLpn(token, { lpn: carga.lpn, destino }, chave, confirmado)
+      ? enderecarLpn(token, { lpn: carga.lpn, destino, semBipe }, chave, confirmado)
       : transferirLpn(token, { lpn: carga.lpn, origem: carga.endereco, destino, semBipe }, chave, confirmado))); // A origem é a que o sistema mostrou: se alguém moveu a carga antes, o servidor nega.
     if (r.resultado === 'ALLOW') {
       sinal(true);
@@ -165,7 +179,7 @@ export function VisaoGuardar({ tipo, token, bloqueado, onErro, onTitulo, inicial
   }
   const outra = () => { const fora = [...recusadas, sugestao.endereco]; setRecusadas(fora); pedirSugestao(carga.lpn, fora); };
   return (
-    <Tela key="posicao" nome="Onde guardar" duas rodape={armazenar ? <Leitura rotulo="Bipe ao guardar" bloqueado={parado} aoLer={aoLer} /> : (
+    <Tela key="posicao" nome="Onde guardar" duas rodape={(
       <>
         <Leitura rotulo={sugestao === null ? 'Bipe a posição' : 'Ou bipe outra posição'} bloqueado={parado} aoLer={aoLer} />
         {sugestao !== null && <div className="cl-dois"><button type="button" className="cl-botao cl-botao--claro" disabled={!sugestao || confirmando} onClick={outra}>Sugerir outra</button><button type="button" className="cl-botao" disabled={!sugestao || confirmando || parado} onClick={confirmarSugestao}>{confirmando ? 'Gravando…' : 'Confirmar'}</button></div>}
@@ -176,9 +190,9 @@ export function VisaoGuardar({ tipo, token, bloqueado, onErro, onTitulo, inicial
         {sugestao === undefined && <Aguarde>Procurando a posição mais perto do lote…</Aguarde>}
         {sugestao === null && <p className="cl-cartao cl-vazio">{recusadas.length > 0 ? 'Não há outra posição livre para esta carga.' : 'Não há posição livre para esta carga.'} Se você conhece uma, bipe a posição.</p>}
         {sugestao && <Endereco acima={armazenar ? null : 'Leve para'} lugar={sugestao.lugar} codigo={sugestao.endereco} nota={porQue(sugestao, armazenar)} />}
+        {armazenar && sugestao?.lote && <PlanoDoLote sugestao={sugestao} />}
       </div>
-      {sugestao && <Prateleira token={token} codigo={sugestao.endereco} lote={carga.lote} />}
-      {armazenar && sugestao && <button type="button" className="cl-cartao cl-acao" onClick={outra}><b>Sugerir outra posição</b><Traco nome="outra" /></button>}
+      {sugestao && <Prateleira token={token} codigo={sugestao.endereco} lote={carga.lote} reservadas={armazenar ? sugestao.lote?.reservadas : undefined} desde={armazenar ? inicioDoGrupo(sugestao.lugar, sugestao.lote?.reservadas ?? []) : undefined} />}
       {aviso && <PosicaoComCarga aviso={aviso} carga={carga} sugestao={sugestao} onSugerida={() => setAviso(null)}
         onGuardar={() => { const { posicao, etiquetas, semBipe } = aviso; setAviso(null); guardar(posicao, etiquetas, semBipe).catch((error) => negar(mensagemDe(error))); }} />}
     </Tela>

@@ -156,8 +156,14 @@
 .cl-vaga--cheia { border: 0; background: #f0eef6; }
 .cl-vaga--lote { border: 0; background: #b9aedb; }
 .cl-vaga--aqui { border: 1.5px solid var(--focus); background: var(--acao); color: var(--acao-texto); }
-.cl-prat__legenda { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0 20px 12px; color: var(--muted); font-size: var(--s); }
-.cl-prat__legenda i { width: 14px; height: 14px; border-radius: 4px; background: #b9aedb; }
+.cl-vaga--vai { border: 2px solid #a497cf; background: #fff; }
+.cl-prat__legenda { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0 20px 12px; color: var(--muted); font-size: var(--s); }
+.cl-prat__legenda span { display: flex; align-items: center; gap: 8px; }
+.cl-prat__legenda i { box-sizing: border-box; width: 14px; height: 14px; border-radius: 4px; }
+.cl-plano { padding: 13px 20px; }
+.cl-plano > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
+.cl-plano b { font-weight: 600; }
+.cl-plano p { margin-top: 4px; }
 .cl-prat--espera { min-height: 340px; }
 .cl-etiqueta { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 20px; }
 .cl-etiqueta b { display: block; margin-top: 2px; font-size: var(--n); font-weight: 600; }

@@ -25,8 +25,8 @@ export const semPosicao = (token) => request('/collector/sem-posicao', { token }
 // Onde guardar, perto do mesmo lote. `fora`: posições que a pessoa já recusou nesta carga.
 export const sugestaoParaEtiqueta = (token, lpn, fora = []) =>
   request(`/collector/sugestao/${encodeURIComponent(lpn)}${fora.length ? `?fora=${encodeURIComponent(fora.join(','))}` : ''}`, { token }).then((r) => r.sugestao);
-export const prateleiraDaPosicao = (token, codigo, lote) =>
-  request(`/collector/prateleira?codigo=${encodeURIComponent(codigo)}${lote ? `&lote=${encodeURIComponent(lote)}` : ''}`, { token }).then((r) => r.prateleira);
+export const prateleiraDaPosicao = (token, codigo, lote, desde) =>
+  request(`/collector/prateleira?codigo=${encodeURIComponent(codigo)}${lote ? `&lote=${encodeURIComponent(lote)}` : ''}${desde ? `&desde=${desde}` : ''}`, { token }).then((r) => r.prateleira);
 export const registrarNaoAchei = (token, lpn, motivo) => escrita(token, '/collector/nao-achei', { lpn, motivo });
 export const sugestoesSeparacao = (token) => request('/collector/sugestao?area=SEPARACAO', { token });
 // `confirmado`: quantas etiquetas a pessoa viu na posição antes de aceitar guardar mais uma.
@@ -36,7 +36,8 @@ export const consultarPosicao = (token, codigo) =>
 export const buscarColetor = (token, termo) =>
   request(`/collector/busca?q=${encodeURIComponent(termo)}`, { token });
 
-export const enderecarLpn = (token, { lpn, destino }, chave, confirmado) => escrita(token, '/collector/enderecamento', { lpn, destino, confirmado }, chave);
+export const enderecarLpn = (token, { lpn, destino, semBipe }, chave, confirmado) =>
+  escrita(token, '/collector/enderecamento', { lpn, destino, confirmado, semBipe }, chave);
 export const transferirLpn = (token, { lpn, origem, destino, semBipe }, chave, confirmado) =>
   escrita(token, '/collector/transferencia', { lpn, origem, destino, confirmado, semBipe }, chave);
 export const consultarTroca = (token, etiqueta) => request(`/collector/troca-etiqueta/${encodeURIComponent(etiqueta)}`, { token });
