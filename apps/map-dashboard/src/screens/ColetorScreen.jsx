@@ -1,13 +1,15 @@
 // Coletor: início só com cards e, em toda opção, Voltar no topo (o voltar do aparelho faz o mesmo).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Cabecalho } from '../components/Cabecalho.jsx';
-import { CartaoCentral } from '../components/Dialogo.jsx';
+import { Folha } from '../components/Dialogo.jsx';
 import { resumoColetor } from '../api/coletor.js';
 import { sinal } from '../utils/sinal.js';
-import { VisaoCarregar, VisaoLiberar } from './ColetorCarregamento.jsx';
+import { VisaoLiberar } from './ColetorCarregamento.jsx';
 import { VisaoAvaria } from './ColetorAvaria.jsx';
 import { VisaoTrocar } from './ColetorTrocar.jsx';
-import { VisaoMovimento, VisaoSeparar } from './coletor/Movimentos.jsx';
+import { VisaoCarregar } from './coletor/Carregar.jsx';
+import { VisaoGuardar } from './coletor/Guardar.jsx';
+import { VisaoSeparar } from './coletor/Separar.jsx';
 import { VisaoBuscar } from './coletor/VisaoBuscar.jsx';
 import { podeAbrir } from '../navegacao.js';
 import { useVoltar } from '../utils/voltar.js';
@@ -34,10 +36,10 @@ const GRUPOS = [
 ];
 const TITULOS = Object.fromEntries(GRUPOS.flatMap(([, cards]) => cards.map(([tela, titulo, apoio]) => [tela, [titulo, apoio]])));
 
-// Resultado no centro da tela. Fica até a pessoa confirmar.
+// Aviso que fica na tela até a pessoa confirmar.
 export function Resultado({ resultado, onFechar }) {
   if (!resultado) return null;
-  return <CartaoCentral tom={resultado.ok ? 'ok' : 'erro'} titulo={resultado.ok ? 'OK' : 'Negado'} texto={resultado.texto} onConfirmar={onFechar} />;
+  return <Folha tom={resultado.ok ? 'ok' : 'erro'} titulo={resultado.ok ? 'Feito' : 'Não deu certo'} texto={resultado.texto} onFechar={onFechar} botoes={[{ rotulo: 'Entendi', principal: true, onClick: onFechar }]} />;
 }
 
 function Menu({ token, anterior, veDesova, onEscolher }) {
@@ -74,23 +76,32 @@ export function ColetorScreen({ session, onAbrir }) {
   const [anterior, setAnterior] = useState(null);
   const [resultado, setResultado] = useState(null);
   const [cabecalho, setCabecalho] = useState(null);
-  const onTitulo = useCallback((titulo, subtitulo) => setCabecalho({ titulo, subtitulo }), []);
+  const [atalho, setAtalho] = useState(null); // Aberta a partir de outra tarefa, já com a etiqueta: voltar leva para onde a pessoa estava.
+  const onTitulo = useCallback((titulo, subtitulo, contagem) => setCabecalho({ titulo, subtitulo, contagem }), []);
   const { token, user } = session;
 
   function mostrar(r) { sinal(r.ok); setResultado(r); }
   const onErro = (texto) => mostrar({ ok: false, texto });
 
   // Primeiro nível do coletor: a opção aberta volta para os cards.
-  useVoltar(Boolean(tela), () => { setAnterior(tela); setTela(null); }, 0);
+  useVoltar(Boolean(tela), () => {
+    if (atalho?.de) { escolher(atalho.de); return; }
+    setAnterior(tela); setTela(null);
+  }, 0);
   useEffect(() => { window.scrollTo(0, 0); }, [tela]);
 
-  const escolher = (t) => { if (t === DESOVA) { onAbrir(DESOVA); return; } setCabecalho({ titulo: TITULOS[t][0], subtitulo: TITULOS[t][1] }); setTela(t); };
-  const comum = { onTitulo, token, bloqueado: Boolean(resultado), onErro, onResultado: mostrar };
+  function escolher(t, inicial = null, de = null) {
+    if (t === DESOVA) { onAbrir(DESOVA); return; }
+    setCabecalho({ titulo: TITULOS[t][0], subtitulo: TITULOS[t][1] });
+    setAtalho(inicial ? { inicial, de } : null);
+    setTela(t);
+  }
+  const comum = { onTitulo, token, bloqueado: Boolean(resultado), onErro, onResultado: mostrar, inicial: atalho?.inicial };
   const visoes = {
-    armazenar: () => <VisaoMovimento key="armazenar" tipo="armazenar" {...comum} />,
-    transferir: () => <VisaoMovimento key="transferir" tipo="transferir" {...comum} />,
-    separar: () => <VisaoSeparar {...comum} />,
-    buscar: () => <VisaoBuscar {...comum} podeTravar={['OPERADOR', 'COORDENADOR', 'ADMIN'].includes(user.role)} />,
+    armazenar: () => <VisaoGuardar key="armazenar" tipo="armazenar" {...comum} />,
+    transferir: () => <VisaoGuardar key="transferir" tipo="transferir" {...comum} />,
+    separar: () => <VisaoSeparar {...comum} onAvaria={(etiqueta) => escolher('avaria', etiqueta, 'separar')} />,
+    buscar: () => <VisaoBuscar {...comum} onIr={(t, etiqueta) => escolher(t, etiqueta, 'buscar')} />,
     liberar: () => <VisaoLiberar {...comum} />,
     carregar: () => <VisaoCarregar {...comum} />,
     avaria: () => <VisaoAvaria {...comum} />,
@@ -99,8 +110,8 @@ export function ColetorScreen({ session, onAbrir }) {
 
   return (
     <div className="col-app">
-      <Cabecalho operacao titulo={tela ? cabecalho.titulo : 'Tarefas'} subtitulo={tela ? cabecalho.subtitulo : user.fullName} />
-      {tela ? visoes[tela]() : <Menu token={token} anterior={anterior} veDesova={podeAbrir(user.role, DESOVA)} onEscolher={escolher} />}
+      <Cabecalho operacao leve titulo={tela ? cabecalho.titulo : 'Tarefas'} subtitulo={tela ? cabecalho.subtitulo : user.fullName} contagem={tela ? cabecalho.contagem : null} />
+      {tela ? visoes[tela]() : <Menu token={token} anterior={anterior} veDesova={podeAbrir(user.role, DESOVA)} onEscolher={(t) => escolher(t)} />}
       <Resultado resultado={resultado} onFechar={() => setResultado(null)} />
     </div>
   );

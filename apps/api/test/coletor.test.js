@@ -566,6 +566,45 @@ describe('lotes do agendamento (início do coletor)', () => {
   });
 });
 
+describe('lote junto e carga não encontrada', () => {
+  test('guardar seguindo a sugestão mantém o lote junto, e a sugestão nunca tem carga', async () => {
+    const etiquetas = Array.from({ length: 6 }, (_, i) => lpn(`J${i}`));
+    for (const e of etiquetas) await criarUnidade(e, { slot: null, status: 'DESOVA_PENDENTE', regime: 'IMPORTACAO' });
+    await pool.query('UPDATE inventory_units SET lote_codigo = $2 WHERE lpn = ANY($1)', [etiquetas, `LJ${RUN}`]);
+    const todas = await Promise.all(etiquetas.map((e) => get(`/collector/sugestao/${e}`)));
+    assert.equal(new Set(todas.map((r) => r.body.sugestao.lugar)).size, etiquetas.length, 'cada etiqueta tem a sua posição');
+    for (const [i, e] of etiquetas.entries()) {
+      const { sugestao } = (await get(`/collector/sugestao/${e}`)).body;
+      assert.equal(sugestao.lote.guardadas, i);
+      assert.equal(sugestao.lote.faltam, etiquetas.length - i);
+      const r = await post('/collector/enderecamento', { lpn: e, destino: sugestao.endereco });
+      assert.equal(r.body.resultado, 'ALLOW', r.body.mensagem);
+    }
+    const { rows } = await pool.query('SELECT COUNT(DISTINCT s.street_code)::int AS ruas, COUNT(DISTINCT s.id)::int AS posicoes FROM inventory_units u JOIN warehouse_slots s ON s.id = u.current_slot_id WHERE u.lpn = ANY($1)', [etiquetas]);
+    assert.deepEqual(rows[0], { ruas: 1, posicoes: etiquetas.length });
+    const mudar = (await get(`/collector/sugestao/${etiquetas[0]}`)).body.sugestao;
+    assert.equal(mudar.mesmaRua, true);
+    const outra = (await get(`/collector/sugestao/${etiquetas[0]}?fora=${mudar.endereco}`)).body.sugestao;
+    assert.notEqual(outra.endereco, mudar.endereco);
+    const { prateleira } = (await get(`/collector/prateleira?codigo=${mudar.endereco}&lote=LJ${RUN}`)).body;
+    assert.equal(prateleira.celulas.find((c) => c.nivel === prateleira.nivel && c.posicao === prateleira.posicao).ocupada, false);
+    assert.equal((await get('/collector/prateleira?codigo=HEAP')).body.prateleira, null);
+  });
+
+  test('não achei fica registrado, aparece para a coordenação e some quando a carga é movida', async () => {
+    const e = lpn('NA1');
+    await criarUnidade(e, { slot: await slotLivre(), status: 'DISPONIVEL' });
+    assert.equal((await post('/collector/nao-achei', { lpn: e, motivo: 'X' })).body.resultado, 'DENY');
+    assert.equal((await post('/collector/nao-achei', { lpn: e, motivo: 'POSICAO_VAZIA' })).body.resultado, 'ALLOW');
+    const pendente = async () => (await get('/inicio/pendencias')).body.some((p) => p.id === `nao-achei-${e}`);
+    assert.equal(await pendente(), true);
+    const { sugestao } = (await get(`/collector/sugestao/${e}`)).body;
+    const { rows: [{ endereco }] } = await pool.query('SELECT s.slot_code AS endereco FROM inventory_units u JOIN warehouse_slots s ON s.id = u.current_slot_id WHERE u.lpn = $1', [e]);
+    assert.equal((await post('/collector/transferencia', { lpn: e, origem: endereco, destino: sugestao.endereco })).body.resultado, 'ALLOW');
+    assert.equal(await pendente(), false);
+  });
+});
+
 describe('sugestão por quadra', () => {
   test('sugere posições livres só da quadra escolhida', async () => {
     const quadras = await get('/collector/quadras');

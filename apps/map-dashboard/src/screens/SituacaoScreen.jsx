@@ -18,8 +18,8 @@ import '../styles/desova.css';
 import '../styles/situacao.css';
 
 const INFORMA = ['DOCUMENTACAO', 'ADMIN'];
-const TRAVA = ['DOCUMENTACAO', 'OPERADOR', 'COORDENADOR', 'ADMIN'];
-const BAIXA = ['OPERADOR', 'COORDENADOR', 'ADMIN'];
+const TRAVA = ['DOCUMENTACAO', 'COORDENADOR', 'ADMIN'];
+const BAIXA = ['COORDENADOR', 'ADMIN'];
 const mensagem = (e) => (e instanceof ApiError ? e.message : 'Não foi possível concluir a operação.');
 const nomeTrava = (t) => nomeDe(TIPOS_TRAVA, t) ?? t;
 const plural = (n) => `${n} ${n === 1 ? 'etiqueta' : 'etiquetas'}`;
@@ -73,7 +73,7 @@ function Informar({ lote, token, onFeito, onErro }) {
   );
 }
 
-const podeTirar = (tipo, papel) => tipo !== 'BLOQ_AVARIA' && BAIXA.includes(papel) && (SO_ADMIN.includes(tipo) ? papel === 'ADMIN' : !SO_COORDENACAO.includes(tipo) || papel !== 'OPERADOR');
+const podeTirar = (tipo, papel) => tipo !== 'BLOQ_AVARIA' && BAIXA.includes(papel) && (!SO_ADMIN.includes(tipo) || papel === 'ADMIN');
 const quemTira = (tipo) => (SO_ADMIN.includes(tipo) ? 'Só o administrador tira' : tipo === 'BLOQ_AVARIA' ? 'Baixe na tela Travas, com as fotos' : 'Só a coordenação tira');
 
 function Tirar({ lote, tipo, token, onFeito, onErro, onCancelar }) {

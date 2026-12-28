@@ -8,6 +8,7 @@ import { registrarImpressao, termoDeAvaria } from '../estoque/saidaAvariada.js';
 
 const COLETOR = ['COLETOR', 'OPERADOR', 'COORDENADOR', 'ADMIN'];
 const LEITURA = [...COLETOR, 'GESTOR', 'AUDITOR'];
+const DE_TRAVAS = [...LEITURA, 'DOCUMENTACAO']; // A documentação vê a avaria na tela de travas.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function avariasRouter() {
@@ -27,8 +28,8 @@ export function avariasRouter() {
   r.post('/appointments/:codigo/termo-avaria/impressao', requireAuth, requireRole(...LEITURA), async (req, res) => {
     res.status(201).json(await registrarImpressao(codigo(req), lote(req.body?.lote), { id: req.auth.user_id, login: req.auth.login, name: req.auth.full_name }));
   });
-  r.get('/units/:lpn/avarias', requireAuth, requireRole(...LEITURA), async (req, res) => res.json(await avariasDaEtiqueta(req.params.lpn.trim().toUpperCase())));
-  r.get('/avarias/:id/foto', requireAuth, requireRole(...LEITURA), async (req, res) => {
+  r.get('/units/:lpn/avarias', requireAuth, requireRole(...DE_TRAVAS), async (req, res) => res.json(await avariasDaEtiqueta(req.params.lpn.trim().toUpperCase())));
+  r.get('/avarias/:id/foto', requireAuth, requireRole(...DE_TRAVAS), async (req, res) => {
     if (!UUID.test(req.params.id)) throw new DomainError({ status: 404, code: 'FOTO_NAO_ENCONTRADA', title: 'Foto não encontrada' });
     const imagem = await fotoDaAvaria(req.params.id, req.query.tamanho === 'miniatura');
     res.set({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' }).type('image/jpeg').send(imagem);

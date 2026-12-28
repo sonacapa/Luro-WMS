@@ -93,7 +93,7 @@ function Escolhida({ trava, token, podeBaixar, onFeito, onErro }) {
           <button type="submit" className="usr-btn usr-btn--primario">Confirmar baixa</button>
         </form>
       )}
-      <p className="usr-nota">{doLote ? 'Esta trava é do lote inteiro. Só o administrador tira.' : 'Travas de órgão, avaria e lacre só podem ser baixadas pela coordenação.'}</p>
+      <p className="usr-nota">{doLote ? 'Esta trava é do lote inteiro. Só o administrador tira.' : 'Só a coordenação e o administrador tiram esta trava.'}</p>
     </section>
   );
 }
@@ -105,8 +105,8 @@ export function TravasScreen({ session, onSessionExpired }) {
   const [escolhida, setEscolhida] = useState(null);
   const [erro, setErro] = useState('');
   const coordenacao = ['COORDENADOR', 'ADMIN'].includes(session.user.role);
-  const podeAplicar = ['OPERADOR', 'COORDENADOR', 'ADMIN'].includes(session.user.role);
-  const podeBaixar = (t) => podeAplicar && (SO_ADMIN.includes(t.tipo) ? session.user.role === 'ADMIN' : coordenacao || !SO_COORDENACAO.includes(t.tipo));
+  const podeAplicar = ['DOCUMENTACAO', 'COORDENADOR', 'ADMIN'].includes(session.user.role);
+  const podeBaixar = (t) => (SO_ADMIN.includes(t.tipo) ? session.user.role === 'ADMIN' : coordenacao);
 
   const carregar = useCallback(async () => {
     try { setTravas(await listarTravas(session.token)); } catch (error) {

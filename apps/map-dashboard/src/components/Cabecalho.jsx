@@ -20,11 +20,25 @@ function Conexao() {
   return <span className={`cab__rede selo selo--${temRede ? 'ok' : 'aviso'}`} role="status">{temRede ? 'Conectado' : 'Sem internet'}</span>;
 }
 
-export function Cabecalho({ titulo, subtitulo, acoes, operacao = false, children }) {
+// `leve`: o topo do coletor, com a seta de voltar, a contagem à direita e uma linha fina de progresso. `contagem`: { feito, total } ou { texto }.
+export function Cabecalho({ titulo, subtitulo, acoes, operacao = false, leve = false, contagem, children }) {
   useTituloDaAba(titulo);
   const dentro = useNivelAberto();
   const celular = useCelular();
   const barra = dentro && (operacao || celular);
+  const temRede = useSyncExternalStore(assinarRede, () => navigator.onLine);
+  if (leve && dentro) {
+    const { feito, total, texto } = contagem ?? {};
+    return (
+      <header className="cab cab--leve">
+        <button type="button" className="cab__seta" aria-label="Voltar" onClick={voltarUmNivel}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
+        <div className="cab__titulo"><h1>{titulo}</h1>{subtitulo && <p>{subtitulo}</p>}</div>
+        {!temRede && <Conexao />}
+        {(total > 0 || texto) && <p className="cab__contagem">{total > 0 ? <><b>{feito}</b> de {total}</> : texto}</p>}
+        <div className="cab__linha" aria-hidden="true"><i style={{ width: `${total > 0 ? Math.min(100, (feito / total) * 100) : 0}%` }} /></div>
+      </header>
+    );
+  }
   return (
     <header className={`cab${barra ? ' cab--barra' : ''}`}>
       {dentro && <button type="button" className="cab__voltar" onClick={voltarUmNivel}>Voltar</button>}

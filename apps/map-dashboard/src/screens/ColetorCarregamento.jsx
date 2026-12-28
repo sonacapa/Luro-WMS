@@ -1,21 +1,14 @@
-// Liberar veículo e Carregar do coletor. Liberar lista os agendamentos e abre o detalhe (o que vai ser carregado e o que está separado).
-// Carregar mostra os veículos no terminal: escolhe o veículo, inicia e bipa as etiquetas uma a uma até a quantidade agendada.
-import { useEffect, useRef, useState } from 'react';
+// Liberar veículo: lista os agendamentos e abre o detalhe (o que vai ser carregado e o que está separado). Carregar fica em coletor/Carregar.jsx.
+import { useEffect, useState } from 'react';
 import { ApiError } from '../api/client.js';
 import {
-  coletarEtiqueta, detalharAgendamento, etiquetasPendentesLote, iniciarCarregamento, listarAgendamentos, listarLotes,
-  registrarChegada, registroAgendamento, veiculosNoTerminal,
+  detalharAgendamento, etiquetasPendentesLote, listarAgendamentos, listarLotes, registrarChegada, registroAgendamento,
 } from '../api/coletor.js';
 import { confirmar } from '../components/Dialogo.jsx';
-import { Destaque, Pares, Progresso } from '../components/Pecas.jsx';
-import { nomeDaDoca } from '../utils/docas.js';
-import { lugarEmLinha } from '../utils/mapa.js';
+import { Pares, Progresso } from '../components/Pecas.jsx';
 import { horaDe, quandoCurto } from '../utils/quando.js';
 import { AvisoAvaria, TermoAvaria, lotesComAvaria } from './agendamentos/TermoAvaria.jsx';
 import { CartaoVeiculo } from './coletor/CartaoVeiculo.jsx';
-import { sinal } from '../utils/sinal.js';
-import { useLeitor } from './coletor/leitor.js';
-import { BotaoCamera } from '../components/BotaoCamera.jsx';
 import { useVoltar } from '../utils/voltar.js';
 
 const STATUS_LABEL = {
@@ -38,8 +31,6 @@ export function mensagemDe(error) {
   return error instanceof ApiError ? error.message : 'Sem conexão com o servidor. Tente de novo.';
 }
 
-const TOM_VEICULO = { NO_PATIO: 'aviso', EM_DOCA: 'andamento', CARREGANDO: 'andamento', CONFERIDO: 'ok', RETIDO_BLOQUEIO: 'erro' };
-const SELO_VEICULO = { NO_PATIO: 'Esperando liberação', EM_DOCA: 'Liberado', CARREGANDO: 'Carregando', CONFERIDO: 'Conferido', RETIDO_BLOQUEIO: 'Retido' };
 const empresa = (v) => [v.transportadora ?? 'Sem transportadora', v.doca].filter(Boolean).join(', ');
 
 // Detalhe do veículo: o que vai ser carregado, com separação e coleta, e tudo o que já aconteceu. Também abre pela tela de docas.
@@ -167,135 +158,6 @@ export function VisaoLiberar({ token, onErro, onResultado, onTitulo }) {
         </CartaoVeiculo>
       ))}
       {visiveis.length > 0 && <p className="col-ajuda col-fim">O sistema pede confirmação da placa antes de registrar a chegada.</p>}
-    </section>
-  );
-}
-
-const MAX_NA_LISTA = 8;
-
-// Carregar: veículos no terminal, iniciar, bipar etiquetas uma a uma até completar.
-export function VisaoCarregar({ token, bloqueado, onResultado, onErro, onTitulo }) {
-  const [veiculos, setVeiculos] = useState(null);
-  const [escolhido, setEscolhido] = useState(null);
-  const [detalhe, setDetalhe] = useState(null);
-  const [etiqueta, setEtiqueta] = useState('');
-  const [feito, setFeito] = useState('');
-  const [enviando, setEnviando] = useState(false);
-  const [termo, setTermo] = useState(null);
-  const campo = useRef(null);
-  const ocupado = useRef(false);
-  useLeitor(campo);
-  // Veículo aberto agora: resposta que chega depois de sair dele é ignorada.
-  const atual = useRef(null);
-
-  async function carregarVeiculos() {
-    try { setVeiculos(await veiculosNoTerminal(token)); } catch (error) { setVeiculos([]); onErro(mensagemDe(error)); }
-  }
-  async function carregarDetalhe(codigo) {
-    const d = await detalharAgendamento(token, codigo);
-    if (atual.current === codigo) setDetalhe(d);
-  }
-  useEffect(() => { carregarVeiculos(); return () => { atual.current = null; }; }, []);
-  useEffect(() => { if (!bloqueado) campo.current?.focus(); }, [bloqueado, detalhe?.status]);
-
-  useEffect(() => {
-    if (escolhido && detalhe) onTitulo(`Carregar ${detalhe.placa}`, nomeDaDoca(detalhe.doca, detalhe.status)); else if (!escolhido) onTitulo('Carregar', 'Veículos no terminal');
-  }, [escolhido, detalhe, onTitulo]);
-
-  function voltar() {
-    atual.current = null;
-    setEscolhido(null); setDetalhe(null); setEtiqueta(''); setFeito('');
-    carregarVeiculos();
-  }
-  useVoltar(Boolean(escolhido), voltar);
-
-  async function selecionar(codigo) {
-    atual.current = codigo;
-    setEscolhido(codigo);
-    try { await carregarDetalhe(codigo); } catch (error) { voltar(); onErro(mensagemDe(error)); }
-  }
-  async function iniciar() {
-    try {
-      const r = await iniciarCarregamento(token, escolhido);
-      if (r.resultado !== 'ALLOW') onResultado({ ok: false, texto: r.mensagem });
-      await carregarDetalhe(escolhido);
-    } catch (error) { onErro(mensagemDe(error)); }
-  }
-  async function bipar(valor) {
-    const lpn = valor.trim().toUpperCase();
-    if (!lpn || ocupado.current) return;
-    const codigo = escolhido;
-    ocupado.current = true;
-    setEnviando(true); setEtiqueta(''); setFeito('');
-    try {
-      const r = await coletarEtiqueta(token, { agendamento: codigo, lpn });
-      if (atual.current !== codigo) return;
-      if (r.resultado === 'ALLOW') { sinal(true); setFeito(r.mensagem); } else onResultado({ ok: false, texto: r.mensagem });
-      await carregarDetalhe(codigo);
-    } catch (error) { if (atual.current === codigo) onErro(mensagemDe(error)); } finally {
-      ocupado.current = false;
-      setEnviando(false);
-    }
-  }
-
-  if (!escolhido) {
-    return (
-      <section className="col-conteudo" aria-label="Veículos no terminal">
-        {veiculos === null && <p className="col-ajuda" role="status">Carregando…</p>}
-        {veiculos?.length === 0 && <p className="col-vazio">Nenhum veículo no terminal agora.</p>}
-        {veiculos?.map((v) => <CartaoVeiculo key={v.agendamento} placa={v.placa} apoio={empresa(v)} selo={SELO_VEICULO[v.status] ?? v.status} tom={TOM_VEICULO[v.status] ?? 'neutro'} detalhe={`${v.coletadas} de ${v.etiquetas} no veículo`} onAbrir={() => selecionar(v.agendamento)} />)}
-        {veiculos !== null && <p className="col-ajuda col-fim">Se o veículo não aparece, registre a chegada em Liberar veículo.</p>}
-      </section>
-    );
-  }
-  if (!detalhe) return <section className="col-conteudo"><p className="col-ajuda" role="status">Carregando…</p></section>;
-
-  if (termo) return <section className="col-conteudo"><TermoAvaria token={token} codigo={escolhido} lote={termo} onVoltar={() => setTermo(null)} onErro={onErro} /></section>;
-  const avisos = <AvisoAvaria lotes={lotesComAvaria(detalhe.etiquetas)} onVer={setTermo} />;
-  const { total, coletadas, separadas } = detalhe.resumo;
-  const progresso = <Progresso feito={coletadas} total={total} texto={`${coletadas} de ${total} etiquetas no veículo`} />;
-  if (['CONFERIDO', 'FINALIZADO'].includes(detalhe.status)) {
-    return (
-      <section className="col-conteudo" aria-label="Carregamento completo">
-        {progresso}
-        <p className="col-feito" role="status">Carregamento completo. A coordenação já pode fechar e expedir.</p>
-        {avisos}
-        <button type="button" className="col-botao" onClick={voltar}>Escolher outro veículo</button>
-      </section>
-    );
-  }
-  if (detalhe.status !== 'CARREGANDO') {
-    return (
-      <section className="col-conteudo" aria-label="Iniciar carregamento">
-        <Destaque acima={empresa(detalhe)} titulo={`${total} ${total === 1 ? 'etiqueta' : 'etiquetas'} para carregar`}><p>{separadas === total ? 'Todas já estão na área de separação.' : `${separadas} na área de separação. Faltam separar ${total - separadas}.`}</p></Destaque>
-        {avisos}
-        <button type="button" className="col-botao" onClick={iniciar}>Iniciar carregamento</button>
-      </section>
-    );
-  }
-  const faltam = detalhe.etiquetas.filter((e) => !e.coletada);
-  const dentro = detalhe.etiquetas.filter((e) => e.coletada).sort((a, b) => new Date(b.coletadaEm) - new Date(a.coletadaEm));
-  const mais = (lista) => lista.length > MAX_NA_LISTA && <p className="col-ajuda">E mais {lista.length - MAX_NA_LISTA}.</p>;
-  return (
-    <section className="col-conteudo" aria-label="Coleta de etiquetas">
-      {progresso}
-      <form className="col-passo" onSubmit={(e) => { e.preventDefault(); bipar(campo.current.value); }}>
-        <label className="col-campo"><span>Bipe a etiqueta que está entrando</span>
-          <input ref={campo} className="col-input" autoComplete="off" autoCapitalize="characters" spellCheck={false} readOnly={enviando} placeholder="Bipe ou digite"
-            value={etiqueta} onChange={(e) => setEtiqueta(e.target.value)} />
-        </label>
-        <BotaoCamera campo={campo} />
-        {(etiqueta.trim() || enviando) && <button type="submit" className="col-botao" disabled={enviando}>{enviando ? 'Conferindo…' : 'Confirmar'}</button>}
-      </form>
-      {feito && <p className="col-feito" role="status">{feito}</p>}
-      {avisos}
-      {faltam.length > 0 && <h2 className="col-subtitulo">Ainda faltam</h2>}
-      {faltam.length > 0 && <ul className="pc-lista">{faltam.slice(0, MAX_NA_LISTA).map((e) => <li key={e.etiqueta}><b>{e.etiqueta}</b>{e.travada ? <span className="selo selo--erro">Com trava</span> : <small>{e.separada ? 'Na separação' : e.lugar ? lugarEmLinha(e.lugar) : 'Sem posição'}</small>}</li>)}</ul>}
-      {mais(faltam)}
-      {dentro.length > 0 && <h2 className="col-subtitulo">Já no veículo</h2>}
-      {dentro.length > 0 && <ul className="pc-lista">{dentro.slice(0, MAX_NA_LISTA).map((e) => <li key={e.etiqueta}><b>{e.etiqueta}</b><small>{[e.coletadaEm && horaDe(e.coletadaEm), e.coletadaPor].filter(Boolean).join(', ')}</small></li>)}</ul>}
-      {mais(dentro)}
-      <p className="col-ajuda col-fim">O carregamento conclui sozinho quando a última etiqueta entra.</p>
     </section>
   );
 }

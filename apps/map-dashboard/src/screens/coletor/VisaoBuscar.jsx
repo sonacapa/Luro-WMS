@@ -1,88 +1,81 @@
-// Buscar: bipa a etiqueta e vê a carga, ou bipa a posição e vê o que está nela. Quem pode, bloqueia a etiqueta.
+// Buscar: bipa a etiqueta e vê onde está a carga, ou bipa a posição e vê o que há nela. Daqui dá para transferir ou registrar avaria.
+// Bloquear não é do galpão: fica com a documentação e a coordenação, na tela Travas.
 import { useEffect, useRef, useState } from 'react';
-import { buscarColetor } from '../../api/coletor.js';
-import { aplicarTrava } from '../../api/travas.js';
-import { mensagemDe } from '../ColetorCarregamento.jsx';
-import { CartaoCarga } from './CartaoCarga.jsx';
-import { useLeitor } from './leitor.js';
-import { BotaoCamera } from '../../components/BotaoCamera.jsx';
+import { buscarColetor, consultarPosicao } from '../../api/coletor.js';
+import { STATUS_CARGA, totalDoLote } from '../../utils/carga.js';
+import { NOME_REGIME, lugarEmPalavras } from '../../utils/mapa.js';
+import { sinal } from '../../utils/sinal.js';
 import { useVoltar } from '../../utils/voltar.js';
-import { SO_ADMIN, TIPOS_TRAVA as TODOS_OS_TIPOS } from '../../utils/travas.js';
+import { Endereco, Leitura, Prateleira, Tela, Traco, contarCarga, mensagemDe } from './Pecas.jsx';
 
-// Avaria não está aqui: ela é registrada com foto, peso e medidas em Registrar avaria.
-const TIPOS_TRAVA = TODOS_OS_TIPOS.filter(([t]) => t !== 'BLOQ_AVARIA');
+const TOM = { DISPONIVEL: 'ok', RESERVADA_CARGA: 'andamento', CARREGADA: 'andamento' };
+const dataUTC = (d) => new Date(d).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
 
-function BloquearEtiqueta({ token, lpn, onResultado, onFeito, onCancelar }) {
-  const [tipo, setTipo] = useState(TIPOS_TRAVA[0][0]);
-  const [motivo, setMotivo] = useState('');
-  const [enviando, setEnviando] = useState(false);
-  async function enviar(e) {
-    e.preventDefault();
-    setEnviando(true);
-    try {
-      const r = await aplicarTrava(token, lpn, { tipo, motivo });
-      onResultado({ ok: true, texto: r.lote ? `Lote ${r.lote} bloqueado: ${r.etiquetas} etiqueta(s).` : `Etiqueta ${lpn} bloqueada.` });
-      onFeito();
-    } catch (error) { onResultado({ ok: false, texto: mensagemDe(error) }); setEnviando(false); }
-  }
+function Situacao({ carga }) {
+  const tom = carga.travaDeSaida ? 'erro' : carga.travas > 0 ? 'aviso' : TOM[carga.status] ?? 'neutro';
+  return <span className={`selo selo--${tom}`}>{carga.travaDeSaida ? 'Travada' : carga.travas > 0 ? 'Avariada' : STATUS_CARGA[carga.status] ?? carga.status}</span>;
+}
+
+function Carga({ carga, onIr }) {
+  const [rua, resto] = lugarEmPalavras(carga.lugar ?? carga.endereco);
+  const linhas = [
+    ['Nesta etiqueta', carga.volumes && contarCarga(carga)], ['Lote', carga.lote], carga.lote && ['Total do lote', totalDoLote(carga.totalDoLote)],
+    carga.houseBl && ['BL', carga.houseBl], carga.consignatario && ['Consignatário', carga.consignatario], ['Regime', NOME_REGIME[carga.regime] ?? carga.regime],
+    carga.endereco && carga.endereco !== carga.lugar && ['Código da posição', carga.endereco], carga.saida && ['Sai no veículo', [carga.saida.placa, carga.saida.doca].filter(Boolean).join(', ')],
+  ].filter(Boolean);
   return (
-    <form className="col-acoes" onSubmit={enviar}>
-      <label className="col-campo"><span>Quem bloqueou</span>
-        <select className="col-input" value={tipo} onChange={(e) => setTipo(e.target.value)}>{TIPOS_TRAVA.map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select>
-      </label>
-      {SO_ADMIN.includes(tipo) && <p className="col-ajuda">Bloqueia o lote inteiro. Só o administrador tira.</p>}
-      <label className="col-campo"><span>Motivo</span><input className="col-input" required value={motivo} onChange={(e) => setMotivo(e.target.value)} /></label>
-      <div className="col-acoes-linha">
-        <button type="button" className="col-botao col-botao--secundario" onClick={onCancelar}>Cancelar</button>
-        <button type="submit" className="col-botao" disabled={!motivo.trim() || enviando}>Bloquear</button>
+    <>
+      <div className="cl-coluna">
+        <section className="cl-cartao cl-onde"><div><b>{carga.lpn}</b><Situacao carga={carga} /></div><h2>{rua}</h2>{resto && <strong>{resto}</strong>}</section>
+        {carga.dtaVencida && <p className="cl-atencao">DTA vencida em {dataUTC(carga.dtaVence)}</p>}
+        {carga.travaDeSaida && <p className="cl-atencao">Não pode sair: tem trava ativa.</p>}
+        {!carga.travaDeSaida && carga.travas > 0 && <p className="cl-atencao">Carga avariada. Sai com o lote, com o termo de avaria.</p>}
+        <div className="cl-atalhos">
+          <button type="button" onClick={() => onIr(carga.endereco ? 'transferir' : 'armazenar', carga.lpn)}><Traco nome="transferir" />{carga.endereco ? 'Transferir' : 'Armazenar'}</button>
+          <button type="button" onClick={() => onIr('avaria', carga.lpn)}><Traco nome="avaria" />Avaria</button>
+        </div>
       </div>
-    </form>
+      <dl className="cl-cartao cl-pares">{linhas.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || 'Não informado'}</dd></div>)}</dl>
+    </>
   );
 }
 
-export function VisaoBuscar({ token, podeTravar, bloqueado, onResultado }) {
-  const [termo, setTermo] = useState('');
+export function VisaoBuscar({ token, bloqueado, onErro, onIr, inicial }) {
   const [achado, setAchado] = useState(null);
-  const [bloqueando, setBloqueando] = useState(null);
-  const campo = useRef(null);
   const pedido = useRef(0);
-  useLeitor(campo);
-  useEffect(() => { if (!bloqueado && !bloqueando) campo.current?.focus(); }, [bloqueado, bloqueando]);
   useEffect(() => () => { pedido.current += 1; }, []);
-  useVoltar(Boolean(achado), () => { pedido.current += 1; setAchado(null); setBloqueando(null); campo.current?.focus(); });
+  useVoltar(Boolean(achado), () => { pedido.current += 1; setAchado(null); });
 
-  async function buscar(codigo) {
-    const lido = codigo.trim().toUpperCase();
-    if (!lido) return;
+  async function buscar(lido) {
     const meu = pedido.current + 1;
     pedido.current = meu;
-    setTermo(''); setBloqueando(null);
     try {
       const r = await buscarColetor(token, lido);
-      if (pedido.current === meu) setAchado({ lido, ...r });
-    } catch (error) { if (pedido.current === meu) onResultado({ ok: false, texto: mensagemDe(error) }); }
+      const posicao = r.tipo === 'ENDERECO' && r.itens.length === 0 ? await consultarPosicao(token, lido) : null;
+      if (pedido.current !== meu) return;
+      if (posicao && !posicao.existe) { sinal(false); onErro(`Nada encontrado em ${lido}.`); return; }
+      sinal(true);
+      setAchado({ lido, ...r, lugar: r.itens[0]?.lugar });
+      window.scrollTo(0, 0);
+    } catch (error) { if (pedido.current === meu) { sinal(false); onErro(mensagemDe(error)); } }
   }
+  const abriu = useRef(false);
+  useEffect(() => { if (inicial && !abriu.current) { abriu.current = true; buscar(inicial); } }, [inicial]);
+
+  const etiqueta = achado?.tipo === 'LPN' ? achado.itens[0] : null;
   return (
-    <section className="col-conteudo">
-      <form className="col-passo" onSubmit={(e) => { e.preventDefault(); buscar(campo.current.value); }}>
-        <label className="col-campo"><span>Bipe a etiqueta ou a posição</span>
-          <input ref={campo} className="col-input" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="Bipe ou digite" value={termo} onChange={(e) => setTermo(e.target.value)} />
-        </label>
-        <BotaoCamera campo={campo} />
-        {termo.trim() && <button type="submit" className="col-botao">Buscar</button>}
-      </form>
-      {achado && (
-        <p className="col-ajuda" role="status">
-          {achado.itens.length === 0 ? `Nada encontrado em ${achado.lido}.` : achado.tipo === 'LPN' ? '' : `${achado.itens.length === 1 ? '1 etiqueta' : `${achado.itens.length} etiquetas`} na posição ${achado.lido}`}
-        </p>
+    <Tela nome="Buscar" duas={Boolean(achado)} rodape={<Leitura rotulo={achado ? 'Bipe outra' : 'Etiqueta ou posição'} bloqueado={bloqueado} aoLer={buscar} />}>
+      {!achado && <p className="cl-m cl-guia">Bipe a etiqueta para ver onde a carga está, ou a posição para ver o que há nela.</p>}
+      {etiqueta && <Carga carga={etiqueta} onIr={(tela, lpn) => onIr(tela, lpn)} />}
+      {achado?.tipo === 'ENDERECO' && (
+        <>
+          <Endereco lugar={achado.lugar ?? achado.lido} codigo={achado.itens[0]?.endereco} />
+          <Prateleira token={token} codigo={achado.lugar ?? achado.lido} />
+          <section><h2 className="cl-s cl-acima">{achado.itens.length === 0 ? 'Posição vazia' : `${achado.itens.length} ${achado.itens.length === 1 ? 'etiqueta' : 'etiquetas'} nesta posição`}</h2>
+            {achado.itens.length > 0 && <ul className="cl-cartao cl-lista">{achado.itens.map((c) => <li key={c.lpn}><button type="button" onClick={() => buscar(c.lpn)}><span><b>{c.lpn}</b><small>{[c.lote && `Lote ${c.lote}`, contarCarga(c)].filter(Boolean).join(', ')}</small></span><Traco nome="seta" /></button></li>)}</ul>}
+          </section>
+        </>
       )}
-      {achado?.itens.map((carga) => (
-        <CartaoCarga key={carga.lpn} carga={carga}>
-          {podeTravar && (bloqueando === carga.lpn
-            ? <BloquearEtiqueta token={token} lpn={carga.lpn} onResultado={onResultado} onCancelar={() => setBloqueando(null)} onFeito={() => buscar(achado.lido)} />
-            : <button type="button" className="col-botao col-botao--perigo" onClick={() => setBloqueando(carga.lpn)}>Bloquear etiqueta</button>)}
-        </CartaoCarga>
-      ))}
-    </section>
+    </Tela>
   );
 }

@@ -21,12 +21,13 @@ export const registrarChegada = (token, agendamento) => escrita(token, '/collect
 export const iniciarCarregamento = (token, agendamento) => escrita(token, '/collector/iniciar', { agendamento });
 export const coletarEtiqueta = (token, { agendamento, lpn }) => escrita(token, '/collector/coleta', { agendamento, lpn });
 
-// Sugestões: lista de até 5 posições livres, para escolher com um clique.
-export const sugestoesPosicao = (token, quadra) =>
-  request(`/collector/sugestao${quadra ? `?quadra=${encodeURIComponent(quadra)}` : ''}`, { token });
 export const semPosicao = (token) => request('/collector/sem-posicao', { token });
-export const sugestaoParaEtiqueta = (token, lpn) => request(`/collector/sugestao/${encodeURIComponent(lpn)}`, { token });
-export const listarQuadras = (token) => request('/collector/quadras', { token });
+// Onde guardar, perto do mesmo lote. `fora`: posições que a pessoa já recusou nesta carga.
+export const sugestaoParaEtiqueta = (token, lpn, fora = []) =>
+  request(`/collector/sugestao/${encodeURIComponent(lpn)}${fora.length ? `?fora=${encodeURIComponent(fora.join(','))}` : ''}`, { token }).then((r) => r.sugestao);
+export const prateleiraDaPosicao = (token, codigo, lote) =>
+  request(`/collector/prateleira?codigo=${encodeURIComponent(codigo)}${lote ? `&lote=${encodeURIComponent(lote)}` : ''}`, { token }).then((r) => r.prateleira);
+export const avisarNaoAchei = (token, lpn, motivo) => escrita(token, '/collector/nao-achei', { lpn, motivo });
 export const sugestoesSeparacao = (token) => request('/collector/sugestao?area=SEPARACAO', { token });
 // `confirmado`: quantas etiquetas a pessoa viu na posição antes de aceitar guardar mais uma.
 // Consultas usadas para o ✓ do campo (só marca quando o servidor confirma).

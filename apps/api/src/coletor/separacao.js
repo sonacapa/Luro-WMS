@@ -41,7 +41,7 @@ export async function listaDeSeparacao() {
             u.lpn AS etiqueta, u.lote_codigo AS lote, u.volumes::float AS volumes, u.embalagem, ${TRAVADA_PARA_SAIR_SQL} AS travada, ${AVARIADA_SQL} AS avariada, ${CODIGO_CURTO_SQL} AS endereco, s.slot_code AS lugar,
             la.transportadora, (SELECT COUNT(*) FROM appointment_items x WHERE x.appointment_id = la.id)::int AS total
      ${A_SEPARAR_SQL}
-     ORDER BY la.scheduled_window_at, la.appointment_code, s.slot_code NULLS LAST, u.lpn
+     ORDER BY la.scheduled_window_at, la.appointment_code, s.street_code NULLS LAST, s.position_no, s.slot_code, u.lpn
      LIMIT $1`,
     [LIMITE_LISTA],
   );
@@ -51,6 +51,19 @@ export async function listaDeSeparacao() {
      FROM load_appointments la JOIN appointment_items ai ON ai.appointment_id = la.id JOIN inventory_units u ON u.id = ai.unit_id
      WHERE la.appointment_code = ANY($1) AND ${AVARIADA_SQL} GROUP BY 1, 2 ORDER BY 2`, [[...new Set(rows.map((x) => x.agendamento))]]);
   return rows.map((x) => ({ ...x, lotesAvariados: avarias.filter((a) => a.agendamento === x.agendamento).map(({ lote, etiquetas }) => ({ lote, etiquetas })) }));
+}
+
+// A pessoa foi ao endereço e a carga não estava lá. Fica registrado, e a coordenação vê no Início até alguém mover a etiqueta.
+export const MOTIVOS_NAO_ACHEI = ['POSICAO_VAZIA', 'OUTRA_CARGA'];
+export function registrarNaoAchei({ lpn, motivo }, ator, dispositivo) {
+  return inTransaction(ator, async (client) => {
+    const unidade = await unidadePorLpn(client, lpn);
+    const resultado = !unidade ? negado('LPN_DESCONHECIDO', 'lpn', 'Etiqueta não encontrada no sistema.')
+      : !MOTIVOS_NAO_ACHEI.includes(motivo) ? negado('MOTIVO_INVALIDO', 'motivo', 'Escolha o que aconteceu.')
+        : permitido('A coordenação foi avisada.');
+    if (resultado.resultado === 'ALLOW') await auditar(client, 'inventory_units', unidade.lpn, 'CARGA_NAO_ENCONTRADA', ator, dispositivo, { posicao: unidade.endereco, motivo });
+    return resultado;
+  });
 }
 
 async function temAgendamentoAtivo(client, unidadeId) {

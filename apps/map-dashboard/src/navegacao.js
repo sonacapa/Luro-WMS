@@ -41,7 +41,7 @@ export const GRUPOS = [
   ['Armazém', [
     ['layout', 'Mapa do armazém', 'Mapa', PAINEL],
     ['situacao', 'Situação da carga', 'Situação', ['DOCUMENTACAO', ...PAINEL]],
-    ['travas', 'Travas', 'Travas', PAINEL],
+    ['travas', 'Travas', 'Travas', ['DOCUMENTACAO', ...PAINEL]],
     ['rastreio', 'Rastreio', 'Rastreio', PAINEL],
     ['reimpressao', 'Reimprimir etiquetas', 'Reimprimir', ['OPERADOR', 'COORDENADOR', 'ADMIN']],
   ]],

@@ -3,6 +3,7 @@
 import { pool } from '../db.js';
 import { DomainError } from '../http/problem.js';
 import { inTransaction } from '../layout/service.js';
+import { AGENDA_ATIVA_SQL } from './agendaAtiva.js';
 import { impedimentoDaTrava } from './avariada.js';
 
 export const RESULTADO_PERMITIDO = 'ALLOW';
@@ -145,37 +146,22 @@ export async function sugerirPosicoes(tipo = 'RACK', limite = 5, rack = null) {
   return rows.map((r) => r.endereco);
 }
 
-// Carga conferida que ainda não tem posição, da mais antiga para a mais nova.
+// Carga conferida que ainda não tem posição. Lote que ficou pela metade vem primeiro: alguém guardou uma parte e esqueceu o resto.
 const LIMITE_SEM_POSICAO = 30;
 export async function semPosicao() {
   const { rows } = await pool.query(
-    `SELECT u.lpn AS etiqueta, u.lote_codigo AS lote, ds.dock_code AS doca
-     FROM inventory_units u LEFT JOIN devanning_sessions ds ON ds.id = u.devanning_session_id
-     WHERE u.current_slot_id IS NULL AND NOT u.aguarda_conferencia AND u.active_locks_count = 0 AND u.status = ANY($1::unit_status[])
-     ORDER BY u.lote_codigo NULLS LAST, u.lpn LIMIT ${LIMITE_SEM_POSICAO}`,
+    `WITH falta AS (
+       SELECT u.lpn, u.lote_codigo AS lote, ds.dock_code AS doca, u.volumes::float AS volumes, u.embalagem
+       FROM inventory_units u LEFT JOIN devanning_sessions ds ON ds.id = u.devanning_session_id
+       WHERE u.current_slot_id IS NULL AND NOT u.aguarda_conferencia AND u.active_locks_count = 0 AND u.status = ANY($1::unit_status[]))
+     SELECT f.lpn AS etiqueta, f.lote, f.doca, f.volumes, f.embalagem, COALESCE(l.guardadas, 0) AS guardadas, COALESCE(l.total, 1) AS "totalDoLote"
+     FROM falta f LEFT JOIN LATERAL (
+       SELECT COUNT(*) FILTER (WHERE x.current_slot_id IS NOT NULL AND x.status NOT IN ('CARREGADA', 'EXPEDIDA'))::int AS guardadas, COUNT(*)::int AS total
+       FROM inventory_units x WHERE x.lote_codigo = f.lote AND x.status <> 'CANCELADA') l ON TRUE
+     ORDER BY COALESCE(l.guardadas, 0) > 0 DESC, f.lote NULLS LAST, f.lpn LIMIT ${LIMITE_SEM_POSICAO}`,
     [STATUS_PARA_ENDERECAR],
   );
   return rows;
-}
-
-// Onde guardar esta etiqueta: a posição livre mais perto do resto do lote; sem lote guardado, a primeira livre. Carga alfandegada só em zona alfandegada.
-export async function sugerirParaEtiqueta(lpn) {
-  const { rows } = await pool.query(
-    `WITH carga AS (SELECT lote_codigo, customs_regime::text AS regime FROM inventory_units WHERE lpn = $1),
-          vizinha AS (SELECT s.rack_id, s.level_no, s.position_no FROM inventory_units u JOIN warehouse_slots s ON s.id = u.current_slot_id
-                      WHERE u.lote_codigo = (SELECT lote_codigo FROM carga) AND s.slot_type = 'RACK' AND ${OCUPA_POSICAO_SQL} ORDER BY u.last_movement_at DESC NULLS LAST LIMIT 1)
-     SELECT ${CODIGO_CURTO_SQL} AS endereco, s.slot_code AS lugar, COALESCE(s.rack_id = v.rack_id, FALSE) AS "pertoDoLote"
-     FROM carga CROSS JOIN warehouse_slots s
-     JOIN warehouse_zones z ON z.id = s.zone_id
-     LEFT JOIN warehouse_racks r ON r.id = s.rack_id
-     LEFT JOIN vizinha v ON TRUE
-     WHERE s.is_active AND s.slot_type = 'RACK' AND (z.is_bonded OR NOT (carga.regime = ANY($2::text[])))
-       AND NOT EXISTS (SELECT 1 FROM inventory_units u WHERE u.current_slot_id = s.id AND ${OCUPA_POSICAO_SQL})
-     ORDER BY COALESCE(s.rack_id = v.rack_id, FALSE) DESC, ABS(s.position_no - v.position_no) + ABS(s.level_no - v.level_no) NULLS LAST, s.level_no, s.position_no, s.slot_code
-     LIMIT 1`,
-    [normalizar(lpn), REGIMES_ALFANDEGADOS],
-  );
-  return rows[0] ?? null;
 }
 
 // Consulta de posição: existe? em que tipo de área está? (usado para o ✓ do coletor)
@@ -278,10 +264,12 @@ async function validarMovimento(client, { lpn, origem, destino, confirmado }, or
   };
 }
 
-const CARGA_SQL = `u.lpn, u.status, u.customs_regime AS regime, u.lote_codigo AS lote, ${CODIGO_CURTO_SQL} AS endereco, s.slot_code AS lugar, u.volumes::float AS volumes,
+const CARGA_SQL = `u.lpn, u.status, u.customs_regime AS regime, u.lote_codigo AS lote, ${CODIGO_CURTO_SQL} AS endereco, s.slot_code AS lugar, u.volumes::float AS volumes, u.embalagem,
             u.bl_number AS "houseBl", dl.consignee_name AS consignatario, u.aguarda_conferencia AS aguarda, u.active_locks_count AS travas,
             EXISTS (SELECT 1 FROM unit_locks k WHERE k.unit_id = u.id AND k.is_active AND k.lock_type <> 'BLOQ_AVARIA') AS "travaDeSaida",
-            (SELECT json_build_object('volumes', SUM(x.volumes), 'etiquetas', COUNT(*)) FROM inventory_units x WHERE x.lote_codigo = u.lote_codigo AND x.status <> 'CANCELADA') AS "totalDoLote"`;
+            (SELECT json_build_object('volumes', SUM(x.volumes), 'etiquetas', COUNT(*)) FROM inventory_units x WHERE x.lote_codigo = u.lote_codigo AND x.status <> 'CANCELADA') AS "totalDoLote",
+            (SELECT json_build_object('agendamento', la.appointment_code, 'placa', la.plate, 'doca', la.dock_code) FROM appointment_items ai JOIN load_appointments la ON la.id = ai.appointment_id
+             WHERE ai.unit_id = u.id AND ${AGENDA_ATIVA_SQL} ORDER BY la.scheduled_window_at LIMIT 1) AS saida`;
 
 // Números dos cards do coletor: carga conferida sem posição, veículos esperados hoje e veículos no terminal.
 export async function resumoDoColetor() {

@@ -4,6 +4,7 @@
 import { pool } from '../db.js';
 import { DomainError } from '../http/problem.js';
 import { inTransaction } from '../layout/service.js';
+import { AGENDA_ATIVA_SQL } from './agendaAtiva.js';
 import { unidadeEmLotePendente } from '../desova/pendencias.js';
 import { AVARIADA_SQL, TRAVADA_PARA_SAIR_SQL, impedimentoDeSaida } from '../estoque/saidaAvariada.js';
 import { impedimentoAduaneiroDaEtiqueta } from '../aduana/service.js';
@@ -205,7 +206,12 @@ async function validarColeta(client, agenda, lpn, ator) {
     'SELECT expected_qty, picked_qty, picked_by FROM appointment_items WHERE appointment_id = $1 AND unit_id = $2',
     [agenda.id, unidade.id],
   );
-  if (itens.length === 0) return negado('LPN_FORA_DO_AGENDAMENTO', 'lpn', 'Esta etiqueta não pertence a este carregamento.');
+  if (itens.length === 0) {
+    const { rows: [saida] } = await client.query(
+      `SELECT la.plate AS placa, la.dock_code AS doca FROM appointment_items ai JOIN load_appointments la ON la.id = ai.appointment_id
+       WHERE ai.unit_id = $1 AND ${AGENDA_ATIVA_SQL} ORDER BY la.scheduled_window_at LIMIT 1`, [unidade.id]);
+    return { ...negado('LPN_FORA_DO_AGENDAMENTO', 'lpn', 'Esta etiqueta não pertence a este carregamento.'), saida: saida ?? null };
+  }
   if (Number(itens[0].picked_qty) >= Number(itens[0].expected_qty)) {
     return negado('ETIQUETA_JA_COLETADA', 'lpn', `Esta etiqueta já foi coletada${itens[0].picked_by ? ` por ${itens[0].picked_by}` : ''}.`);
   }

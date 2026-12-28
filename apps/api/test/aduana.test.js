@@ -154,9 +154,9 @@ describe('travas do terminal', () => {
     for (const tipo of ['BLOQ_PAGAMENTO', 'BLOQ_FRETE', 'BLOQ_ICMS', 'BLOQ_AFRMM', 'BLOQ_FMA']) {
       const lote = await novoLote(tipo.slice(5, 9), 3);
       const { rows: [u] } = await pool.query('SELECT lpn FROM inventory_units WHERE lote_codigo = $1 LIMIT 1', [lote]);
-      assert.equal((await chamar('OPERADOR', 'POST', `/units/${u.lpn}/locks`, { tipo, motivo: 'x' })).status, 201);
+      assert.equal((await chamar('COORDENADOR', 'POST', `/units/${u.lpn}/locks`, { tipo, motivo: 'x' })).status, 201);
       assert.deepEqual(await travas(lote), [1, 1, 1]);
-      assert.equal((await chamar('OPERADOR', 'POST', `/lotes/${lote}/locks`, { tipo, motivo: 'x' })).status, 409);
+      assert.equal((await chamar('COORDENADOR', 'POST', `/lotes/${lote}/locks`, { tipo, motivo: 'x' })).status, 409);
       const baixa = { motivo: 'pago', evidencia: 'REC-1' };
       for (const p of ['OPERADOR', 'COORDENADOR', 'DOCUMENTACAO']) assert.equal((await chamar(p, 'POST', `/lotes/${lote}/locks/${tipo}/release`, baixa)).status, 403);
       const { rows: [k] } = await pool.query('SELECT k.id FROM unit_locks k JOIN inventory_units x ON x.id = k.unit_id WHERE x.lote_codigo = $1 AND k.is_active LIMIT 1', [lote]);

@@ -65,7 +65,7 @@ after(async () => {
 describe('registro de ações', () => {
   test('filtra por grupo e por período, e ignora filtro desconhecido', async () => {
     const lpn = await unidade('REG');
-    await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_DTA', motivo: 'registro' });
+    await chamar(coordenador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_DTA', motivo: 'registro' });
     const ver = async (q) => (await chamar(coordenador, 'GET', `/auditoria?${q}`)).body.acoes;
     assert.ok((await ver(`busca=${lpn}&acao=operacoes`)).length > 0);
     assert.equal((await ver(`busca=${lpn}&acao=acessos`)).length, 0);
@@ -78,36 +78,46 @@ describe('registro de ações', () => {
 });
 
 describe('aplicar trava', () => {
-  test('operador aplica trava e o contador sobe', async () => {
+  test('coordenação aplica trava e o contador sobe', async () => {
     const lpn = await unidade('A');
-    const r = await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_DTA', motivo: 'aguardando' });
+    const r = await chamar(coordenador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_DTA', motivo: 'aguardando' });
     assert.equal(r.status, 201);
     assert.equal(await contador(lpn), 1);
   });
 
   test('mesmo tipo e mesma referência é recusado; referência diferente é aceita', async () => {
     const lpn = await unidade('B');
-    await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_DTA', referencia: 'DTA-1', motivo: 'aguardando' });
-    const dup = await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_DTA', referencia: 'DTA-1', motivo: 'de novo' });
-    const outra = await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_DTA', referencia: 'DTA-2', motivo: 'outra DTA' });
+    await chamar(coordenador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_DTA', referencia: 'DTA-1', motivo: 'aguardando' });
+    const dup = await chamar(coordenador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_DTA', referencia: 'DTA-1', motivo: 'de novo' });
+    const outra = await chamar(coordenador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_DTA', referencia: 'DTA-2', motivo: 'outra DTA' });
     assert.equal(dup.status, 409);
     assert.equal(outra.status, 201);
     assert.equal(await contador(lpn), 2);
   });
 
+  test('quem trabalha no galpão não bloqueia nem tira; a documentação bloqueia, mas não tira', async () => {
+    const lpn = await unidade('P');
+    const documentacao = await usuario('DOCUMENTACAO');
+    for (const quem of [operador, coletor]) assert.equal((await chamar(quem, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_DTA', motivo: 'x' })).status, 403);
+    const { status, body } = await chamar(documentacao, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_COMERCIAL', motivo: 'acerto' });
+    assert.equal(status, 201);
+    for (const quem of [operador, documentacao]) assert.equal((await chamar(quem, 'POST', `/locks/${body.id}/release`, { motivo: 'ok' })).status, 403);
+    assert.equal((await chamar(coordenador, 'POST', `/locks/${body.id}/release`, { motivo: 'ok' })).status, 200);
+  });
+
   test('coletor não aplica trava (403) e motivo é obrigatório (400)', async () => {
     const lpn = await unidade('C');
     assert.equal((await chamar(coletor, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_DTA', motivo: 'x' })).status, 403);
-    assert.equal((await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_DTA' })).status, 400);
-    assert.equal((await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_AVARIA', motivo: 'x' })).body.code, 'USE_REGISTRO_DE_AVARIA');
+    assert.equal((await chamar(coordenador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_DTA' })).status, 400);
+    assert.equal((await chamar(coordenador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_AVARIA', motivo: 'x' })).body.code, 'USE_REGISTRO_DE_AVARIA');
   });
 });
 
 describe('baixar trava (R-05)', () => {
-  test('operador baixa trava comum e o contador desce', async () => {
+  test('coordenação baixa trava comum e o contador desce', async () => {
     const lpn = await unidade('D');
-    const { body } = await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_COMERCIAL', motivo: 'pagamento' });
-    const r = await chamar(operador, 'POST', `/locks/${body.id}/release`, { motivo: 'pago' });
+    const { body } = await chamar(coordenador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_COMERCIAL', motivo: 'pagamento' });
+    const r = await chamar(coordenador, 'POST', `/locks/${body.id}/release`, { motivo: 'pago' });
     assert.equal(r.status, 200);
     assert.equal(await contador(lpn), 0);
   });
@@ -126,7 +136,7 @@ describe('baixar trava (R-05)', () => {
 
   test('trava de órgão: operador não baixa; coordenador precisa de evidência', async () => {
     const lpn = await unidade('E');
-    const { body } = await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_RFB', referencia: 'RFB-9', motivo: 'retenção' });
+    const { body } = await chamar(coordenador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_RFB', referencia: 'RFB-9', motivo: 'retenção' });
     assert.equal((await chamar(operador, 'POST', `/locks/${body.id}/release`, { motivo: 'liberado' })).status, 403);
     assert.equal((await chamar(coordenador, 'POST', `/locks/${body.id}/release`, { motivo: 'liberado' })).status, 400);
     const ok = await chamar(coordenador, 'POST', `/locks/${body.id}/release`, { motivo: 'liberado', evidencia: 'Ofício RFB 123/2026' });
@@ -136,7 +146,7 @@ describe('baixar trava (R-05)', () => {
 
   test('lista mostra só travas ativas', async () => {
     const lpn = await unidade('F');
-    await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_COMERCIAL', motivo: 'inadimplência' });
+    await chamar(coordenador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_COMERCIAL', motivo: 'inadimplência' });
     const lista = await chamar(operador, 'GET', '/locks');
     assert.ok(lista.body.some((t) => t.lpn === lpn && t.tipo === 'BLOQ_COMERCIAL'));
   });
@@ -145,7 +155,7 @@ describe('baixar trava (R-05)', () => {
 describe('rastreio da etiqueta', () => {
   test('trilha mostra a trava aplicada e baixada, em ordem de data', async () => {
     const lpn = await unidade('G');
-    const { body } = await chamar(operador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_LACRE', motivo: 'violado' });
+    const { body } = await chamar(coordenador, 'POST', `/units/${lpn}/locks`, { tipo: 'BLOQ_LACRE', motivo: 'violado' });
     await chamar(coordenador, 'POST', `/locks/${body.id}/release`, { motivo: 'ok', evidencia: 'Laudo 5' });
     const r = await chamar(operador, 'GET', `/audit/units/${lpn}`);
     assert.equal(r.status, 200);

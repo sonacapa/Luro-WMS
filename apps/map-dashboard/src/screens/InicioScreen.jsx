@@ -9,7 +9,7 @@ import '../styles/inicio.css';
 const ATUALIZAR_MS = 60_000;
 const MAX_NA_LISTA = 8;
 const VE_PENDENCIAS = ['ADMIN', 'GESTOR', 'COORDENADOR', 'OPERADOR', 'AUDITOR', 'DOCUMENTACAO'];
-const TOM = { Bloqueado: 'erro', Atrasado: 'aviso', 'Não veio': 'neutro', Documento: 'neutro' };
+const TOM = { Bloqueado: 'erro', Atrasado: 'aviso', 'Não achada': 'aviso', 'Sem posição': 'aviso', 'Não veio': 'neutro', Documento: 'neutro' };
 const inteiro = (n) => n.toLocaleString('pt-BR');
 
 function useAtualizado(caminho, token, onSessionExpired) {

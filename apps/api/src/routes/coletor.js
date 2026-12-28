@@ -3,8 +3,9 @@ import { Router } from 'express';
 import { DomainError } from '../http/problem.js';
 import { requireAuth } from '../auth/middleware.js';
 import { requireRole } from '../auth/roles.js';
-import { buscar, consultarPosicao, enderecamento, listarQuadras, resumoDoColetor, semPosicao, sugerirParaEtiqueta, sugerirPosicoes, transferencia } from '../coletor/service.js';
-import { listaDeSeparacao, quantasASeparar, separarEtiqueta } from '../coletor/separacao.js';
+import { buscar, consultarPosicao, enderecamento, listarQuadras, resumoDoColetor, semPosicao, sugerirPosicoes, transferencia } from '../coletor/service.js';
+import { prateleiraDaPosicao, sugerirParaEtiqueta } from '../coletor/sugestao.js';
+import { listaDeSeparacao, quantasASeparar, registrarNaoAchei, separarEtiqueta } from '../coletor/separacao.js';
 import {
   agendamentosDoDia, coletarEtiqueta, detalheAgendamento, etiquetasPendentesDoLote, iniciarCarregamento, lotesDoAgendamento,
   registrarChegada, registroDoAgendamento, veiculosNoTerminal,
@@ -88,7 +89,13 @@ export function coletorRouter() {
   });
 
   router.get('/collector/sugestao/:lpn', ...proteger, async (req, res) => {
-    res.json({ sugestao: await sugerirParaEtiqueta(texto(req.params.lpn)) });
+    // `fora`: posições que a pessoa já recusou nesta carga.
+    const fora = texto(req.query.fora).toUpperCase().split(',').filter(Boolean).slice(0, 50);
+    res.json({ sugestao: await sugerirParaEtiqueta(texto(req.params.lpn), fora) });
+  });
+
+  router.get('/collector/prateleira', ...proteger, async (req, res) => {
+    res.json({ prateleira: await prateleiraDaPosicao(texto(req.query.codigo).toUpperCase(), texto(req.query.lote).toUpperCase() || null) });
   });
 
   router.get('/collector/quadras', ...proteger, async (req, res) => {
@@ -127,6 +134,10 @@ export function coletorRouter() {
     const chave = chaveDeIdempotencia(req);
     const { lpn, destino, confirmado } = req.body ?? {};
     res.json(await separarEtiqueta({ lpn: texto(lpn), destino: texto(destino), confirmado }, atorDe(req), chave, dispositivoDe(req)));
+  });
+
+  router.post('/collector/nao-achei', ...proteger, async (req, res) => {
+    res.json(await registrarNaoAchei({ lpn: texto(req.body?.lpn).toUpperCase(), motivo: req.body?.motivo }, atorDe(req), dispositivoDe(req)));
   });
 
   router.post('/collector/enderecamento', ...proteger, async (req, res) => {

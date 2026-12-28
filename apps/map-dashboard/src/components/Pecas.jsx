@@ -12,17 +12,6 @@ export function Progresso({ feito, total, texto, rotulo }) {
   );
 }
 
-// O que fazer agora, em letra grande: dá para ler sem chegar perto do aparelho.
-export function Destaque({ acima, titulo, detalhe, children }) {
-  return (
-    <section className="pc-destaque" aria-live="polite">
-      <span>{acima}</span>
-      <h2>{titulo}{detalhe && <><br />{detalhe}</>}</h2>
-      {children}
-    </section>
-  );
-}
-
 // Dados em pares, lado a lado. O que não foi informado aparece dito, nunca em branco.
 export const Pares = ({ itens }) => (
   <dl className="pc-pares">{itens.filter(Boolean).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || 'Não informado'}</dd></div>)}</dl>
