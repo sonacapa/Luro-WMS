@@ -429,6 +429,14 @@ describe('endereçamento e transferência (operador)', () => {
     assert.equal(rows[0].tem, true);
   });
 
+  test('a HEAP só recebe carga pela separação: armazenar e transferir são recusados', async () => {
+    await criarUnidade(lpn('EH1'), { slot: null, status: 'DESOVA_PENDENTE' });
+    assert.equal((await post('/collector/enderecamento', { lpn: lpn('EH1'), destino: 'HEAP' })).body.motivo, 'SO_PARA_SEPARAR');
+    const slot = await slotLivre();
+    await criarUnidade(lpn('EH2'), { slot, status: 'DISPONIVEL' });
+    assert.equal((await post('/collector/transferencia', { lpn: lpn('EH2'), origem: await codigoDoSlot(slot), destino: 'HEAP' })).body.motivo, 'SO_PARA_SEPARAR');
+  });
+
   test('posição com carga pergunta antes, mostra lote e quantidade, e registra quem confirmou', async () => {
     const ocupada = await slotLivre();
     const destino = await codigoDoSlot(ocupada);

@@ -249,6 +249,9 @@ async function validarMovimento(client, { lpn, origem, destino, confirmado }, or
 
   const destinoPosicao = await posicaoPorCodigo(client, destino);
   if (!destinoPosicao || !destinoPosicao.is_active) return negado('DESTINO_INVALIDO', 'destino', 'Posição de destino não existe.');
+  // A HEAP é só de quem separa: carga guardada lá pareceria pronta para o veículo sem estar.
+  const { rowCount: deSeparacao } = await client.query("SELECT 1 FROM warehouse_slots s JOIN warehouse_zones z ON z.id = s.zone_id WHERE s.id = $1 AND z.zone_type = 'SEPARACAO'", [destinoPosicao.id]);
+  if (deSeparacao > 0) return negado('SO_PARA_SEPARAR', 'destino', `${destinoPosicao.codigo_curto} é a área de separação. Só recebe carga pela tarefa Separar.`);
   if (destinoPosicao.id === unidade.current_slot_id) return negado('MESMO_ENDERECO', 'destino', 'O destino é a própria posição do LPN.');
   if (REGIMES_ALFANDEGADOS.includes(unidade.regime) && !(await zonaAlfandegada(client, destinoPosicao.id))) {
     return negado('REGIME_EXIGE_ZONA_ALFANDEGADA', 'destino', 'Carga alfandegada só pode ir para zona alfandegada.');
